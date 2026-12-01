@@ -3,7 +3,9 @@ import { formatCurrency } from '../utils/formatters';
 import type { EmailRecipient } from '../utils/templates';
 
 const GEMINI_KEY_STORAGE = 'procurement_gemini_api_key';
+const OPENROUTER_KEY_STORAGE = 'procurement_openrouter_api_key';
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 
 function getEnv(key: string): string {
   try {
@@ -34,6 +36,32 @@ export function saveGeminiApiKey(apiKey: string): void {
   } else {
     localStorage.removeItem(GEMINI_KEY_STORAGE);
   }
+}
+
+export function getOpenRouterApiKey(): string {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(OPENROUTER_KEY_STORAGE)?.trim();
+      if (saved) return saved;
+    } catch {
+      // ignore storage access issues
+    }
+  }
+  return getEnv('VITE_OPENROUTER_API_KEY');
+}
+
+export function saveOpenRouterApiKey(apiKey: string): void {
+  if (typeof localStorage === 'undefined') return;
+  const trimmed = apiKey.trim();
+  if (trimmed) {
+    localStorage.setItem(OPENROUTER_KEY_STORAGE, trimmed);
+  } else {
+    localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+  }
+}
+
+export function hasAnyAiApiKey(): boolean {
+  return Boolean(getGeminiApiKey() || getOpenRouterApiKey());
 }
 
 export function buildEmailImprovePrompt(params: {
@@ -144,6 +172,101 @@ async function requestGeminiContent(
   return payload;
 }
 
+interface OpenRouterResponsePayload {
+  choices?: {
+    message?: {
+      content?: string | { type?: string; text?: string }[];
+    };
+  }[];
+  error?: {
+    code?: number;
+    message?: string;
+  };
+}
+
+function parseOpenRouterError(
+  status: number,
+  payload: OpenRouterResponsePayload
+): string {
+  const rawMsg = payload.error?.message ?? '';
+  if (status === 401 || /invalid.*key|unauthorized|user not found/i.test(rawMsg)) {
+    return 'Неверный OpenRouter API-ключ — проверьте ключ в Настройках';
+  }
+  if (status === 402 || /insufficient credits/i.test(rawMsg)) {
+    return 'Недостаточно средств на балансе OpenRouter для этой модели';
+  }
+  if (status === 429) {
+    return 'Превышен лимит бесплатных запросов OpenRouter, попробуйте чуть позже';
+  }
+  if (
+    status === 503 ||
+    /high demand|overloaded|no endpoints/i.test(rawMsg)
+  ) {
+    return 'Бесплатные модели OpenRouter временно перегружены — попробуйте повторить через пару секунд';
+  }
+  return rawMsg
+    ? `Ошибка OpenRouter API: ${rawMsg}`
+    : `Ошибка OpenRouter API (${status})`;
+}
+
+async function requestOpenRouterContent(
+  apiKey: string,
+  prompt: string,
+  model = DEFAULT_OPENROUTER_MODEL
+): Promise<string> {
+  const referer =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://vlaaadkov-droid.github.io';
+
+  let response: Response;
+  try {
+    response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': referer,
+        'X-Title': 'Procurement Tracker PWA',
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.35,
+      }),
+    });
+  } catch {
+    throw new Error(
+      'Не удалось подключиться к OpenRouter API (проверьте интернет или VPN)'
+    );
+  }
+
+  let payload: OpenRouterResponsePayload = {};
+  try {
+    payload = (await response.json()) as OpenRouterResponsePayload;
+  } catch {
+    // ignore non-json response body
+  }
+
+  if (!response.ok) {
+    throw new Error(parseOpenRouterError(response.status, payload));
+  }
+
+  const rawContent = payload.choices?.[0]?.message?.content;
+  const combined =
+    typeof rawContent === 'string'
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent.map((part) => part.text ?? '').join('')
+        : '';
+
+  const cleaned = combined.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!cleaned) {
+    throw new Error('OpenRouter не вернул текст — попробуйте повторить запрос');
+  }
+  return cleaned;
+}
+
 export async function testGeminiApiKey(
   apiKey: string,
   model = DEFAULT_GEMINI_MODEL
@@ -162,44 +285,82 @@ export async function testGeminiApiKey(
   );
 }
 
+export async function testOpenRouterApiKey(
+  apiKey: string,
+  model = DEFAULT_OPENROUTER_MODEL
+): Promise<void> {
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    throw new Error('Введите OpenRouter API-ключ');
+  }
+
+  await requestOpenRouterContent(trimmed, 'Ответь одним словом: ОК', model);
+}
+
 export async function improveEmailDraft(params: {
   draft: string;
   recipient: EmailRecipient;
   request: ProcurementRequest;
   apiKey?: string;
   model?: string;
+  openRouterApiKey?: string;
+  onProviderUsed?: (provider: 'gemini' | 'openrouter', usedBackup: boolean) => void;
 }): Promise<string> {
-  const apiKey = (params.apiKey ?? getGeminiApiKey()).trim();
-  if (!apiKey) {
-    throw new Error('Сначала укажите Gemini API-ключ в Настройках (шестерёнка в правом верхнем углу)');
+  const geminiKey = (params.apiKey ?? getGeminiApiKey()).trim();
+  const openRouterKey = (params.openRouterApiKey ?? getOpenRouterApiKey()).trim();
+
+  if (!geminiKey && !openRouterKey) {
+    throw new Error(
+      'Сначала укажите ключ Gemini или OpenRouter в Настройках (шестерёнка в правом верхнем углу)'
+    );
   }
   if (!params.draft.trim()) {
     throw new Error('Введите черновик текста письма для улучшения');
   }
 
-  const payload = await requestGeminiContent(
-    apiKey,
-    {
-      contents: [
+  const prompt = buildEmailImprovePrompt(params);
+
+  if (geminiKey) {
+    try {
+      const payload = await requestGeminiContent(
+        geminiKey,
         {
-          parts: [{ text: buildEmailImprovePrompt(params) }],
+          contents: [
+            {
+              parts: [{ text: prompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.35,
+          },
         },
-      ],
-      generationConfig: {
-        temperature: 0.35,
-      },
-    },
-    params.model ?? DEFAULT_GEMINI_MODEL
-  );
+        params.model ?? DEFAULT_GEMINI_MODEL
+      );
 
-  const improved = payload.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text ?? '')
-    .join('')
-    .trim();
+      const improved = payload.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? '')
+        .join('')
+        .trim();
 
-  if (!improved) {
-    throw new Error('Gemini не вернул текст — попробуйте переформулировать черновик');
+      if (!improved) {
+        throw new Error(
+          'Gemini не вернул текст — попробуйте переформулировать черновик'
+        );
+      }
+
+      params.onProviderUsed?.('gemini', false);
+      return improved;
+    } catch (geminiErr) {
+      if (!openRouterKey) {
+        throw geminiErr;
+      }
+      const backupText = await requestOpenRouterContent(openRouterKey, prompt);
+      params.onProviderUsed?.('openrouter', true);
+      return backupText;
+    }
   }
 
-  return improved;
+  const text = await requestOpenRouterContent(openRouterKey, prompt);
+  params.onProviderUsed?.('openrouter', false);
+  return text;
 }

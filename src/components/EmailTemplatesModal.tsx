@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getGeminiApiKey, improveEmailDraft } from '../services/aiEmailService';
+import { hasAnyAiApiKey, improveEmailDraft } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 import {
   EMAIL_TEMPLATES,
@@ -44,6 +44,7 @@ export function EmailTemplatesModal({
 
   const [isImproving, setIsImproving] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !request) return;
@@ -60,10 +61,11 @@ export function EmailTemplatesModal({
     setBody(tpl.buildBody(request));
     setPreviousBody(null);
     setAiError(null);
+    setAiNotice(null);
   }, [isOpen, request]);
 
   useEffect(() => {
-    if (aiKeyVersion > 0 && getGeminiApiKey()) {
+    if (aiKeyVersion > 0 && hasAnyAiApiKey()) {
       setAiError(null);
     }
   }, [aiKeyVersion]);
@@ -74,7 +76,7 @@ export function EmailTemplatesModal({
   const currentTemplate =
     EMAIL_TEMPLATES.find((t) => t.id === selectedId) ?? recipientTemplates[0];
   const missingFields = currentTemplate ? currentTemplate.getMissingFields(request) : [];
-  const hasSavedKey = Boolean(getGeminiApiKey());
+  const hasSavedKey = hasAnyAiApiKey();
 
   const handleSelectRecipient = (nextRec: EmailRecipient) => {
     setRecipient(nextRec);
@@ -99,22 +101,30 @@ export function EmailTemplatesModal({
   };
 
   const handleImproveWithAi = async () => {
-    const activeKey = getGeminiApiKey().trim();
-    if (!activeKey) {
-      setAiError('Сначала укажите Gemini API-ключ в Настройках');
+    if (!hasAnyAiApiKey()) {
+      setAiError('Сначала укажите ключ Gemini или OpenRouter в Настройках');
       onOpenAiSettings();
       return;
     }
 
     setIsImproving(true);
     setAiError(null);
+    setAiNotice(null);
     const snapshot = body;
     try {
       const improved = await improveEmailDraft({
         draft: body,
         recipient,
         request,
-        apiKey: activeKey,
+        onProviderUsed: (provider, usedBackup) => {
+          if (usedBackup && provider === 'openrouter') {
+            setAiNotice(
+              'Gemini временно перегружена — письмо улучшено через резервный OpenRouter'
+            );
+          } else {
+            setAiNotice(null);
+          }
+        },
       });
       setPreviousBody(snapshot);
       setBody(improved);
@@ -307,6 +317,13 @@ export function EmailTemplatesModal({
                   <Settings className="h-3 w-3" />
                   <span>Открыть Настройки</span>
                 </button>
+              </div>
+            )}
+
+            {aiNotice && !aiError && (
+              <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#34C759]/30 bg-[#34C759]/10 px-3 py-2 text-xs text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]">
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>{aiNotice}</span>
               </div>
             )}
 

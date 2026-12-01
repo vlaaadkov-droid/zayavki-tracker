@@ -19,8 +19,11 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import {
   getGeminiApiKey,
+  getOpenRouterApiKey,
   saveGeminiApiKey,
+  saveOpenRouterApiKey,
   testGeminiApiKey,
+  testOpenRouterApiKey,
 } from '../services/aiEmailService';
 import type { StorageMode } from '../types/procurement';
 
@@ -65,22 +68,37 @@ export function SettingsModal({
     message: string;
   } | null>(null);
 
+  const [orKeyInput, setOrKeyInput] = useState('');
+  const [hasSavedOrKey, setHasSavedOrKey] = useState(false);
+  const [showOrKey, setShowOrKey] = useState(false);
+  const [isTestingOr, setIsTestingOr] = useState(false);
+  const [orTestResult, setOrTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     const saved = getGeminiApiKey();
+    const savedOr = getOpenRouterApiKey();
     setActiveTab(initialTab);
     setApiKeyInput(saved);
     setHasSavedKey(Boolean(saved));
     setShowKey(false);
     setTestResult(null);
+    setOrKeyInput(savedOr);
+    setHasSavedOrKey(Boolean(savedOr));
+    setShowOrKey(false);
+    setOrTestResult(null);
   }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
   const candidateKey = apiKeyInput.trim() || getGeminiApiKey();
+  const candidateOrKey = orKeyInput.trim() || getOpenRouterApiKey();
 
   const handleSaveKey = () => {
     const trimmed = apiKeyInput.trim();
@@ -121,6 +139,48 @@ export function SettingsModal({
       });
     } finally {
       setIsTesting(false);
+    }
+  };
+
+  const handleSaveOrKey = () => {
+    const trimmed = orKeyInput.trim();
+    saveOpenRouterApiKey(trimmed);
+    setHasSavedOrKey(Boolean(trimmed));
+    setOrTestResult(null);
+    onKeyChanged?.();
+    if (trimmed) {
+      onNotify?.('Резервный API-ключ OpenRouter сохранён в этом браузере', 'success');
+    } else {
+      onNotify?.('API-ключ OpenRouter удалён с этого устройства', 'info');
+    }
+  };
+
+  const handleRemoveOrKey = () => {
+    saveOpenRouterApiKey('');
+    setOrKeyInput('');
+    setHasSavedOrKey(false);
+    setOrTestResult(null);
+    onKeyChanged?.();
+    onNotify?.('API-ключ OpenRouter удалён с этого устройства', 'info');
+  };
+
+  const handleTestOrKey = async () => {
+    if (!candidateOrKey) return;
+    setIsTestingOr(true);
+    setOrTestResult(null);
+    try {
+      await testOpenRouterApiKey(candidateOrKey);
+      setOrTestResult({
+        ok: true,
+        message: 'Ключ работает! Резервный OpenRouter готов подхватить письма.',
+      });
+    } catch (err) {
+      setOrTestResult({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Не удалось проверить ключ OpenRouter',
+      });
+    } finally {
+      setIsTestingOr(false);
     }
   };
 
@@ -168,7 +228,7 @@ export function SettingsModal({
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
               <span>ИИ и письма</span>
-              {hasSavedKey && (
+              {(hasSavedKey || hasSavedOrKey) && (
                 <span
                   title="Ключ сохранён"
                   className="h-2 w-2 rounded-full bg-[#34C759] dark:bg-[#30D158]"
@@ -207,7 +267,7 @@ export function SettingsModal({
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Google Gemini API · Gemini 4 Hydrogen
+                    Основной ИИ · Gemini 4 Hydrogen
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-none ${
@@ -299,13 +359,11 @@ export function SettingsModal({
                     <span>{testResult.message}</span>
                   </div>
                 )}
-              </div>
 
-              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Как получить бесплатный ключ за 1 минуту
-                  </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
+                  <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    1. Включите VPN → 2. Create API key → 3. Вставьте выше
+                  </span>
                   <a
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
@@ -316,21 +374,121 @@ export function SettingsModal({
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
+              </div>
 
-                <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  <li>
-                    Откройте Google AI Studio (если вы в РФ — предварительно включите VPN) и войдите в Google-аккаунт.
-                  </li>
-                  <li>
-                    Нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Create API key»</strong> и выберите проект (или создайте новый).
-                  </li>
-                  <li>
-                    Скопируйте ключ (начинается с <code className="font-mono">AIzaSy...</code>), вставьте в поле выше и нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить ключ»</strong>.
-                  </li>
-                  <li>
-                    Нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Проверить ключ»</strong> — готово! На iPhone достаточно один раз повторить шаг 3.
-                  </li>
-                </ol>
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Резервный ИИ · OpenRouter (бесплатно)
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-none ${
+                      hasSavedOrKey
+                        ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                        : 'bg-slate-900/[0.07] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D]'
+                    }`}
+                  >
+                    {hasSavedOrKey ? 'Резерв подключён' : 'Не задан'}
+                  </span>
+                </div>
+
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  Автоматически подхватывает письмо, если Gemini 4 Hydrogen перегружена (503). Бесплатный тариф без банковской карты (модель <code className="font-mono">openrouter/free</code>).
+                </p>
+
+                <div className="relative mt-3">
+                  <input
+                    type={showOrKey ? 'text' : 'password'}
+                    value={orKeyInput}
+                    onChange={(e) => {
+                      setOrKeyInput(e.target.value);
+                      if (orTestResult) setOrTestResult(null);
+                    }}
+                    placeholder="sk-or-v1-..."
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="API-ключ OpenRouter"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOrKey((v) => !v)}
+                    aria-label={showOrKey ? 'Скрыть ключ OpenRouter' : 'Показать ключ OpenRouter'}
+                    title={showOrKey ? 'Скрыть ключ' : 'Показать ключ'}
+                    className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                  >
+                    {showOrKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveOrKey}
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs leading-none"
+                  >
+                    <span>Сохранить ключ</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isTestingOr || !candidateOrKey}
+                    onClick={() => void handleTestOrKey()}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  >
+                    {isTestingOr && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{isTestingOr ? 'Проверяем...' : 'Проверить ключ'}</span>
+                  </button>
+
+                  {hasSavedOrKey && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveOrKey}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Удалить</span>
+                    </button>
+                  )}
+                </div>
+
+                {orTestResult && (
+                  <div
+                    className={`mt-3 flex items-start gap-2 rounded-2xl border px-3 py-2.5 text-xs ${
+                      orTestResult.ok
+                        ? 'border-[#34C759]/30 bg-[#34C759]/10 text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]'
+                        : 'border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]'
+                    }`}
+                  >
+                    {orTestResult.ok ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    )}
+                    <span>{orTestResult.message}</span>
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
+                  <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                    <li>Откройте OpenRouter и войдите через Google (карта не нужна).</li>
+                    <li>
+                      Нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Create API Key»</strong> и скопируйте ключ (<code className="font-mono">sk-or-v1-...</code>).
+                    </li>
+                    <li>
+                      Вставьте ключ выше, нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить ключ»</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Проверить ключ»</strong>.
+                    </li>
+                  </ol>
+                  <a
+                    href="https://openrouter.ai/settings/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium leading-none text-[#0062CC] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
+                  >
+                    <span>OpenRouter</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               </div>
             </>
           ) : (

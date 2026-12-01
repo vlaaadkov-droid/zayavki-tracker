@@ -3,6 +3,7 @@ import {
   buildEmailImprovePrompt,
   improveEmailDraft,
   testGeminiApiKey,
+  testOpenRouterApiKey,
 } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 
@@ -175,5 +176,112 @@ describe('aiEmailService', () => {
       })
     );
     await expect(testGeminiApiKey('bad-key')).rejects.toThrow(/Неверный Gemini API-ключ/i);
+  });
+
+  it('автоматически переключается на резервный OpenRouter при 503 high demand от Gemini', async () => {
+    const fallbackFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({
+          error: {
+            message: 'This model is currently experiencing high demand.',
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content:
+                  '<think>проверка тона</think>Антон, добрый день! Возьми, пожалуйста, заявку в работу.',
+              },
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fallbackFetch);
+
+    const onProviderUsed = vi.fn();
+    const improved = await improveEmailDraft({
+      draft: 'Антон возьми в работу',
+      recipient: 'anton',
+      request: SAMPLE_REQ,
+      apiKey: 'AIzaTestKey123',
+      openRouterApiKey: 'sk-or-v1-test123',
+      onProviderUsed,
+    });
+
+    expect(improved).toBe('Антон, добрый день! Возьми, пожалуйста, заявку в работу.');
+    expect(onProviderUsed).toHaveBeenCalledWith('openrouter', true);
+    expect(fallbackFetch).toHaveBeenCalledTimes(2);
+    const [firstUrl] = fallbackFetch.mock.calls[0] as [string];
+    const [secondUrl] = fallbackFetch.mock.calls[1] as [string];
+    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(secondUrl).toBe('https://openrouter.ai/api/v1/chat/completions');
+  });
+
+  it('работает напрямую через OpenRouter, когда ключ Gemini пустой', async () => {
+    const orFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: 'Сергей Александрович, добрый день! Прошу согласовать счёт № УТ-1415.',
+            },
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', orFetch);
+
+    const onProviderUsed = vi.fn();
+    const improved = await improveEmailDraft({
+      draft: 'согласуй счет ут-1415',
+      recipient: 'director',
+      request: SAMPLE_REQ,
+      apiKey: '',
+      openRouterApiKey: 'sk-or-v1-test123',
+      onProviderUsed,
+    });
+
+    expect(improved).toContain('Сергей Александрович, добрый день!');
+    expect(onProviderUsed).toHaveBeenCalledWith('openrouter', false);
+    expect(orFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('проверяет рабочий и невалидный OpenRouter API-ключ через testOpenRouterApiKey', async () => {
+    await expect(testOpenRouterApiKey('   ')).rejects.toThrow(/Введите OpenRouter API-ключ/i);
+
+    const okFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: 'ОК' } }],
+      }),
+    });
+    vi.stubGlobal('fetch', okFetch);
+    await expect(testOpenRouterApiKey('sk-or-v1-valid')).resolves.toBeUndefined();
+    expect(okFetch).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          error: { message: 'User not found.' },
+        }),
+      })
+    );
+    await expect(testOpenRouterApiKey('bad-or-key')).rejects.toThrow(
+      /Неверный OpenRouter API-ключ/i
+    );
   });
 });
