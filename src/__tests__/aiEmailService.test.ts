@@ -78,17 +78,15 @@ describe('aiEmailService', () => {
     expect(calledUrl).toContain('AIzaTestKey123');
   });
 
-  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          error: { message: 'User location is not supported for the API use.' },
-        }),
-      })
-    );
+  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе без перебора моделей', async () => {
+    const vpnFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: { message: 'User location is not supported for the API use.' },
+      }),
+    });
+    vi.stubGlobal('fetch', vpnFetch);
 
     await expect(
       improveEmailDraft({
@@ -98,17 +96,16 @@ describe('aiEmailService', () => {
         apiKey: 'AIzaTestKey123',
       })
     ).rejects.toThrow(/VPN/i);
+    expect(vpnFetch).toHaveBeenCalledTimes(1);
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          error: { message: 'API key not valid. Please pass a valid API key.' },
-        }),
-      })
-    );
+    const badKeyFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: { message: 'API key not valid. Please pass a valid API key.' },
+      }),
+    });
+    vi.stubGlobal('fetch', badKeyFetch);
 
     await expect(
       improveEmailDraft({
@@ -118,6 +115,50 @@ describe('aiEmailService', () => {
         apiKey: 'bad-key',
       })
     ).rejects.toThrow(/Неверный Gemini API-ключ/i);
+    expect(badKeyFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('автоматически переключается на резервную модель при недоступности основной', async () => {
+    const fallbackFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: {
+            message:
+              'This model models/gemini-3.8-flash is no longer available to new users.',
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: 'Антон, добрый день! Возьми заявку в работу.' }],
+              },
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fallbackFetch);
+
+    const improved = await improveEmailDraft({
+      draft: 'Антон возьми в работу',
+      recipient: 'anton',
+      request: SAMPLE_REQ,
+      apiKey: 'AIzaTestKey123',
+    });
+
+    expect(improved).toContain('Антон, добрый день!');
+    expect(fallbackFetch).toHaveBeenCalledTimes(2);
+    const [firstUrl] = fallbackFetch.mock.calls[0] as [string];
+    const [secondUrl] = fallbackFetch.mock.calls[1] as [string];
+    expect(firstUrl).toContain('models/gemini-3.8-flash:generateContent');
+    expect(secondUrl).toContain('models/gemini-flash-latest:generateContent');
   });
 
   it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {

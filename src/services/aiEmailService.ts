@@ -3,7 +3,13 @@ import { formatCurrency } from '../utils/formatters';
 import type { EmailRecipient } from '../utils/templates';
 
 const GEMINI_KEY_STORAGE = 'procurement_gemini_api_key';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const GEMINI_FALLBACK_MODELS = [
+  DEFAULT_GEMINI_MODEL,
+  'gemini-flash-latest',
+  'gemini-3.8-flash-lite',
+  'gemini-3.5-flash-lite',
+] as const;
 
 function getEnv(key: string): string {
   try {
@@ -105,44 +111,78 @@ function parseGeminiError(status: number, payload: GeminiResponsePayload): strin
   return rawMsg ? `Ошибка Gemini API: ${rawMsg}` : `Ошибка Gemini API (${status})`;
 }
 
-export async function testGeminiApiKey(
+function isModelUnavailableError(status: number, rawMsg: string): boolean {
+  return (
+    status === 404 ||
+    /no longer available|not found|not supported for generateContent/i.test(rawMsg)
+  );
+}
+
+async function requestGeminiContent(
   apiKey: string,
-  model = DEFAULT_GEMINI_MODEL
-): Promise<void> {
-  const trimmed = apiKey.trim();
-  if (!trimmed) {
-    throw new Error('Введите Gemini API-ключ');
-  }
+  body: Record<string, unknown>,
+  explicitModel?: string
+): Promise<GeminiResponsePayload> {
+  const models = explicitModel ? [explicitModel] : [...GEMINI_FALLBACK_MODELS];
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(trimmed)}`;
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'Ответь одним словом: ОК' }] }],
-        generationConfig: { maxOutputTokens: 16, temperature: 0 },
-      }),
-    });
-  } catch {
-    throw new Error(
-      'Не удалось подключиться к Google Gemini API (проверьте интернет или VPN)'
-    );
-  }
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error(
+        'Не удалось подключиться к Google Gemini API (проверьте интернет или VPN)'
+      );
+    }
 
-  if (!response.ok) {
     let payload: GeminiResponsePayload = {};
     try {
       payload = (await response.json()) as GeminiResponsePayload;
     } catch {
       // ignore non-json response body
     }
+
+    if (response.ok) {
+      return payload;
+    }
+
+    const rawMsg = payload.error?.message ?? '';
+    const hasNext = i < models.length - 1;
+    if (hasNext && isModelUnavailableError(response.status, rawMsg)) {
+      continue;
+    }
+
     throw new Error(parseGeminiError(response.status, payload));
   }
+
+  throw new Error('Не удалось подобрать доступную модель Google Gemini');
+}
+
+export async function testGeminiApiKey(
+  apiKey: string,
+  model?: string
+): Promise<void> {
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    throw new Error('Введите Gemini API-ключ');
+  }
+
+  await requestGeminiContent(
+    trimmed,
+    {
+      contents: [{ parts: [{ text: 'Ответь одним словом: ОК' }] }],
+    },
+    model
+  );
 }
 
 export async function improveEmailDraft(params: {
@@ -160,43 +200,20 @@ export async function improveEmailDraft(params: {
     throw new Error('Введите черновик текста письма для улучшения');
   }
 
-  const model = params.model ?? DEFAULT_GEMINI_MODEL;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: buildEmailImprovePrompt(params) }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.35,
+  const payload = await requestGeminiContent(
+    apiKey,
+    {
+      contents: [
+        {
+          parts: [{ text: buildEmailImprovePrompt(params) }],
         },
-      }),
-    });
-  } catch {
-    throw new Error(
-      'Не удалось подключиться к Google Gemini API (проверьте интернет или VPN)'
-    );
-  }
-
-  let payload: GeminiResponsePayload = {};
-  try {
-    payload = (await response.json()) as GeminiResponsePayload;
-  } catch {
-    // ignore non-json response body
-  }
-
-  if (!response.ok) {
-    throw new Error(parseGeminiError(response.status, payload));
-  }
+      ],
+      generationConfig: {
+        temperature: 0.35,
+      },
+    },
+    params.model
+  );
 
   const improved = payload.candidates?.[0]?.content?.parts
     ?.map((p) => p.text ?? '')
