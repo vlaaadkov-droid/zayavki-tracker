@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 const DB_NAME = 'procurement_files_v1';
 const DB_VERSION = 1;
@@ -14,28 +14,16 @@ export interface StoredInvoiceRecord {
   blob: Blob;
 }
 
-function getEnv(key: string): string {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return metaEnv?.[key]?.trim() ?? '';
-  } catch {
-    return '';
-  }
+function sanitizeRequestId(requestId: string): string {
+  return requestId.replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-let cachedClient: SupabaseClient | null | undefined;
-
-function getSupabaseStorageClient(): SupabaseClient | null {
-  if (cachedClient !== undefined) return cachedClient;
-  const url = getEnv('VITE_SUPABASE_URL');
-  const key = getEnv('VITE_SUPABASE_ANON_KEY');
-  cachedClient = url && key ? createClient(url, key) : null;
-  return cachedClient;
+function getUserObjectPath(userId: string, requestId: string): string {
+  return `${userId}/${sanitizeRequestId(requestId)}/invoice.pdf`;
 }
 
-function getObjectPath(requestId: string): string {
-  const safeId = requestId.replace(/[^A-Za-z0-9._-]/g, '_');
-  return `${safeId}/invoice.pdf`;
+function getLegacyObjectPath(requestId: string): string {
+  return `${sanitizeRequestId(requestId)}/invoice.pdf`;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -81,11 +69,15 @@ async function saveLocalInvoiceFile(requestId: string, file: File): Promise<void
 export async function saveInvoiceFile(requestId: string, file: File): Promise<void> {
   await saveLocalInvoiceFile(requestId, file);
 
-  const client = getSupabaseStorageClient();
-  if (client) {
-    const { error } = await client.storage
+  if (supabaseClient) {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');
+    }
+
+    const { error } = await supabaseClient.storage
       .from(SUPABASE_BUCKET)
-      .upload(getObjectPath(requestId), file, {
+      .upload(getUserObjectPath(userId, requestId), file, {
         upsert: true,
         contentType: file.type || 'application/pdf',
       });
@@ -124,34 +116,72 @@ export async function deleteInvoiceFile(requestId: string): Promise<void> {
     db.close();
   }
 
-  const client = getSupabaseStorageClient();
-  if (client) {
-    await client.storage.from(SUPABASE_BUCKET).remove([getObjectPath(requestId)]);
+  if (supabaseClient) {
+    const userId = await getCurrentUserId();
+    const paths = [getLegacyObjectPath(requestId)];
+    if (userId) {
+      paths.unshift(getUserObjectPath(userId, requestId));
+    }
+    await supabaseClient.storage.from(SUPABASE_BUCKET).remove(paths);
+  }
+}
+
+function navigateOpenedTab(previewTab: Window | null, targetUrl: string): void {
+  if (previewTab && !previewTab.closed) {
+    previewTab.location.href = targetUrl;
+    return;
+  }
+  const opened = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  if (!opened) {
+    window.location.href = targetUrl;
   }
 }
 
 export async function openInvoiceFileInNewTab(requestId: string): Promise<boolean> {
-  const client = getSupabaseStorageClient();
-  if (client) {
-    const { data } = client.storage
-      .from(SUPABASE_BUCKET)
-      .getPublicUrl(getObjectPath(requestId));
-
-    if (data?.publicUrl) {
-      // Синхронное открытие без лишнего await перед window.open, чтобы Safari на iPhone не блокировал вкладку
-      const cacheBustedUrl = `${data.publicUrl}?t=${Date.now()}`;
-      window.open(cacheBustedUrl, '_blank', 'noopener,noreferrer');
-      return true;
-    }
+  // Синхронное открытие пустой вкладки до await: защита от блокировки popup в Safari на iPhone и Chrome на Android
+  const previewTab =
+    typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
+  if (previewTab) {
+    previewTab.opener = null;
   }
 
-  const record = await getInvoiceFile(requestId);
-  if (!record) return false;
+  try {
+    if (supabaseClient) {
+      const userId = await getCurrentUserId();
+      const candidates = userId
+        ? [getUserObjectPath(userId, requestId), getLegacyObjectPath(requestId)]
+        : [getLegacyObjectPath(requestId)];
 
-  const url = URL.createObjectURL(record.blob);
-  window.open(url, '_blank', 'noopener,noreferrer');
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 60_000);
-  return true;
+      for (const objectPath of candidates) {
+        const { data, error } = await supabaseClient.storage
+          .from(SUPABASE_BUCKET)
+          .createSignedUrl(objectPath, 300);
+
+        if (!error && data?.signedUrl) {
+          navigateOpenedTab(previewTab, data.signedUrl);
+          return true;
+        }
+      }
+    }
+
+    const record = await getInvoiceFile(requestId);
+    if (record) {
+      const url = URL.createObjectURL(record.blob);
+      navigateOpenedTab(previewTab, url);
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 60_000);
+      return true;
+    }
+
+    if (previewTab && !previewTab.closed) {
+      previewTab.close();
+    }
+    return false;
+  } catch (err) {
+    if (previewTab && !previewTab.closed) {
+      previewTab.close();
+    }
+    throw err;
+  }
 }

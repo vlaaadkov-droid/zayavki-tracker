@@ -1,6 +1,7 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem, ProcurementRequest, RequestItem } from '../types/procurement';
 import { createUuid, roundMoney } from '../utils/formatters';
+import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export const CATALOG_STORAGE_KEY = 'procurement_catalog_v1';
 
@@ -244,6 +245,7 @@ export class LocalCatalogAdapter implements CatalogAdapter {
 
 interface DbCatalogRow {
   id: string;
+  user_id?: string;
   dedupe_key: string;
   category: string;
   name: string;
@@ -264,8 +266,16 @@ interface DbCatalogRow {
 export class SupabaseCatalogAdapter implements CatalogAdapter {
   private client: SupabaseClient;
 
-  constructor(url: string, anonKey: string) {
-    this.client = createClient(url, anonKey);
+  constructor(client: SupabaseClient) {
+    this.client = client;
+  }
+
+  private async requireUserId(): Promise<string> {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      throw new Error('Требуется вход в аккаунт');
+    }
+    return userId;
   }
 
   private mapFromDb(row: DbCatalogRow): CatalogItem {
@@ -289,9 +299,10 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     });
   }
 
-  private mapToDb(item: CatalogItem): DbCatalogRow {
+  private mapToDb(item: CatalogItem, userId: string): DbCatalogRow {
     return {
       id: item.id,
+      user_id: userId,
       dedupe_key: item.dedupeKey,
       category: item.category,
       name: item.name,
@@ -324,32 +335,44 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     items: RequestItem[],
     orderedAt: string = new Date().toISOString()
   ): Promise<CatalogItem[]> {
+    const userId = await this.requireUserId();
     const existing = await this.getAll();
     const merged = mergeIntoCatalogList(existing, items, orderedAt);
     if (merged.length > 0) {
       const { error } = await this.client
         .from('catalog_items')
-        .upsert(merged.map((m) => this.mapToDb(m)), { onConflict: 'dedupe_key' });
+        .upsert(merged.map((m) => this.mapToDb(m, userId)), {
+          onConflict: 'user_id,dedupe_key',
+        });
       if (error) throw new Error(`Supabase catalog: ${error.message}`);
     }
     return merged;
   }
 
   async update(item: CatalogItem): Promise<CatalogItem> {
+    const userId = await this.requireUserId();
     const normalized = normalizeCatalogItem(item);
     const { error } = await this.client
       .from('catalog_items')
-      .upsert(this.mapToDb(normalized), { onConflict: 'dedupe_key' });
+      .upsert(this.mapToDb(normalized, userId), {
+        onConflict: 'user_id,dedupe_key',
+      });
     if (error) throw new Error(`Supabase catalog: ${error.message}`);
     return normalized;
   }
 
   async delete(id: string): Promise<void> {
-    const { error } = await this.client.from('catalog_items').delete().eq('id', id);
+    const userId = await this.requireUserId();
+    const { error } = await this.client
+      .from('catalog_items')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId);
     if (error) throw new Error(`Supabase catalog: ${error.message}`);
   }
 
   async syncFromRequests(requests: ProcurementRequest[]): Promise<CatalogItem[]> {
+    const userId = await this.requireUserId();
     const existing = await this.getAll();
     const savedMeta = new Map<string, { id: string; favorite: boolean; category: string }>();
     for (const c of existing) {
@@ -374,27 +397,18 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     if (finalItems.length > 0) {
       const { error } = await this.client
         .from('catalog_items')
-        .upsert(finalItems.map((m) => this.mapToDb(m)), { onConflict: 'dedupe_key' });
+        .upsert(finalItems.map((m) => this.mapToDb(m, userId)), {
+          onConflict: 'user_id,dedupe_key',
+        });
       if (error) throw new Error(`Supabase catalog: ${error.message}`);
     }
     return finalItems;
   }
 }
 
-function getEnv(key: string): string {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return metaEnv?.[key]?.trim() ?? '';
-  } catch {
-    return '';
-  }
-}
-
 export function createCatalogService(): CatalogAdapter {
-  const url = getEnv('VITE_SUPABASE_URL');
-  const key = getEnv('VITE_SUPABASE_ANON_KEY');
-  if (url && key) {
-    return new SupabaseCatalogAdapter(url, key);
+  if (supabaseClient) {
+    return new SupabaseCatalogAdapter(supabaseClient);
   }
   return new LocalCatalogAdapter();
 }

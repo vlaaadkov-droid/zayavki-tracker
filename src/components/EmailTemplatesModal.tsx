@@ -34,6 +34,7 @@ interface EmailTemplatesModalProps {
   onCopyText: (text: string, label: string) => void;
   onOpenAiSettings: () => void;
   aiKeyVersion?: number;
+  onAiProviderChanged?: (provider: AiProvider) => void;
 }
 
 export function EmailTemplatesModal({
@@ -43,6 +44,7 @@ export function EmailTemplatesModal({
   onCopyText,
   onOpenAiSettings,
   aiKeyVersion = 0,
+  onAiProviderChanged,
 }: EmailTemplatesModalProps) {
   const [recipient, setRecipient] = useState<EmailRecipient>('anton');
   const [selectedId, setSelectedId] = useState<string>('anton_new');
@@ -113,6 +115,7 @@ export function EmailTemplatesModal({
   const handleSelectAiProvider = (provider: AiProvider) => {
     setAiProvider(provider);
     saveSelectedAiProvider(provider);
+    onAiProviderChanged?.(provider);
     setAiError(null);
   };
 

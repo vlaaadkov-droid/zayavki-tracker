@@ -1,5 +1,7 @@
-import { FileSpreadsheet, Plus, Sparkles } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import { FileSpreadsheet, Loader2, Plus, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
 import { DashboardCards } from './components/DashboardCards';
 import { EmailTemplatesModal } from './components/EmailTemplatesModal';
@@ -15,6 +17,7 @@ import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { useTheme } from './hooks/useTheme';
+import { claimLegacyDataIfAny, signOut } from './services/authService';
 import { catalogService } from './services/catalogService';
 import type { InspectedWorkbook } from './services/excelParser';
 import {
@@ -32,6 +35,14 @@ import {
   parseRequestsJson,
   storageService,
 } from './services/storageService';
+import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
+import {
+  applyCloudSettingsLocally,
+  fetchUserSettings,
+  saveUserSettings,
+  syncSettingsOnLogin,
+  type UserCloudSettings,
+} from './services/userSettingsService';
 import type {
   AppView,
   CatalogItem,
@@ -57,7 +68,12 @@ interface ToastState {
 }
 
 export function App() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
+  const latestThemeRef = useRef(theme);
+  latestThemeRef.current = theme;
+
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(isSupabaseConfigured);
   const [activeView, setActiveView] = useState<AppView>('requests');
   const [requests, setRequests] = useState<ProcurementRequest[]>([]);
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
@@ -130,8 +146,122 @@ export function App() {
   }, [showToast]);
 
   useEffect(() => {
-    void loadData();
+    if (!isSupabaseConfigured || !supabaseClient) {
+      setIsAuthChecking(false);
+      void loadData();
+      return;
+    }
+
+    let mounted = true;
+    void supabaseClient.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setAuthUser(data.session?.user ?? null);
+      setIsAuthChecking(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      setIsAuthChecking(false);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, [loadData]);
+
+  const authUserId = authUser?.id ?? null;
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    if (!authUserId) {
+      setRequests([]);
+      setCatalogItems([]);
+      setSelectedId(null);
+      setIsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const bootstrapUserSession = async () => {
+      try {
+        const claimed = await claimLegacyDataIfAny();
+        if (claimed > 0 && !cancelled) {
+          showToast(`К аккаунту привязаны ваши заявки (${claimed})`, 'info');
+        }
+        const synced = await syncSettingsOnLogin(authUserId, latestThemeRef.current);
+        if (!cancelled) {
+          setTheme(synced.theme);
+          setAiKeyVersion((v) => v + 1);
+        }
+      } catch {
+        // Не блокируем загрузку заявок, если таблица настроек ещё обновляется
+      }
+      if (!cancelled) {
+        await loadData();
+      }
+    };
+
+    void bootstrapUserSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUserId, loadData, setTheme, showToast]);
+
+  useEffect(() => {
+    if (!authUserId) return;
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      void fetchUserSettings(authUserId)
+        .then((cloud) => {
+          if (!cloud) return;
+          applyCloudSettingsLocally(cloud);
+          setTheme(cloud.theme);
+          setAiKeyVersion((v) => v + 1);
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [authUserId, setTheme]);
+
+  const handleToggleTheme = useCallback(() => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    if (authUserId) {
+      void saveUserSettings(authUserId, { theme: nextTheme }).catch(() => {});
+    }
+  }, [authUserId, setTheme, theme]);
+
+  const handleCloudSettingsChange = useCallback(
+    (patch: Partial<UserCloudSettings>) => {
+      if (!authUserId) return;
+      void saveUserSettings(authUserId, patch).catch((err) => {
+        showToast(
+          err instanceof Error ? err.message : 'Ошибка синхронизации настроек',
+          'error'
+        );
+      });
+    },
+    [authUserId, showToast]
+  );
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOut();
+      setRequests([]);
+      setCatalogItems([]);
+      setSelectedId(null);
+      setEmailTemplatesRequest(null);
+      setSettingsModal((prev) => ({ ...prev, open: false }));
+      setAiKeyVersion((v) => v + 1);
+      showToast('Вы вышли из аккаунта', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Ошибка выхода из аккаунта', 'error');
+    }
+  }, [showToast]);
 
   const selectedRequest = useMemo(
     () => requests.find((r) => r.id === selectedId) ?? null,
@@ -613,11 +743,26 @@ export function App() {
   const localBackupCount =
     storageService.mode === 'supabase' ? getLocalStorageRequestsCount() : 0;
 
+  if (isSupabaseConfigured && isAuthChecking) {
+    return (
+      <div className="ios-canvas flex min-h-[100dvh] items-center justify-center text-xs text-[#6E6E73] dark:text-[#98989D]">
+        <div className="ios-sheet inline-flex items-center gap-2 rounded-full px-4 py-2.5">
+          <Loader2 className="h-4 w-4 animate-spin text-[#0062CC] dark:text-[#64D2FF]" />
+          <span>Проверяем сессию...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !authUser) {
+    return <AuthScreen theme={theme} onToggleTheme={handleToggleTheme} />;
+  }
+
   return (
     <div className="ios-canvas min-h-screen text-[#1C1C1E] dark:text-[#F5F5F7]">
       <Header
         theme={theme}
-        onToggleTheme={toggleTheme}
+        onToggleTheme={handleToggleTheme}
         activeView={activeView}
         onChangeView={setActiveView}
         catalogCount={catalogItems.length}
@@ -789,6 +934,7 @@ export function App() {
         onCopyText={handleCopyText}
         onOpenAiSettings={() => setSettingsModal({ open: true, tab: 'ai' })}
         aiKeyVersion={aiKeyVersion}
+        onAiProviderChanged={(provider) => handleCloudSettingsChange({ aiProvider: provider })}
       />
 
       <SheetPickerModal
@@ -821,6 +967,9 @@ export function App() {
         storageMode={storageService.mode}
         requestsCount={requests.length}
         localBackupCount={localBackupCount}
+        userEmail={authUser?.email ?? null}
+        onSignOut={authUser ? handleSignOut : undefined}
+        onCloudSettingsChange={handleCloudSettingsChange}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onMigrateLocalToSupabase={handleMigrateLocalToSupabase}

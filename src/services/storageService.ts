@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   ProcurementRequest,
   RequestItem,
@@ -7,6 +7,7 @@ import type {
   StorageMode,
 } from '../types/procurement';
 import { computeItemsTotal, createUuid, generateNextRequestId } from '../utils/formatters';
+import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export const LOCAL_STORAGE_KEY = 'procurement_requests_v1';
 
@@ -173,6 +174,7 @@ export class LocalStorageAdapter implements StorageAdapter {
 }
 
 interface DbRequestRow {
+  user_id?: string;
   id: string;
   title: string;
   status: RequestStatus;
@@ -190,6 +192,7 @@ interface DbRequestRow {
 
 interface DbItemRow {
   id: string;
+  user_id?: string;
   request_id: string;
   sort_order: number;
   section: string;
@@ -211,8 +214,16 @@ export class SupabaseAdapter implements StorageAdapter {
   mode: StorageMode = 'supabase';
   private client: SupabaseClient;
 
-  constructor(url: string, anonKey: string) {
-    this.client = createClient(url, anonKey);
+  constructor(client: SupabaseClient) {
+    this.client = client;
+  }
+
+  private async requireUserId(): Promise<string> {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      throw new Error('Требуется вход в аккаунт');
+    }
+    return userId;
   }
 
   private mapFromDb(row: DbRequestRow): ProcurementRequest {
@@ -281,7 +292,8 @@ export class SupabaseAdapter implements StorageAdapter {
   }
 
   async create(input: CreateRequestInput): Promise<ProcurementRequest> {
-    const id = input.id || (await this.generateNextId());
+    const userId = await this.requireUserId();
+    let id = input.id || (await this.generateNextId());
     const nowIso = new Date().toISOString();
     const createdAt = input.createdAt || nowIso;
     const statusUpdatedAt = input.statusUpdatedAt || createdAt;
@@ -295,8 +307,9 @@ export class SupabaseAdapter implements StorageAdapter {
         ? input.statusHistory
         : [{ status: input.status, changedAt: statusUpdatedAt }];
 
-    const { error: reqErr } = await this.client.from('requests').upsert({
-      id,
+    const buildRow = (targetId: string) => ({
+      user_id: userId,
+      id: targetId,
       title: input.title,
       status: input.status,
       status_updated_at: statusUpdatedAt,
@@ -309,9 +322,35 @@ export class SupabaseAdapter implements StorageAdapter {
       notes: input.notes ?? '',
       status_history: statusHistory,
     });
-    if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
 
-    await this.syncItems(id, items);
+    const { error: reqErr } = await this.client.from('requests').insert(buildRow(id));
+    if (reqErr) {
+      if (reqErr.code === '23505') {
+        const { data: ownRow } = await this.client
+          .from('requests')
+          .select('id')
+          .eq('id', id)
+          .eq('user_id', userId)
+          .maybeSingle();
+
+        if (ownRow) {
+          const { error: updErr } = await this.client
+            .from('requests')
+            .update(buildRow(id))
+            .eq('id', id)
+            .eq('user_id', userId);
+          if (updErr) throw new Error(`Supabase: ${updErr.message}`);
+        } else {
+          id = `${id}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          const { error: retryErr } = await this.client.from('requests').insert(buildRow(id));
+          if (retryErr) throw new Error(`Supabase: ${retryErr.message}`);
+        }
+      } else {
+        throw new Error(`Supabase: ${reqErr.message}`);
+      }
+    }
+
+    await this.syncItems(id, items, userId);
 
     return normalizeRequest({
       ...input,
@@ -325,6 +364,7 @@ export class SupabaseAdapter implements StorageAdapter {
   }
 
   async update(request: ProcurementRequest): Promise<ProcurementRequest> {
+    const userId = await this.requireUserId();
     const normalized = normalizeRequest(request);
 
     const { error: reqErr } = await this.client
@@ -341,18 +381,24 @@ export class SupabaseAdapter implements StorageAdapter {
         notes: normalized.notes,
         status_history: normalized.statusHistory,
       })
-      .eq('id', normalized.id);
+      .eq('id', normalized.id)
+      .eq('user_id', userId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
-    await this.syncItems(normalized.id, normalized.items);
+    await this.syncItems(normalized.id, normalized.items, userId);
     return normalized;
   }
 
-  private async syncItems(requestId: string, items: RequestItem[]): Promise<void> {
+  private async syncItems(
+    requestId: string,
+    items: RequestItem[],
+    userId: string
+  ): Promise<void> {
     const { data: existingRows, error: fetchErr } = await this.client
       .from('request_items')
       .select('id')
-      .eq('request_id', requestId);
+      .eq('request_id', requestId)
+      .eq('user_id', userId);
 
     if (fetchErr) throw new Error(`Supabase: ${fetchErr.message}`);
 
@@ -365,13 +411,15 @@ export class SupabaseAdapter implements StorageAdapter {
       const { error: delErr } = await this.client
         .from('request_items')
         .delete()
-        .in('id', toDelete);
+        .in('id', toDelete)
+        .eq('user_id', userId);
       if (delErr) throw new Error(`Supabase: ${delErr.message}`);
     }
 
     if (items.length > 0) {
       const payload = items.map((item, index) => ({
         id: item.id,
+        user_id: userId,
         request_id: requestId,
         sort_order: index,
         section: item.section,
@@ -394,25 +442,19 @@ export class SupabaseAdapter implements StorageAdapter {
   }
 
   async delete(id: string): Promise<void> {
-    const { error } = await this.client.from('requests').delete().eq('id', id);
+    const userId = await this.requireUserId();
+    const { error } = await this.client
+      .from('requests')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId);
     if (error) throw new Error(`Supabase: ${error.message}`);
   }
 }
 
-function getEnv(key: string): string {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return metaEnv?.[key]?.trim() ?? '';
-  } catch {
-    return '';
-  }
-}
-
 export function createStorageService(): StorageAdapter {
-  const supabaseUrl = getEnv('VITE_SUPABASE_URL');
-  const supabaseKey = getEnv('VITE_SUPABASE_ANON_KEY');
-  if (supabaseUrl && supabaseKey) {
-    return new SupabaseAdapter(supabaseUrl, supabaseKey);
+  if (supabaseClient) {
+    return new SupabaseAdapter(supabaseClient);
   }
   return new LocalStorageAdapter();
 }

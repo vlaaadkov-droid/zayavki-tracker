@@ -1,6 +1,7 @@
 import type { ProcurementRequest } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
 import type { EmailRecipient } from '../utils/templates';
+import { getCurrentAccessToken } from './supabaseClient';
 
 export type AiProvider = 'gemini' | 'alice';
 
@@ -115,6 +116,18 @@ export function saveSelectedAiProvider(provider: AiProvider): void {
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(AI_PROVIDER_STORAGE, provider);
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+export function clearLocalAiSettings(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+    localStorage.removeItem(ALICE_KEY_STORAGE);
+    localStorage.removeItem(ALICE_FOLDER_STORAGE);
+    localStorage.removeItem(AI_PROVIDER_STORAGE);
   } catch {
     // ignore storage access issues
   }
@@ -272,6 +285,10 @@ async function requestAliceContent(params: {
   const anonKey = getEnv('VITE_SUPABASE_ANON_KEY');
   if (anonKey) {
     headers.apikey = anonKey;
+  }
+  const token = await getCurrentAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   let response: Response;

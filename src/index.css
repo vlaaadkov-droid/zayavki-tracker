@@ -133,14 +133,16 @@
   }
 }
 
-/* Гарантированный запас под Dynamic Island в standalone-режиме PWA на iPhone */
-@media all and (display-mode: standalone) and (max-width: 767px) {
-  .safe-top {
-    padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 8px);
-  }
+/* Гарантированный запас под Dynamic Island в standalone-режиме PWA только на iOS (на Android не добавляем лишние 54px) */
+@supports (-webkit-touch-callout: none) {
+  @media all and (display-mode: standalone) and (max-width: 767px) {
+    .safe-top {
+      padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 8px);
+    }
 
-  .mobile-safe-top {
-    padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 12px);
+    .mobile-safe-top {
+      padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 12px);
+    }
   }
 }
 

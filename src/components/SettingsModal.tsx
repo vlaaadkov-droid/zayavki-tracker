@@ -9,11 +9,13 @@ import {
   EyeOff,
   HardDrive,
   Loader2,
+  LogOut,
   Settings,
   ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
+  UserCircle2,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -26,6 +28,7 @@ import {
   testAliceApiKey,
   testGeminiApiKey,
 } from '../services/aiEmailService';
+import type { UserCloudSettings } from '../services/userSettingsService';
 import type { StorageMode } from '../types/procurement';
 
 export type SettingsTab = 'ai' | 'storage';
@@ -37,6 +40,9 @@ interface SettingsModalProps {
   storageMode: StorageMode;
   requestsCount: number;
   localBackupCount: number;
+  userEmail?: string | null;
+  onSignOut?: () => Promise<void>;
+  onCloudSettingsChange?: (patch: Partial<UserCloudSettings>) => void;
   onExportJson: () => void;
   onImportJson: (file: File) => Promise<void>;
   onMigrateLocalToSupabase: () => Promise<void>;
@@ -52,6 +58,9 @@ export function SettingsModal({
   storageMode,
   requestsCount,
   localBackupCount,
+  userEmail,
+  onSignOut,
+  onCloudSettingsChange,
   onExportJson,
   onImportJson,
   onMigrateLocalToSupabase,
@@ -111,10 +120,16 @@ export function SettingsModal({
     setHasSavedKey(Boolean(trimmed));
     setTestResult(null);
     onKeyChanged?.();
+    onCloudSettingsChange?.({ geminiApiKey: trimmed });
     if (trimmed) {
-      onNotify?.('API-ключ Gemini сохранён в этом браузере', 'success');
+      onNotify?.(
+        userEmail
+          ? 'API-ключ Gemini сохранён и синхронизирован с аккаунтом'
+          : 'API-ключ Gemini сохранён в этом браузере',
+        'success'
+      );
     } else {
-      onNotify?.('API-ключ Gemini удалён с этого устройства', 'info');
+      onNotify?.('API-ключ Gemini удалён', 'info');
     }
   };
 
@@ -124,7 +139,8 @@ export function SettingsModal({
     setHasSavedKey(false);
     setTestResult(null);
     onKeyChanged?.();
-    onNotify?.('API-ключ Gemini удалён с этого устройства', 'info');
+    onCloudSettingsChange?.({ geminiApiKey: '' });
+    onNotify?.('API-ключ Gemini удалён', 'info');
   };
 
   const handleTestKey = async () => {
@@ -155,12 +171,21 @@ export function SettingsModal({
     setHasSavedAlice(configured);
     setAliceTestResult(null);
     onKeyChanged?.();
+    onCloudSettingsChange?.({
+      aliceApiKey: trimmedKey,
+      aliceFolderId: trimmedFolder,
+    });
     if (configured) {
-      onNotify?.('Настройки Алисы AI сохранены в этом браузере', 'success');
+      onNotify?.(
+        userEmail
+          ? 'Настройки Алисы AI сохранены и синхронизированы с аккаунтом'
+          : 'Настройки Алисы AI сохранены в этом браузере',
+        'success'
+      );
     } else if (trimmedKey || trimmedFolder) {
       onNotify?.('Для Алисы AI заполните оба поля: Folder ID и API-ключ', 'info');
     } else {
-      onNotify?.('Настройки Алисы AI удалены с этого устройства', 'info');
+      onNotify?.('Настройки Алисы AI удалены', 'info');
     }
   };
 
@@ -171,7 +196,8 @@ export function SettingsModal({
     setHasSavedAlice(false);
     setAliceTestResult(null);
     onKeyChanged?.();
-    onNotify?.('Настройки Алисы AI удалены с этого устройства', 'info');
+    onCloudSettingsChange?.({ aliceApiKey: '', aliceFolderId: '' });
+    onNotify?.('Настройки Алисы AI удалены', 'info');
   };
 
   const handleTestAlice = async () => {
@@ -226,6 +252,32 @@ export function SettingsModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {userEmail && (
+          <div className="mx-5 mt-3.5 flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3.5 py-2.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <UserCircle2 className="h-5 w-5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  {userEmail}
+                </div>
+                <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
+                  Синхронизация аккаунта активна
+                </div>
+              </div>
+            </div>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={() => void onSignOut()}
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Выйти</span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="px-5 pt-3.5">
           <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
@@ -295,7 +347,9 @@ export function SettingsModal({
                 <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
                   <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                   <span>
-                    Ключ хранится только локально в этом браузере. Он не отправляется в Supabase, GitHub и не попадает в JSON-бэкап.
+                    {userEmail
+                      ? 'Ключ синхронизируется только внутри вашего защищённого аккаунта (RLS) и не попадает в JSON-бэкап.'
+                      : 'Ключ хранится только локально в этом браузере. Он не отправляется в Supabase, GitHub и не попадает в JSON-бэкап.'}
                   </span>
                 </p>
 
@@ -405,7 +459,10 @@ export function SettingsModal({
                 </div>
 
                 <p className="mt-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) через твой Supabase — работает без VPN. Ключи хранятся только локально в этом браузере.
+                  Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) через Supabase — работает без VPN.{' '}
+                  {userEmail
+                    ? 'Ключи синхронизируются только в вашем защищённом аккаунте.'
+                    : 'Ключи хранятся только локально в этом браузере.'}
                 </p>
 
                 <div className="mt-3 space-y-2">

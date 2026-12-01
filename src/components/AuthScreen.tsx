@@ -1,0 +1,229 @@
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardList,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+  Moon,
+  Sun,
+  UserPlus,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { Theme } from '../hooks/useTheme';
+import { signInWithEmail, signUpWithEmail } from '../services/authService';
+
+interface AuthScreenProps {
+  theme: Theme;
+  onToggleTheme: () => void;
+}
+
+export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const handleSwitchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setError(null);
+    setInfo(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+
+    if (!email.trim()) {
+      setError('Введите адрес электронной почты');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Пароль должен содержать минимум 6 символов');
+      return;
+    }
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Пароли не совпадают');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await signInWithEmail(email, password);
+      } else {
+        const res = await signUpWithEmail(email, password);
+        if (res.needsEmailConfirmation) {
+          setInfo(
+            'Аккаунт создан! Подтвердите почту по ссылке из письма, затем войдите.'
+          );
+          setMode('login');
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось выполнить вход');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="ios-canvas safe-top safe-bottom safe-x relative flex min-h-[100dvh] flex-col items-center justify-center px-4 py-8 text-[#1C1C1E] dark:text-[#F5F5F7]">
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+        title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+        className="fixed top-[calc(1rem+env(safe-area-inset-top,0px))] right-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] shadow-xs transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+      >
+        {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      </button>
+
+      <div className="ios-sheet w-full max-w-sm rounded-3xl p-6">
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+            <ClipboardList className="h-6 w-6" />
+          </div>
+          <h1 className="mt-3 text-lg font-semibold tracking-tight text-[#1C1C1E] dark:text-[#F5F5F7]">
+            Заявки на закупку
+          </h1>
+          <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
+            Личный кабинет и синхронизация между устройствами
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+          <button
+            type="button"
+            onClick={() => handleSwitchMode('login')}
+            className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
+              mode === 'login'
+                ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            }`}
+          >
+            Вход
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchMode('register')}
+            className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
+              mode === 'register'
+                ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            }`}
+          >
+            Регистрация
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Электронная почта
+            </label>
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@yandex.ru"
+              className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Пароль
+            </label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={6}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Минимум 6 символов"
+                className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-10 pl-3.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {mode === 'register' && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Повторите пароль
+              </label>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                minLength={6}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Ещё раз пароль"
+                className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              />
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {info && (
+            <div className="flex items-start gap-2 rounded-2xl border border-[#34C759]/30 bg-[#34C759]/10 px-3 py-2 text-xs text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{info}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="ios-btn-blue mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm leading-none transition active:scale-[0.99] disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : mode === 'login' ? (
+              <LogIn className="h-4 w-4" />
+            ) : (
+              <UserPlus className="h-4 w-4" />
+            )}
+            <span>
+              {isSubmitting
+                ? 'Подождите...'
+                : mode === 'login'
+                  ? 'Войти'
+                  : 'Создать аккаунт'}
+            </span>
+          </button>
+        </form>
+
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+          Подходит любая почта (Яндекс, Mail, Gmail) · Работает без VPN на ПК, iPhone и Android
+        </p>
+      </div>
+    </div>
+  );
+}
