@@ -8,9 +8,11 @@ export const CATALOG_STORAGE_KEY = 'procurement_catalog_v1';
 export const CATALOG_CATEGORIES = [
   'Кабели',
   'Автоматы и защита',
+  'Электрика и свет',
   'Щиты и коробки',
-  'Крепёж',
   'Датчики и автоматика',
+  'Оборудование',
+  'Крепёж',
   'Инструмент',
   'Расходники',
   'Прочее',
@@ -38,34 +40,56 @@ export function buildCatalogDedupeKey(item: Pick<RequestItem, 'article' | 'model
   return `name:${normalizeTextKey(item.name)}`;
 }
 
-export function inferCatalogCategory(name: string, section = '', specs = ''): string {
-  const combined = `${section} ${name} ${specs}`.toLowerCase();
+function matchCategoryFromText(text: string): string | null {
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) return null;
 
-  if (/(кабел|провод|ввг|кввг|пвс|пугв|шввп|витая пара|utp|ftp)/i.test(combined)) {
+  if (/(кабел|провод|ввг|кввг|пвс|пугв|пв-?3|шввп|сип-?\d|витая пара|utp|ftp|коаксиал|патч-?корд)/i.test(normalized)) {
     return 'Кабели';
   }
-  if (/(датчик|блок питания|плк|контроллер|преобразовател|энкодер|модул|автоматик)/i.test(combined)) {
+  if (/(датчик|блок управления|блок питания|блок розжиг|плк|контроллер|преобразовател|частотн|энкодер|терморегулятор|термостат|гигростат|таймер|регулятор\s+(температур|скорост|мощност|давлен)|модул[ья]\s+(управлен|ввод|вывод|расширен|связи)|автоматик|клапан\s+(электромагн|соленоид)|сервопривод|электропривод)/i.test(normalized)) {
     return 'Датчики и автоматика';
   }
-  if (/(автомат|выключател|узо|дифавтомат|контактор|реле|пускател|предохранител|рубильник)/i.test(combined)) {
+  if (/(автоматическ[а-яё]*\s+выключател|выключател[а-яё]*\s+автоматическ|автомат(?![а-яё])|(?:^|[^а-яё])узо(?=$|[^а-яё])|дифавтомат|авдт|контактор|реле|пускател|предохранител|рубильник|разъединител|узип|ограничитель\s+перенапряж|варистор)/i.test(normalized)) {
     return 'Автоматы и защита';
   }
-  if (/(коробк|распаечн|щит|шкаф|бокс|корпус|дин-рейк|din-рейк|сальник|клемм)/i.test(combined)) {
+  if (/(розетк|вилк[аиуе]|разъ[её]м|удлинител|колодк|подрозетник|рамк[аиу]|выключател|переключател|диммер|патрон|ламп|светильник|прожектор|светодиод|\bled\b)/i.test(normalized)) {
+    return 'Электрика и свет';
+  }
+  if (/(газорегулятор|теплогенератор|горелк|(?:^|[^а-яё])ибп(?=$|[^а-яё])|\bups\b|бесперебойн|стабилизатор|вентилятор|насос|электродвигател|двигател|мотор|компрессор|редуктор|трансформатор|обогревател|конвектор|калорифер|генератор|аккумулятор|(?:^|[^а-яё])акб(?=$|[^а-яё])|оборудован|cyberpower|ermaf)/i.test(normalized)) {
+    return 'Оборудование';
+  }
+  if (/(коробк|распаечн|щит(?=$|[^а-яё]|ов|ок|к[аи])|шкаф|бокс|корпус|дин-?рейк|din-?рейк|сальник|клемм|шин[аы]\s+(нулев|заземл|соединит|pe|n)|кабель-?канал|гофр|труб[аы]\s+(пнд|пвх|гладк)|металлорукав|лоток|заглушк)/i.test(normalized)) {
     return 'Щиты и коробки';
   }
-  if (/(анкер|болт|гайк|шайб|саморез|дюбель|винт|шпильк|хомут|креп[её]ж|стяжк)/i.test(combined)) {
+  if (/(анкер|болт|гайк|шайб|саморез|дюбел|винт|шпильк|хомут|креп[её]ж|стяжк|скоб[аы]|кронштейн|перфолент|профил|гвозд|закл[её]п|трос|талреп|карабин|рым)/i.test(normalized)) {
     return 'Крепёж';
   }
-  if (/(перфоратор|дрель|шурупов|болгарк|ушм|ключ|отв[её]рт|плоскогуб|инструмент|тестер|мультиметр)/i.test(combined)) {
+  if (/(перфоратор|дрель|шурупов|болгарк|(?:^|[^а-яё])ушм(?=$|[^а-яё])|ключ\s+(гаечн|разводн|рожков|накидн|шестигран|динамометр)|отв[её]рт|плоскогуб|пассатиж|бокорез|кусачк|стриппер|кримпер|обжим|клещи|инструмент|тестер|мультиметр|уровень|рулетк|паяльник)/i.test(normalized)) {
     return 'Инструмент';
   }
-  if (/(бур|сверл|диск|изолент|герметик|перчатк|расходн|наконечник|гильз|термоусад)/i.test(combined)) {
+  if (/((?:^|[^а-яё])бур(?:ы|ов|а|у|ом|е)?(?=$|[^а-яё])|сверл|диск\s+(отрезн|шлифов|алмаз)|изолент|герметик|перчатк|расходн|наконечник|ншви|гильз|термоусад|кембрик|припой|флюс|смазк|wd-?40|очистител|фильтр|скотч|лент[аы]\s+(маляр|армир|фум)|маркер|батарейк|салфетк)/i.test(normalized)) {
     return 'Расходники';
   }
-  if (section.trim()) {
-    const cleanSection = section.trim();
-    const matched = CATALOG_CATEGORIES.find((c) => c.toLowerCase() === cleanSection.toLowerCase());
-    if (matched) return matched;
+  return null;
+}
+
+export function inferCatalogCategory(
+  name: string,
+  section = '',
+  specs = '',
+  model = '',
+  manufacturer = ''
+): string {
+  const fromItem = matchCategoryFromText(`${name} ${specs} ${model} ${manufacturer}`);
+  if (fromItem) return fromItem;
+
+  const cleanSection = section.trim();
+  if (cleanSection) {
+    const exact = CATALOG_CATEGORIES.find((c) => c.toLowerCase() === cleanSection.toLowerCase());
+    if (exact) return exact;
+    const fromSection = matchCategoryFromText(cleanSection);
+    if (fromSection) return fromSection;
   }
   return 'Прочее';
 }
@@ -111,10 +135,21 @@ function mergeIntoCatalogList(
     const qty = Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1;
     const price = item.price > 0 ? roundMoney(item.price) : 0;
 
+    const inferredCategory = inferCatalogCategory(
+      cleanName,
+      item.section,
+      item.specs,
+      item.model,
+      item.manufacturer
+    );
+
     if (prev) {
       const isNewer = Date.parse(orderedAt) >= Date.parse(prev.lastOrderedAt);
+      const nextCategory =
+        !prev.category || prev.category === 'Прочее' ? inferredCategory : prev.category;
       byKey.set(key, {
         ...prev,
+        category: nextCategory,
         name: prev.name.length >= cleanName.length ? prev.name : cleanName,
         specs: prev.specs || item.specs,
         model: prev.model || item.model,
@@ -132,7 +167,7 @@ function mergeIntoCatalogList(
       byKey.set(key, {
         id: createUuid(),
         dedupeKey: key,
-        category: inferCatalogCategory(cleanName, item.section, item.specs),
+        category: inferredCategory,
         name: cleanName,
         specs: item.specs,
         model: item.model,
@@ -159,6 +194,7 @@ export interface CatalogAdapter {
   update(item: CatalogItem): Promise<CatalogItem>;
   delete(id: string): Promise<void>;
   syncFromRequests(requests: ProcurementRequest[]): Promise<CatalogItem[]>;
+  autoCategorizeAll(): Promise<{ items: CatalogItem[]; updatedCount: number }>;
 }
 
 function readLocalCatalog(): CatalogItem[] {
@@ -230,16 +266,40 @@ export class LocalCatalogAdapter implements CatalogAdapter {
       rebuilt = mergeIntoCatalogList(rebuilt, req.items, req.createdAt);
     }
 
-    // Сохраняем пользовательские пометки «Избранное» и ручную категорию
+    // Сохраняем пользовательские пометки «Избранное» и ручную категорию (если не «Прочее»)
     const finalItems = rebuilt.map((item) => {
       const saved = favoritesByKey.get(item.dedupeKey);
-      return saved
-        ? { ...item, favorite: saved.favorite, category: saved.category }
-        : item;
+      if (!saved) return item;
+      const category =
+        saved.category && saved.category !== 'Прочее' ? saved.category : item.category;
+      return { ...item, favorite: saved.favorite, category };
     });
 
     writeLocalCatalog(finalItems);
     return finalItems;
+  }
+
+  async autoCategorizeAll(): Promise<{ items: CatalogItem[]; updatedCount: number }> {
+    const list = readLocalCatalog().sort((a, b) => b.usageCount - a.usageCount);
+    let updatedCount = 0;
+    const next = list.map((item) => {
+      const inferred = inferCatalogCategory(
+        item.name,
+        '',
+        item.specs,
+        item.model,
+        item.manufacturer
+      );
+      if (inferred !== 'Прочее' && inferred !== item.category) {
+        updatedCount += 1;
+        return { ...item, category: inferred };
+      }
+      return item;
+    });
+    if (updatedCount > 0) {
+      writeLocalCatalog(next);
+    }
+    return { items: next, updatedCount };
   }
 }
 
@@ -389,9 +449,10 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
 
     const finalItems = rebuilt.map((item) => {
       const prev = savedMeta.get(item.dedupeKey);
-      return prev
-        ? { ...item, id: prev.id, favorite: prev.favorite, category: prev.category }
-        : item;
+      if (!prev) return item;
+      const category =
+        prev.category && prev.category !== 'Прочее' ? prev.category : item.category;
+      return { ...item, id: prev.id, favorite: prev.favorite, category };
     });
 
     if (finalItems.length > 0) {
@@ -403,6 +464,37 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
       if (error) throw new Error(`Supabase catalog: ${error.message}`);
     }
     return finalItems;
+  }
+
+  async autoCategorizeAll(): Promise<{ items: CatalogItem[]; updatedCount: number }> {
+    const userId = await this.requireUserId();
+    const list = await this.getAll();
+    const changed: CatalogItem[] = [];
+    const next = list.map((item) => {
+      const inferred = inferCatalogCategory(
+        item.name,
+        '',
+        item.specs,
+        item.model,
+        item.manufacturer
+      );
+      if (inferred !== 'Прочее' && inferred !== item.category) {
+        const updated = { ...item, category: inferred };
+        changed.push(updated);
+        return updated;
+      }
+      return item;
+    });
+
+    if (changed.length > 0) {
+      const { error } = await this.client
+        .from('catalog_items')
+        .upsert(changed.map((m) => this.mapToDb(m, userId)), {
+          onConflict: 'user_id,dedupe_key',
+        });
+      if (error) throw new Error(`Supabase catalog: ${error.message}`);
+    }
+    return { items: next, updatedCount: changed.length };
   }
 }
 

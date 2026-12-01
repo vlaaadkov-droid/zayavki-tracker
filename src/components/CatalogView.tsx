@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Search,
   ShoppingBag,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -20,6 +21,7 @@ interface CatalogViewProps {
   items: CatalogItem[];
   requestsCount: number;
   onSyncFromRequests: () => Promise<void>;
+  onAutoCategorize: () => Promise<void>;
   onUpdateCatalogItem: (item: CatalogItem) => Promise<void>;
   onDeleteCatalogItem: (id: string) => Promise<void>;
   onCreateRequestFromBasket: (payload: {
@@ -36,6 +38,7 @@ export function CatalogView({
   items,
   requestsCount,
   onSyncFromRequests,
+  onAutoCategorize,
   onUpdateCatalogItem,
   onDeleteCatalogItem,
   onCreateRequestFromBasket,
@@ -46,6 +49,7 @@ export function CatalogView({
   const [freqFilter, setFreqFilter] = useState<FrequencyFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('frequency');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isCategorizing, setIsCategorizing] = useState(false);
 
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [draftTitle, setDraftTitle] = useState('');
@@ -179,6 +183,15 @@ export function CatalogView({
     }
   };
 
+  const handleAutoCategorize = async () => {
+    setIsCategorizing(true);
+    try {
+      await onAutoCategorize();
+    } finally {
+      setIsCategorizing(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Панель управления каталогом */}
@@ -193,15 +206,27 @@ export function CatalogView({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={isSyncing || requestsCount === 0}
-            onClick={() => void handleSync()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] disabled:opacity-45 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>Синхронизировать из заявок</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isCategorizing || items.length === 0}
+              onClick={() => void handleAutoCategorize()}
+              className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] disabled:opacity-45 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              <Sparkles className={`h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF] ${isCategorizing ? 'animate-pulse' : ''}`} />
+              <span>Автокатегории</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSyncing || requestsCount === 0}
+              onClick={() => void handleSync()}
+              className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] disabled:opacity-45 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>Синхронизировать из заявок</span>
+            </button>
+          </div>
         </div>
 
         {/* Поиск + фильтр частоты + сортировка */}

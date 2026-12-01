@@ -597,6 +597,20 @@ export function App() {
     }
   }, [requests, showToast]);
 
+  const handleAutoCategorizeCatalog = useCallback(async () => {
+    try {
+      const { items: nextItems, updatedCount } = await catalogService.autoCategorizeAll();
+      setCatalogItems(nextItems);
+      if (updatedCount > 0) {
+        showToast(`Категории автоматически определены для ${updatedCount} поз.`);
+      } else {
+        showToast('Все категории в каталоге уже актуальны', 'info');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Ошибка автоопределения категорий', 'error');
+    }
+  }, [showToast]);
+
   const handleUpdateCatalogItem = useCallback(
     async (item: CatalogItem) => {
       setCatalogItems((prev) => prev.map((c) => (c.id === item.id ? item : c)));
@@ -791,6 +805,7 @@ export function App() {
             items={catalogItems}
             requestsCount={requests.length}
             onSyncFromRequests={handleSyncCatalogFromRequests}
+            onAutoCategorize={handleAutoCategorizeCatalog}
             onUpdateCatalogItem={handleUpdateCatalogItem}
             onDeleteCatalogItem={handleDeleteCatalogItem}
             onCreateRequestFromBasket={handleCreateRequestFromCatalog}

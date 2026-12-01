@@ -68,6 +68,68 @@ describe('catalogService & excelExporter', () => {
     );
     expect(inferCatalogCategory('Распаечная коробка 80х80х50 IP65')).toBe('Щиты и коробки');
     expect(inferCatalogCategory('Анкер-болт M10x100')).toBe('Крепёж');
+    expect(inferCatalogCategory('Розетка', '', '1-м ОП Этюд 16А с/з з/ш серая', '', 'Systeme Electric')).toBe(
+      'Электрика и свет'
+    );
+    expect(
+      inferCatalogCategory('Блок управления', 'Расходники', '', 'ACU121', 'Big Dutchman')
+    ).toBe('Датчики и автоматика');
+    expect(inferCatalogCategory('Газорегуляторный блок', '', '', '', 'Ermaf')).toBe(
+      'Оборудование'
+    );
+    expect(inferCatalogCategory('ИБП CyberPower BU600E')).toBe('Оборудование');
+    expect(inferCatalogCategory('Стяжка нейлоновая 4.8x300')).toBe('Крепёж');
+    expect(inferCatalogCategory('Наконечник НШВИ 2.5-12')).toBe('Расходники');
+  });
+
+  it('автоматически переопределяет категории в LocalCatalogAdapter через autoCategorizeAll()', async () => {
+    const catalog = new LocalCatalogAdapter();
+    await catalog.upsertFromItems([
+      {
+        id: 'c1',
+        section: '',
+        name: 'Блок управления',
+        specs: '',
+        model: 'ACU121',
+        manufacturer: 'Big Dutchman',
+        unit: 'шт',
+        quantity: 2,
+        article: '',
+        link: '',
+        price: 54912.5,
+        sum: 109825,
+        priority: 'Обычный',
+        received: false,
+      },
+      {
+        id: 'c2',
+        section: '',
+        name: 'Розетка',
+        specs: '1-м ОП Этюд 16А',
+        model: '',
+        manufacturer: 'Systeme Electric',
+        unit: 'шт',
+        quantity: 10,
+        article: '15170293',
+        link: '',
+        price: 390,
+        sum: 3900,
+        priority: 'Обычный',
+        received: false,
+      },
+    ]);
+
+    const current = await catalog.getAll();
+    // Имитируем старые позиции до внедрения умных правил («Расходники» / «Прочее»)
+    await catalog.update({ ...current[0], category: 'Прочее' });
+    await catalog.update({ ...current[1], category: 'Расходники' });
+
+    const { items: updated, updatedCount } = await catalog.autoCategorizeAll();
+    expect(updatedCount).toBe(2);
+    expect(updated.find((i) => i.name === 'Блок управления')?.category).toBe(
+      'Датчики и автоматика'
+    );
+    expect(updated.find((i) => i.name === 'Розетка')?.category).toBe('Электрика и свет');
   });
 
   it('накапливает статистику заказов в LocalCatalogAdapter и сохраняет избранное при синхронизации', async () => {
