@@ -161,6 +161,34 @@ describe('aiEmailService', () => {
     expect(secondUrl).toContain('models/gemini-3.8-flash:generateContent');
   });
 
+  it('автоматически переключается на резервную модель при 503 high demand', async () => {
+    const busyFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({
+          error: {
+            message:
+              'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.',
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+      });
+    vi.stubGlobal('fetch', busyFetch);
+
+    const usedModel = await testGeminiApiKey('AIzaValidKey123');
+    expect(usedModel).toBe('gemini-3.8-flash');
+    expect(busyFetch).toHaveBeenCalledTimes(2);
+    const [firstUrl] = busyFetch.mock.calls[0] as [string];
+    const [secondUrl] = busyFetch.mock.calls[1] as [string];
+    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(secondUrl).toContain('models/gemini-3.8-flash:generateContent');
+  });
+
   it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {
     await expect(testGeminiApiKey('   ')).rejects.toThrow(/Введите Gemini API-ключ/i);
 

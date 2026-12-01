@@ -149,13 +149,19 @@ function parseGeminiError(status: number, payload: GeminiResponsePayload): strin
   if (status === 429) {
     return 'Превышен лимит запросов к Gemini API, попробуйте чуть позже';
   }
+  if (status === 503 || /high demand|overloaded|temporarily unavailable/i.test(rawMsg)) {
+    return 'Выбранная модель Google Gemini временно перегружена — попробуйте снова через пару секунд или переключитесь на другую модель';
+  }
   return rawMsg ? `Ошибка Gemini API: ${rawMsg}` : `Ошибка Gemini API (${status})`;
 }
 
-function isModelUnavailableError(status: number, rawMsg: string): boolean {
+function shouldFallbackModel(status: number, rawMsg: string): boolean {
   return (
     status === 404 ||
-    /no longer available|not found|not supported for generateContent/i.test(rawMsg)
+    status === 503 ||
+    /no longer available|not found|not supported for generateContent|high demand|overloaded|temporarily unavailable/i.test(
+      rawMsg
+    )
   );
 }
 
@@ -199,7 +205,7 @@ async function requestGeminiContent(
 
     const rawMsg = payload.error?.message ?? '';
     const hasNext = i < models.length - 1;
-    if (hasNext && isModelUnavailableError(response.status, rawMsg)) {
+    if (hasNext && shouldFallbackModel(response.status, rawMsg)) {
       continue;
     }
 
