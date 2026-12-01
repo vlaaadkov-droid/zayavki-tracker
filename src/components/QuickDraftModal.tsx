@@ -1,4 +1,4 @@
-import { Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
 import type { RequestItem, RequestStatus } from '../types/procurement';
@@ -167,17 +167,20 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
               <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Начальный статус
               </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as RequestStatus)}
-                className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs font-medium text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
-              >
+              <div className="relative mt-1">
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as RequestStatus)}
+                  className="w-full appearance-none rounded-xl border border-black/[0.08] bg-white/85 py-2 pr-9 pl-3 text-xs font-medium text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+                >
                 {STATUS_ORDER.map((s) => (
                   <option key={s} value={s}>
                     {STATUS_META[s].label}
                   </option>
                 ))}
-              </select>
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
+              </div>
             </div>
 
             <div>
@@ -289,9 +292,9 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
           <button
             type="submit"
             disabled={!title.trim() || isSaving}
-            className="ios-btn-blue inline-flex h-9 items-center justify-center rounded-full px-4 text-xs leading-none transition active:scale-[0.98] disabled:opacity-50"
+            className="ios-btn-blue inline-flex h-9 items-center justify-center rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
           >
-            {isSaving ? 'Сохраняем...' : 'Создать заявку'}
+            <span>{isSaving ? 'Сохраняем...' : 'Создать заявку'}</span>
           </button>
         </div>
       </form>

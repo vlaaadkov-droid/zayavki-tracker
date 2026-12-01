@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLocalAiSettings,
   getAliceConfig,
-  getGeminiApiKey,
+  getOpenRouterApiKey,
   getSelectedAiProvider,
   saveAliceConfig,
-  saveGeminiApiKey,
+  saveOpenRouterApiKey,
   saveSelectedAiProvider,
 } from '../services/aiEmailService';
 import { syncSettingsOnLogin } from '../services/userSettingsService';
@@ -53,39 +53,39 @@ describe('userSettingsService & local AI cleanup', () => {
     const { client, upsertSpy } = buildMockSupabaseClient({
       user_id: 'user-1',
       theme: 'light',
-      ai_provider: 'alice',
-      gemini_api_key: 'AIzaCloud123',
+      ai_provider: 'openrouter',
       alice_folder_id: 'b1gCloudFolder',
       alice_api_key: 'AQVNCloudSecret',
+      openrouter_api_key: 'sk-or-v1-cloud123',
     });
 
     const synced = await syncSettingsOnLogin('user-1', 'dark', client);
 
     expect(synced).toEqual({
       theme: 'light',
-      aiProvider: 'alice',
-      geminiApiKey: 'AIzaCloud123',
+      aiProvider: 'openrouter',
       aliceFolderId: 'b1gCloudFolder',
       aliceApiKey: 'AQVNCloudSecret',
+      openRouterApiKey: 'sk-or-v1-cloud123',
     });
-    expect(getGeminiApiKey()).toBe('AIzaCloud123');
+    expect(getOpenRouterApiKey()).toBe('sk-or-v1-cloud123');
     expect(getAliceConfig()).toEqual({
       folderId: 'b1gCloudFolder',
       apiKey: 'AQVNCloudSecret',
     });
-    expect(getSelectedAiProvider()).toBe('alice');
+    expect(getSelectedAiProvider()).toBe('openrouter');
     expect(upsertSpy).not.toHaveBeenCalled();
   });
 
   it('переносит локальные ключи и тему в облако при самом первом входе', async () => {
-    saveGeminiApiKey('AIzaLocalFirst');
+    saveOpenRouterApiKey('sk-or-v1-localFirst');
     saveAliceConfig({ folderId: 'b1gLocal', apiKey: 'AQVNLocal' });
     saveSelectedAiProvider('alice');
 
     const { client, upsertSpy } = buildMockSupabaseClient(null);
     const synced = await syncSettingsOnLogin('user-1', 'dark', client);
 
-    expect(synced.geminiApiKey).toBe('AIzaLocalFirst');
+    expect(synced.openRouterApiKey).toBe('sk-or-v1-localFirst');
     expect(synced.aliceFolderId).toBe('b1gLocal');
     expect(synced.aliceApiKey).toBe('AQVNLocal');
     expect(synced.aiProvider).toBe('alice');
@@ -93,18 +93,18 @@ describe('userSettingsService & local AI cleanup', () => {
     const [payload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
     expect(payload.user_id).toBe('user-1');
     expect(payload.theme).toBe('dark');
-    expect(payload.gemini_api_key).toBe('AIzaLocalFirst');
+    expect(payload.openrouter_api_key).toBe('sk-or-v1-localFirst');
   });
 
   it('очищает все локальные ключи и выбранного ассистента при выходе из аккаунта', () => {
-    saveGeminiApiKey('AIzaTemp');
+    saveOpenRouterApiKey('sk-or-v1-temp');
     saveAliceConfig({ folderId: 'b1gTemp', apiKey: 'AQVNTemp' });
-    saveSelectedAiProvider('alice');
+    saveSelectedAiProvider('openrouter');
 
     clearLocalAiSettings();
 
-    expect(getGeminiApiKey()).toBe('');
+    expect(getOpenRouterApiKey()).toBe('');
     expect(getAliceConfig()).toEqual({ folderId: '', apiKey: '' });
-    expect(getSelectedAiProvider()).toBe('gemini');
+    expect(getSelectedAiProvider()).toBe('alice');
   });
 });

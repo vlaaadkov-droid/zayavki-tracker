@@ -284,19 +284,22 @@ export function RequestDetailDrawer({
               <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Статус заявки
               </label>
-              <select
-                value={request.status}
-                onChange={(e) =>
-                  void onChangeStatus(request, e.target.value as RequestStatus)
-                }
-                className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/80 px-3 py-2 text-xs font-semibold text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-              >
+              <div className="relative mt-1">
+                <select
+                  value={request.status}
+                  onChange={(e) =>
+                    void onChangeStatus(request, e.target.value as RequestStatus)
+                  }
+                  className="w-full appearance-none rounded-xl border border-black/[0.08] bg-white/80 py-2 pr-9 pl-3 text-xs font-semibold text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                >
                 {STATUS_ORDER.map((status) => (
                   <option key={status} value={status}>
                     {STATUS_META[status].label}
                   </option>
                 ))}
-              </select>
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
+              </div>
             </div>
 
             <div>
@@ -411,10 +414,10 @@ export function RequestDetailDrawer({
                       <button
                         type="button"
                         onClick={() => void onOpenInvoiceFile(request.id)}
-                        className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none transition"
+                        className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] transition"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
-                        <span className="leading-none">Открыть PDF</span>
+                        <span>Открыть PDF</span>
                       </button>
                       <button
                         type="button"
@@ -442,10 +445,10 @@ export function RequestDetailDrawer({
                     <button
                       type="button"
                       onClick={() => invoiceInputRef.current?.click()}
-                      className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] leading-none transition"
+                      className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition"
                     >
                       <FileUp className="h-3.5 w-3.5" />
-                      <span className="leading-none">Загрузить счёт (PDF)</span>
+                      <span>Загрузить счёт (PDF)</span>
                     </button>
                   </>
                 )}
@@ -501,10 +504,10 @@ export function RequestDetailDrawer({
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
-                className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] leading-none transition"
+                className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition"
               >
                 <Mail className="h-3.5 w-3.5" />
-                <span className="leading-none">Шаблоны писем</span>
+                <span>Шаблоны писем</span>
               </button>
             </div>
 

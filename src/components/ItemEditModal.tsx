@@ -315,9 +315,9 @@ export function ItemEditModal({
           <button
             type="submit"
             disabled={!name.trim()}
-            className="ios-btn-blue inline-flex h-9 items-center justify-center rounded-full px-4 text-xs leading-none transition active:scale-[0.98] disabled:opacity-50"
+            className="ios-btn-blue inline-flex h-9 items-center justify-center rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
           >
-            Сохранить
+            <span>Сохранить</span>
           </button>
         </div>
       </form>

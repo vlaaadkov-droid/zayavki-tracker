@@ -75,13 +75,14 @@ CREATE TABLE IF NOT EXISTS public.catalog_items (
 
 -- Таблица облачных настроек и ключей ИИ пользователя
 CREATE TABLE IF NOT EXISTS public.user_settings (
-  user_id         UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  theme           TEXT NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark', 'light')),
-  ai_provider     TEXT NOT NULL DEFAULT 'gemini' CHECK (ai_provider IN ('gemini', 'alice')),
-  gemini_api_key  TEXT NOT NULL DEFAULT '',
-  alice_folder_id TEXT NOT NULL DEFAULT '',
-  alice_api_key   TEXT NOT NULL DEFAULT '',
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  user_id            UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  theme              TEXT NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark', 'light')),
+  ai_provider        TEXT NOT NULL DEFAULT 'alice' CHECK (ai_provider IN ('alice', 'openrouter', 'gemini')),
+  gemini_api_key     TEXT NOT NULL DEFAULT '',
+  alice_folder_id    TEXT NOT NULL DEFAULT '',
+  alice_api_key      TEXT NOT NULL DEFAULT '',
+  openrouter_api_key TEXT NOT NULL DEFAULT '',
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Индексы для быстрой работы и фильтрации

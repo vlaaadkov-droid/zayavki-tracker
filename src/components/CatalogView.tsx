@@ -1,5 +1,6 @@
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   Plus,
@@ -211,8 +212,8 @@ export function CatalogView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Поиск по названию, кабелю, автомату, модели, артикулу..."
-              className="w-full rounded-full border border-black/[0.08] bg-white/85 py-1.5 pr-8 pl-9 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              placeholder="Поиск по названию, модели, артикулу..."
+              className="h-9 w-full rounded-full border border-slate-900/[0.14] bg-white pr-8 pl-9 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
             {searchQuery && (
               <button
@@ -250,17 +251,20 @@ export function CatalogView({
               ))}
             </div>
 
-            <select
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
-              aria-label="Сортировка каталога"
-              className="rounded-full border border-black/[0.08] bg-white/85 px-3 py-1.5 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-            >
+            <div className="relative">
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                aria-label="Сортировка каталога"
+                className="h-9 appearance-none rounded-full border border-slate-900/[0.14] bg-white pr-9 pl-3.5 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              >
               <option value="frequency">Сначала частые</option>
               <option value="recent">Сначала недавние</option>
               <option value="price">По цене</option>
               <option value="name">По алфавиту</option>
-            </select>
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
+            </div>
           </div>
         </div>
 
@@ -331,20 +335,23 @@ export function CatalogView({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        value={item.category}
-                        onChange={(e) =>
-                          void onUpdateCatalogItem({ ...item, category: e.target.value })
-                        }
-                        aria-label={`Категория для ${item.name}`}
-                        className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] focus:outline-none dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#98989D]"
-                      >
+                      <div className="relative inline-flex items-center">
+                        <select
+                          value={item.category}
+                          onChange={(e) =>
+                            void onUpdateCatalogItem({ ...item, category: e.target.value })
+                          }
+                          aria-label={`Категория для ${item.name}`}
+                          className="appearance-none rounded-full border border-slate-900/[0.1] bg-black/[0.04] py-0.5 pr-6 pl-2.5 text-[11px] font-medium text-[#6E6E73] focus:outline-none dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#98989D]"
+                        >
                         {CATALOG_CATEGORIES.map((c) => (
                           <option key={c} value={c}>
                             {c}
                           </option>
                         ))}
-                      </select>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
+                      </div>
 
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${

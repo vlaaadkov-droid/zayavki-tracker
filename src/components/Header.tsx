@@ -32,18 +32,18 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`flex-1 md:flex-initial inline-flex items-center justify-center rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-3 text-xs font-medium transition ${
           activeView === 'requests'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
         }`}
       >
-        Заявки
+        <span>Заявки</span>
       </button>
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium transition ${
           activeView === 'catalog'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -115,20 +115,20 @@ export function Header({
             <button
               type="button"
               onClick={onTriggerExcelUpload}
-              className="hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
-              <span className="leading-none">Загрузить Excel</span>
+              <span>Загрузить Excel</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenQuickDraft}
               aria-label="Создать новую заявку"
-              className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] leading-none transition active:scale-[0.98]"
+              className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] transition active:scale-[0.98]"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span className="hidden sm:inline leading-none">Новая заявка</span>
+              <span className="hidden sm:inline">Новая заявка</span>
             </button>
           </div>
         </div>

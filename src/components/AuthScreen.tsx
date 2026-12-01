@@ -201,7 +201,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="ios-btn-blue mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm leading-none transition active:scale-[0.99] disabled:opacity-50"
+            className="ios-btn-blue mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm transition active:scale-[0.99] disabled:opacity-50"
           >
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
