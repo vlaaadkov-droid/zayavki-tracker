@@ -80,6 +80,13 @@ describe('catalogService & excelExporter', () => {
     expect(inferCatalogCategory('ИБП CyberPower BU600E')).toBe('Оборудование');
     expect(inferCatalogCategory('Стяжка нейлоновая 4.8x300')).toBe('Крепёж');
     expect(inferCatalogCategory('Наконечник НШВИ 2.5-12')).toBe('Расходники');
+    expect(inferCatalogCategory('Конденсатор пусковой', '', '', 'CD60', 'VEBEX')).toBe(
+      'Электрика и свет'
+    );
+    expect(inferCatalogCategory('Плата для клап. Узла', '', '', '', 'Ermaf')).toBe(
+      'Датчики и автоматика'
+    );
+    expect(inferCatalogCategory('Флюгер', '', '', 'GP 14-120', 'Ermaf')).toBe('Оборудование');
   });
 
   it('автоматически переопределяет категории в LocalCatalogAdapter через autoCategorizeAll()', async () => {

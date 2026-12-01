@@ -107,15 +107,13 @@
   background-color: #0062cc;
   color: #ffffff;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.25;
   letter-spacing: 0.005em;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
-.ios-btn-blue > span,
-.ios-pill-btn > span {
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
+.ios-pill-btn {
+  line-height: 1.25;
 }
 
 .ios-btn-blue:hover {

@@ -599,10 +599,24 @@ export function App() {
 
   const handleAutoCategorizeCatalog = useCallback(async () => {
     try {
-      const { items: nextItems, updatedCount } = await catalogService.autoCategorizeAll();
+      const {
+        items: nextItems,
+        updatedCount,
+        usedAiProvider,
+      } = await catalogService.autoCategorizeAll();
       setCatalogItems(nextItems);
+      const sourceLabel =
+        usedAiProvider === 'alice'
+          ? 'Алиса AI'
+          : usedAiProvider === 'openrouter'
+            ? 'Бесплатный ИИ'
+            : null;
       if (updatedCount > 0) {
-        showToast(`Категории автоматически определены для ${updatedCount} поз.`);
+        showToast(
+          sourceLabel
+            ? `${sourceLabel}: категории обновлены для ${updatedCount} поз.`
+            : `Категории автоматически определены для ${updatedCount} поз.`
+        );
       } else {
         showToast('Все категории в каталоге уже актуальны', 'info');
       }

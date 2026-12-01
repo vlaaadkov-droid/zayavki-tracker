@@ -491,3 +491,149 @@ export async function improveEmailDraft(params: {
     temperature: 0.3,
   });
 }
+
+async function requestConfiguredAiText(
+  prompt: string,
+  options?: {
+    temperature?: number;
+    maxTokens?: number;
+    provider?: AiProvider;
+    aliceProxyUrl?: string;
+    model?: string;
+  }
+): Promise<{ text: string; provider: AiProvider }> {
+  const preferred = options?.provider ?? getSelectedAiProvider();
+  const candidates: AiProvider[] =
+    preferred === 'alice' ? ['alice', 'openrouter'] : ['openrouter', 'alice'];
+
+  const alice = getAliceConfig();
+  const openRouterKey = getOpenRouterApiKey();
+
+  const available = candidates.filter((p) =>
+    p === 'alice' ? Boolean(alice.apiKey && alice.folderId) : Boolean(openRouterKey)
+  );
+
+  if (available.length === 0) {
+    throw new Error('Не настроен ни один ИИ-ассистент в Настройках');
+  }
+
+  let lastError: unknown = null;
+  for (const provider of available) {
+    try {
+      if (provider === 'alice') {
+        const text = await requestAliceContent({
+          apiKey: alice.apiKey,
+          folderId: alice.folderId,
+          prompt,
+          temperature: options?.temperature ?? 0,
+          proxyUrl: options?.aliceProxyUrl,
+        });
+        return { text, provider };
+      }
+
+      const text = await requestOpenRouterContent({
+        apiKey: openRouterKey,
+        prompt,
+        model: options?.model ?? DEFAULT_OPENROUTER_MODEL,
+        temperature: options?.temperature ?? 0,
+        maxTokens: options?.maxTokens,
+      });
+      return { text, provider };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Не удалось выполнить запрос к ИИ');
+}
+
+export async function classifyCatalogItemsWithAi(
+  items: Array<{
+    id: string;
+    name: string;
+    specs?: string;
+    model?: string;
+    manufacturer?: string;
+  }>,
+  allowedCategories: readonly string[],
+  options?: {
+    provider?: AiProvider;
+    aliceProxyUrl?: string;
+    model?: string;
+  }
+): Promise<{ categoriesById: Record<string, string>; provider: AiProvider }> {
+  if (items.length === 0) {
+    return { categoriesById: {}, provider: options?.provider ?? getSelectedAiProvider() };
+  }
+
+  const compactItems = items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    ...(item.model?.trim() ? { model: item.model.trim() } : {}),
+    ...(item.manufacturer?.trim() ? { mfg: item.manufacturer.trim() } : {}),
+    ...(item.specs?.trim() ? { specs: item.specs.trim().slice(0, 120) } : {}),
+  }));
+
+  const prompt = [
+    'Ты — эксперт по снабжению, электрике, КИПиА и промышленному оборудованию.',
+    'Классифицируй каждую позицию каталога в ОДНУ наиболее точную категорию ТОЛЬКО из списка:',
+    allowedCategories.map((c) => `- ${c}`).join('\n'),
+    '',
+    'Ориентиры для сложных случаев:',
+    '- «Конденсатор пусковой» → Электрика и свет',
+    '- «Плата для клапанного узла», «Блок управления», «Датчик», «Регулятор», «Контроллер» → Датчики и автоматика',
+    '- «Газорегуляторный блок», «Флюгер», «ИБП», «Теплогенератор», «Вентилятор», «Насос» → Оборудование',
+    '- «Розетка», «Выключатель», «Лампа», «Светильник» → Электрика и свет',
+    '- «Автоматический выключатель», «УЗО», «Контактор», «Реле» → Автоматы и защита',
+    '- «Кабель», «Провод», «ВВГ», «ПВС», «UTP» → Кабели',
+    '- «Щит», «Шкаф», «Коробка», «Клемма», «Сальник» → Щиты и коробки',
+    '- «Анкер», «Болт», «Хомут», «Стяжка», «Дюбель» → Крепёж',
+    '- «Изолента», «Наконечник НШВИ», «Бур», «Диск», «Перчатки» → Расходники',
+    '',
+    'Верни СТРОГО валидный JSON-объект вида {"<id>": "<категория>"} без пояснений, заголовков и markdown.',
+    '',
+    'Позиции:',
+    JSON.stringify(compactItems),
+  ].join('\n');
+
+  const { text, provider } = await requestConfiguredAiText(prompt, {
+    temperature: 0,
+    maxTokens: 1000,
+    provider: options?.provider,
+    aliceProxyUrl: options?.aliceProxyUrl,
+    model: options?.model,
+  });
+
+  const cleaned = stripThinkingBlocks(text);
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end <= start) {
+    throw new Error('ИИ вернул некорректный ответ при классификации каталога');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    throw new Error('Не удалось разобрать JSON-ответ ИИ для каталога');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { categoriesById: {}, provider };
+  }
+
+  const allowedSet = new Set(allowedCategories);
+  const categoriesById: Record<string, string> = {};
+  for (const [id, rawCategory] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof rawCategory === 'string') {
+      const trimmed = rawCategory.trim();
+      if (allowedSet.has(trimmed)) {
+        categoriesById[id] = trimmed;
+      }
+    }
+  }
+
+  return { categoriesById, provider };
+}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildEmailImprovePrompt,
+  classifyCatalogItemsWithAi,
   clearLocalAiSettings,
   DEFAULT_OPENROUTER_MODEL,
   getAliceConfig,
@@ -239,5 +240,42 @@ describe('aiEmailService', () => {
         proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
       })
     ).rejects.toThrow(/Прокси-функция alice-ai-proxy не найдена в Supabase/i);
+  });
+
+  it('классифицирует позиции каталога через ИИ и фильтрует некорректные значения', async () => {
+    saveOpenRouterApiKey('sk-or-v1-catalog');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content:
+                    '<think>analyzing items...</think>\n```json\n{"id1":"Электрика и свет","id2":"НеизвестнаяКатегория","id3":"Датчики и автоматика"}\n```',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    const result = await classifyCatalogItemsWithAi(
+      [
+        { id: 'id1', name: 'Конденсатор пусковой', model: 'CD60', manufacturer: 'VEBEX' },
+        { id: 'id2', name: 'Что-то редкое' },
+        { id: 'id3', name: 'Плата для клап. Узла', manufacturer: 'Ermaf' },
+      ],
+      ['Кабели', 'Электрика и свет', 'Датчики и автоматика', 'Оборудование', 'Прочее']
+    );
+
+    expect(result.provider).toBe('openrouter');
+    expect(result.categoriesById).toEqual({
+      id1: 'Электрика и свет',
+      id3: 'Датчики и автоматика',
+    });
   });
 });

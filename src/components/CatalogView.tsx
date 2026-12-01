@@ -214,7 +214,7 @@ export function CatalogView({
               className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] disabled:opacity-45 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <Sparkles className={`h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF] ${isCategorizing ? 'animate-pulse' : ''}`} />
-              <span>Автокатегории</span>
+              <span>{isCategorizing ? 'Определяем...' : 'Автокатегории'}</span>
             </button>
 
             <button
@@ -377,7 +377,7 @@ export function CatalogView({
                       />
 
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                        className={`inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-medium tabular-nums ${
                           item.usageCount >= 2
                             ? 'bg-[#34C759]/14 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#30D158]'
                             : 'bg-black/[0.045] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
