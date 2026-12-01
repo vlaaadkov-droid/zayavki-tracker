@@ -1,0 +1,122 @@
+import { AlertTriangle, FileText, ShieldCheck, Truck } from 'lucide-react';
+import type { DashboardFilter, ProcurementRequest } from '../types/procurement';
+import { formatCurrency } from '../utils/formatters';
+import { isRequestOverdue } from '../utils/sla';
+
+interface DashboardCardsProps {
+  requests: ProcurementRequest[];
+  activeFilter: DashboardFilter;
+  onSelectFilter: (filter: DashboardFilter) => void;
+}
+
+export function DashboardCards({
+  requests,
+  activeFilter,
+  onSelectFilter,
+}: DashboardCardsProps) {
+  const waitingInvoice = requests.filter((r) => r.status === 'waiting_invoice');
+  const waitingApproval = requests.filter((r) => r.status === 'waiting_approval');
+  const inDeliveryOrPartial = requests.filter(
+    (r) => r.status === 'in_delivery' || r.status === 'partial'
+  );
+  const overdue = requests.filter((r) => isRequestOverdue(r));
+
+  const sumAmount = (list: ProcurementRequest[]) =>
+    list.reduce((acc, r) => acc + (r.invoiceAmount ?? r.totalAmount ?? 0), 0);
+
+  const cards: {
+    id: DashboardFilter;
+    title: string;
+    subtitle: string;
+    count: number;
+    amount: number;
+    icon: typeof FileText;
+    iconClass: string;
+  }[] = [
+    {
+      id: 'waiting_invoice',
+      title: 'Ждут счёт (Антон)',
+      subtitle: 'Порог > 2 / > 4 дн.',
+      count: waitingInvoice.length,
+      amount: sumAmount(waitingInvoice),
+      icon: FileText,
+      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+    },
+    {
+      id: 'waiting_approval',
+      title: 'На согласовании (Руководитель)',
+      subtitle: 'Порог > 1 / > 3 дн.',
+      count: waitingApproval.length,
+      amount: sumAmount(waitingApproval),
+      icon: ShieldCheck,
+      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+    },
+    {
+      id: 'in_delivery_or_partial',
+      title: 'В пути / Частично',
+      subtitle: 'Ожидаем поставку',
+      count: inDeliveryOrPartial.length,
+      amount: sumAmount(inDeliveryOrPartial),
+      icon: Truck,
+      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+    },
+    {
+      id: 'overdue',
+      title: 'Просрочено',
+      subtitle: 'Превышен SLA этапа',
+      count: overdue.length,
+      amount: sumAmount(overdue),
+      icon: AlertTriangle,
+      iconClass:
+        overdue.length > 0
+          ? 'text-[#FF3B30] dark:text-[#FF453A]'
+          : 'text-[#6E6E73] dark:text-[#98989D]',
+    },
+  ];
+
+  return (
+    <section aria-label="Сводка по этапам" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      {cards.map((card) => {
+        const Icon = card.icon;
+        const isActive = activeFilter === card.id;
+        return (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => onSelectFilter(isActive ? 'all' : card.id)}
+            className={`ios-card group flex flex-col justify-between rounded-2xl p-3.5 text-left transition ${
+              isActive
+                ? '!border-[#007AFF] ring-2 ring-[#007AFF]/20 dark:!border-[#0A84FF] dark:ring-[#0A84FF]/25'
+                : 'hover:border-black/15 dark:hover:border-white/20'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium leading-snug text-[#6E6E73] dark:text-[#98989D]">
+                {card.title}
+              </span>
+              <Icon className={`h-4 w-4 shrink-0 ${card.iconClass}`} />
+            </div>
+
+            <div className="mt-2.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                {card.count}
+              </span>
+              <span className="truncate text-xs font-medium tabular-nums text-[#6E6E73] dark:text-[#98989D]">
+                {formatCurrency(card.amount)}
+              </span>
+            </div>
+
+            <div className="mt-1 flex items-center justify-between text-[11px] text-[#8E8E93]">
+              <span className="truncate">{card.subtitle}</span>
+              {isActive && (
+                <span className="ml-1 font-semibold text-[#007AFF] dark:text-[#0A84FF]">
+                  Сбросить
+                </span>
+              )}
+            </div>
+          </button>
+        );
+      })}
+    </section>
+  );
+}

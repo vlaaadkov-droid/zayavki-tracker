@@ -1,0 +1,142 @@
+import { ChevronRight, FileCheck2, Mail } from 'lucide-react';
+import type { ProcurementRequest } from '../types/procurement';
+import { formatCurrency, formatInvoiceDelta } from '../utils/formatters';
+import { SlaBadge, StatusBadge } from './StatusBadge';
+
+interface RequestsCardListProps {
+  items: { request: ProcurementRequest; matchedItemsCount: number }[];
+  onSelect: (id: string) => void;
+  onOpenInvoiceFile: (requestId: string) => void;
+}
+
+export function RequestsCardList({
+  items,
+  onSelect,
+  onOpenInvoiceFile,
+}: RequestsCardListProps) {
+  return (
+    <div className="space-y-2.5 md:hidden">
+      {items.map(({ request, matchedItemsCount }) => {
+        const receivedCount = request.items.filter((i) => i.received).length;
+        const totalCount = request.items.length;
+        const pct = totalCount > 0 ? Math.round((receivedCount / totalCount) * 100) : 0;
+        const delta = formatInvoiceDelta(request.totalAmount, request.invoiceAmount);
+
+        return (
+          <div
+            key={request.id}
+            onClick={() => onSelect(request.id)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelect(request.id);
+              }
+            }}
+            className="ios-card rounded-2xl p-3.5 transition active:scale-[0.995]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-[11px] font-medium text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                  {request.id}
+                </span>
+                {request.invoiceNumber && (
+                  <span className="truncate rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                    Счёт № {request.invoiceNumber}
+                  </span>
+                )}
+              </div>
+              <SlaBadge status={request.status} statusUpdatedAt={request.statusUpdatedAt} />
+            </div>
+
+            <h3 className="mt-1.5 text-sm font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7]">
+              {request.title}
+            </h3>
+
+            {matchedItemsCount > 0 && (
+              <div className="ios-btn-blue mt-1 inline-block rounded-full px-2 py-0.5 text-[11px]">
+                Совпадений в позициях: {matchedItemsCount}
+              </div>
+            )}
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <StatusBadge status={request.status} compact />
+              <div className="text-right tabular-nums">
+                <span className="font-mono text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  {request.invoiceAmount !== undefined
+                    ? `Счёт: ${formatCurrency(request.invoiceAmount)}`
+                    : formatCurrency(request.totalAmount)}
+                </span>
+                {delta && delta.tone !== 'equal' && (
+                  <span
+                    className={`ml-1.5 font-mono text-[11px] font-medium ${
+                      delta.tone === 'over'
+                        ? 'text-[#D70015] dark:text-[#FF6961]'
+                        : 'text-[#248A3D] dark:text-[#30D158]'
+                    }`}
+                  >
+                    ({delta.formatted})
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {request.invoiceFileName && (
+              <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => onOpenInvoiceFile(request.id)}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                >
+                  <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
+                  <span className="truncate">{request.invoiceFileName}</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+              <div className="flex flex-1 items-center gap-2">
+                <span className="font-mono text-xs font-medium text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                  Приход: {receivedCount}/{totalCount}
+                </span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+                  <div
+                    className={`h-full rounded-full ${
+                      pct === 100
+                        ? 'bg-[#34C759] dark:bg-[#30D158]'
+                        : 'bg-[#007AFF] dark:bg-[#0A84FF]'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                {request.emailUrl && (
+                  <a
+                    href={request.emailUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Открыть Яндекс.Почту"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] bg-black/[0.04] text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  >
+                    <Mail className="h-4 w-4" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelect(request.id)}
+                  aria-label={`Открыть заявку ${request.id}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] bg-black/[0.04] text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

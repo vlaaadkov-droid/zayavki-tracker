@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, sans-serif;
+    letter-spacing: 0;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: auto;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* iOS 27 Liquid Glass surfaces (чёткий рендеринг шрифтов на Windows без размытия текста) */
+.ios-canvas {
+  background-color: #f2f2f7;
+  background-image:
+    radial-gradient(900px 500px at 12% -10%, rgba(0, 98, 204, 0.055), transparent 70%),
+    radial-gradient(700px 420px at 88% 0%, rgba(142, 142, 147, 0.08), transparent 70%);
+}
+
+.dark .ios-canvas {
+  background-color: #000000;
+  background-image:
+    radial-gradient(900px 500px at 12% -10%, rgba(0, 102, 214, 0.12), transparent 70%),
+    radial-gradient(700px 420px at 88% 0%, rgba(255, 255, 255, 0.045), transparent 70%);
+}
+
+.ios-glass {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.dark .ios-glass {
+  background-color: rgba(22, 22, 24, 0.88);
+}
+
+.ios-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .ios-card {
+  background-color: rgba(24, 24, 27, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.ios-sheet {
+  background-color: rgba(249, 249, 251, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.dark .ios-sheet {
+  background-color: rgba(20, 20, 22, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Контрастная синяя кнопка с чисто-белым и чётким текстом */
+.ios-btn-blue {
+  background-color: #0062cc;
+  color: #ffffff;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.ios-btn-blue:hover {
+  background-color: #0052ad;
+}
+
+.dark .ios-btn-blue {
+  background-color: #0066d6;
+  color: #ffffff;
+}
+
+.dark .ios-btn-blue:hover {
+  background-color: #1276e6;
+}
+
+/* Безопасные отступы для iPhone (Dynamic Island / Status Bar / Home Indicator) */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.mobile-safe-top {
+  padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 640px) {
+  .mobile-safe-top {
+    padding-top: 0.875rem;
+  }
+}
+
+/* Тонкие скроллбары */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(142, 142, 147, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(142, 142, 147, 0.55);
+}

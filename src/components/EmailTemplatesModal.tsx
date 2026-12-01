@@ -1,0 +1,358 @@
+import {
+  AlertCircle,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  Mail,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  getGeminiApiKey,
+  improveEmailDraft,
+  saveGeminiApiKey,
+} from '../services/aiEmailService';
+import type { ProcurementRequest } from '../types/procurement';
+import {
+  EMAIL_TEMPLATES,
+  getDefaultRecipientForStatus,
+  getDefaultTemplateIdForRequest,
+  type EmailRecipient,
+} from '../utils/templates';
+
+interface EmailTemplatesModalProps {
+  request: ProcurementRequest | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onCopyText: (text: string, label: string) => void;
+}
+
+export function EmailTemplatesModal({
+  request,
+  isOpen,
+  onClose,
+  onCopyText,
+}: EmailTemplatesModalProps) {
+  const [recipient, setRecipient] = useState<EmailRecipient>('anton');
+  const [selectedId, setSelectedId] = useState<string>('anton_new');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [previousBody, setPreviousBody] = useState<string | null>(null);
+
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [isImproving, setIsImproving] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    const defaultRec = getDefaultRecipientForStatus(request.status);
+    const defaultTplId = getDefaultTemplateIdForRequest(request);
+    const tpl =
+      EMAIL_TEMPLATES.find((t) => t.id === defaultTplId) ??
+      EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
+      EMAIL_TEMPLATES[0];
+
+    setRecipient(tpl.recipient);
+    setSelectedId(tpl.id);
+    setSubject(tpl.buildSubject(request));
+    setBody(tpl.buildBody(request));
+    setPreviousBody(null);
+    setAiError(null);
+    setApiKeyInput(getGeminiApiKey());
+  }, [isOpen, request]);
+
+  if (!isOpen || !request) return null;
+
+  const recipientTemplates = EMAIL_TEMPLATES.filter((t) => t.recipient === recipient);
+  const currentTemplate =
+    EMAIL_TEMPLATES.find((t) => t.id === selectedId) ?? recipientTemplates[0];
+  const missingFields = currentTemplate ? currentTemplate.getMissingFields(request) : [];
+  const hasSavedKey = Boolean(getGeminiApiKey());
+
+  const handleSelectRecipient = (nextRec: EmailRecipient) => {
+    setRecipient(nextRec);
+    setPreviousBody(null);
+    setAiError(null);
+    const first = EMAIL_TEMPLATES.find((t) => t.recipient === nextRec);
+    if (first) {
+      setSelectedId(first.id);
+      setSubject(first.buildSubject(request));
+      setBody(first.buildBody(request));
+    }
+  };
+
+  const handleSelectTemplate = (tplId: string) => {
+    const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplId);
+    if (!tpl) return;
+    setSelectedId(tpl.id);
+    setSubject(tpl.buildSubject(request));
+    setBody(tpl.buildBody(request));
+    setPreviousBody(null);
+    setAiError(null);
+  };
+
+  const handleSaveKey = () => {
+    saveGeminiApiKey(apiKeyInput);
+    setAiError(null);
+    setShowKeyConfig(false);
+  };
+
+  const handleImproveWithAi = async () => {
+    const activeKey = getGeminiApiKey() || apiKeyInput.trim();
+    if (!activeKey) {
+      setShowKeyConfig(true);
+      setAiError('Вставьте ваш Gemini API-ключ ниже, чтобы использовать ИИ-редактор');
+      return;
+    }
+
+    setIsImproving(true);
+    setAiError(null);
+    const snapshot = body;
+    try {
+      const improved = await improveEmailDraft({
+        draft: body,
+        recipient,
+        request,
+        apiKey: activeKey,
+      });
+      setPreviousBody(snapshot);
+      setBody(improved);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Не удалось улучшить текст');
+    } finally {
+      setIsImproving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
+      <div className="ios-sheet flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              Шаблоны писем · {request.id}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть шаблоны писем"
+            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {/* Переключатель адресата */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-full border border-black/[0.07] bg-black/[0.045] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+              <button
+                type="button"
+                onClick={() => handleSelectRecipient('anton')}
+                className={`rounded-full px-4 py-1 text-xs font-medium transition ${
+                  recipient === 'anton'
+                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                Антон (счёт / доставка)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectRecipient('director')}
+                className={`rounded-full px-4 py-1 text-xs font-medium transition ${
+                  recipient === 'director'
+                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                С. А. Аничкин (согласование)
+              </button>
+            </div>
+
+            {request.emailUrl && (
+              <a
+                href={request.emailUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              >
+                <span>Открыть Яндекс.Почту</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
+          </div>
+
+          {/* Выбор сценария */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {recipientTemplates.map((tpl) => {
+              const active = tpl.id === selectedId;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => handleSelectTemplate(tpl.id)}
+                  className={`rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                    active
+                      ? 'border-[#0062CC] bg-[#0062CC]/[0.08] dark:border-[#0066D6] dark:bg-[#0066D6]/20'
+                      : 'border-black/[0.08] bg-black/[0.02] hover:bg-black/[0.05] dark:border-white/[0.1] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]'
+                  }`}
+                >
+                  <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {tpl.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    {tpl.description}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {missingFields.length > 0 && (
+            <div className="flex items-center gap-2 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-xs text-[#B25000] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>
+                В заявке пока не заполнены: {missingFields.join(', ')}. Текст сформирован без них — при необходимости впишите вручную ниже.
+              </span>
+            </div>
+          )}
+
+          {/* Тема письма */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Тема письма
+              </label>
+              <button
+                type="button"
+                onClick={() => onCopyText(subject, 'Тема письма')}
+                className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              >
+                <Copy className="h-3 w-3" />
+                <span>Скопировать тему</span>
+              </button>
+            </div>
+            <input
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-black/[0.08] bg-white/90 px-3 py-2 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+            />
+          </div>
+
+          {/* Редактируемый текст письма + ИИ-редактор */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Текст письма (можно написать черновик и улучшить через Gemini)
+              </label>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {previousBody !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBody(previousBody);
+                      setPreviousBody(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Вернуть исходник</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowKeyConfig((v) => !v)}
+                  title="Настроить ключ Google Gemini API"
+                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                >
+                  <KeyRound className="h-3 w-3" />
+                  <span>{hasSavedKey ? 'Ключ ИИ ✓' : 'Ключ ИИ'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isImproving || !body.trim()}
+                  onClick={() => void handleImproveWithAi()}
+                  className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs disabled:opacity-50"
+                >
+                  {isImproving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isImproving ? 'Улучшаем...' : 'Улучшить с ИИ'}</span>
+                </button>
+              </div>
+            </div>
+
+            {showKeyConfig && (
+              <div className="mt-2 rounded-2xl border border-black/[0.08] bg-black/[0.03] p-3 text-xs dark:border-white/[0.1] dark:bg-white/[0.04]">
+                <div className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Ключ Google Gemini API (хранится только локально в вашем браузере)
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    type="password"
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    placeholder="AIzaSy..."
+                    className="min-w-[200px] flex-1 rounded-xl border border-black/[0.08] bg-white px-3 py-1.5 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveKey}
+                    className="ios-btn-blue rounded-full px-3.5 py-1.5 text-xs"
+                  >
+                    Сохранить ключ
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {aiError && (
+              <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{aiError}</span>
+              </div>
+            )}
+
+            <textarea
+              rows={5}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              className="mt-1.5 w-full rounded-2xl border border-black/[0.08] bg-white/90 px-3.5 py-2.5 text-sm leading-relaxed text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+            />
+          </div>
+        </div>
+
+        <div className="safe-bottom flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.07] px-5 pt-3.5 pb-3.5 dark:border-white/[0.09]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-black/[0.08] bg-black/[0.04] px-4 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            Закрыть
+          </button>
+          <button
+            type="button"
+            onClick={() => onCopyText(body, 'Текст письма')}
+            className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px]"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>Скопировать текст</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

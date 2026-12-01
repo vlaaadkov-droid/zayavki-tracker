@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildEmailImprovePrompt, improveEmailDraft } from '../services/aiEmailService';
+import type { ProcurementRequest } from '../types/procurement';
+
+const SAMPLE_REQ: ProcurementRequest = {
+  id: 'REQ-2026-011',
+  title: 'Цех №3 — Щит освещения',
+  status: 'waiting_approval',
+  statusUpdatedAt: '2026-12-01T10:00:00Z',
+  createdAt: '2026-11-28T10:00:00Z',
+  totalAmount: 42350,
+  invoiceNumber: 'УТ-1415',
+  invoiceAmount: 45900,
+  notes: '',
+  statusHistory: [],
+  items: [],
+};
+
+describe('aiEmailService', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('формирует промпт с учётом адресата и реквизитов заявки', () => {
+    const promptDirector = buildEmailImprovePrompt({
+      draft: 'привет согласуй пж счет по цеху 3',
+      recipient: 'director',
+      request: SAMPLE_REQ,
+    });
+    expect(promptDirector).toContain('Сергей Александрович Аничкин');
+    expect(promptDirector).toContain('УТ-1415');
+    expect(promptDirector).toContain('привет согласуй пж счет по цеху 3');
+
+    const promptAnton = buildEmailImprovePrompt({
+      draft: 'Антон возьми в работу',
+      recipient: 'anton',
+      request: SAMPLE_REQ,
+    });
+    expect(promptAnton).toContain('Антон');
+    expect(promptAnton).toContain('на «ты»');
+  });
+
+  it('возвращает улучшенный текст при успешном ответе Gemini API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: 'Сергей Александрович, добрый день! Прошу согласовать счёт № УТ-1415 на сумму 45 900 ₽ по заявке «Цех №3 — Щит освещения».',
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const improved = await improveEmailDraft({
+      draft: 'сергей александрович добрый день согласуй счет ут-1415',
+      recipient: 'director',
+      request: SAMPLE_REQ,
+      apiKey: 'AIzaTestKey123',
+    });
+
+    expect(improved).toContain('Сергей Александрович, добрый день!');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [calledUrl] = fetchMock.mock.calls[0] as [string];
+    expect(calledUrl).toContain('generativelanguage.googleapis.com');
+    expect(calledUrl).toContain('AIzaTestKey123');
+  });
+
+  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { message: 'User location is not supported for the API use.' },
+        }),
+      })
+    );
+
+    await expect(
+      improveEmailDraft({
+        draft: 'тест',
+        recipient: 'anton',
+        request: SAMPLE_REQ,
+        apiKey: 'AIzaTestKey123',
+      })
+    ).rejects.toThrow(/VPN/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { message: 'API key not valid. Please pass a valid API key.' },
+        }),
+      })
+    );
+
+    await expect(
+      improveEmailDraft({
+        draft: 'тест',
+        recipient: 'anton',
+        request: SAMPLE_REQ,
+        apiKey: 'bad-key',
+      })
+    ).rejects.toThrow(/Неверный Gemini API-ключ/i);
+  });
+});

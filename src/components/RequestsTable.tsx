@@ -1,0 +1,241 @@
+import { ExternalLink, FileCheck2, FileUp, Mail, PanelRightOpen } from 'lucide-react';
+import { useRef } from 'react';
+import type { ProcurementRequest } from '../types/procurement';
+import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
+import { SlaBadge, StatusBadge } from './StatusBadge';
+
+interface RequestsTableProps {
+  items: { request: ProcurementRequest; matchedItemsCount: number }[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onAttachInvoice: (request: ProcurementRequest, file: File) => void;
+  onOpenInvoiceFile: (requestId: string) => void;
+}
+
+export function RequestsTable({
+  items,
+  selectedId,
+  onSelect,
+  onAttachInvoice,
+  onOpenInvoiceFile,
+}: RequestsTableProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const targetRequestRef = useRef<ProcurementRequest | null>(null);
+
+  const triggerUploadFor = (request: ProcurementRequest) => {
+    targetRequestRef.current = request;
+    fileInputRef.current?.click();
+  };
+
+  return (
+    <div className="ios-card hidden md:block overflow-x-auto rounded-2xl">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          const req = targetRequestRef.current;
+          if (file && req) {
+            onAttachInvoice(req, file);
+          }
+          e.target.value = '';
+          targetRequestRef.current = null;
+        }}
+      />
+
+      <table className="w-full border-collapse text-left text-xs">
+        <thead>
+          <tr className="border-b border-black/[0.06] bg-black/[0.025] text-[11px] font-medium text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+            <th className="px-3 py-2.5">Заявка</th>
+            <th className="px-3 py-2.5">Статус</th>
+            <th className="px-3 py-2.5 text-right">Расчёт</th>
+            <th className="px-3 py-2.5">Счёт (№ и сумма)</th>
+            <th className="px-3 py-2.5">Дней</th>
+            <th className="px-3 py-2.5">Приход</th>
+            <th className="px-3 py-2.5 text-right">Действия</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+          {items.map(({ request, matchedItemsCount }) => {
+            const receivedCount = request.items.filter((i) => i.received).length;
+            const totalCount = request.items.length;
+            const pct = totalCount > 0 ? Math.round((receivedCount / totalCount) * 100) : 0;
+            const delta = formatInvoiceDelta(request.totalAmount, request.invoiceAmount);
+            const isSelected = selectedId === request.id;
+            const hasInvoiceData = Boolean(
+              request.invoiceNumber ||
+                request.invoiceAmount !== undefined ||
+                request.invoiceFileName
+            );
+
+            return (
+              <tr
+                key={request.id}
+                onClick={() => onSelect(request.id)}
+                className={`cursor-pointer transition ${
+                  isSelected
+                    ? 'bg-[#007AFF]/[0.08] dark:bg-[#0A84FF]/[0.14]'
+                    : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.035]'
+                }`}
+              >
+                <td className="max-w-[300px] px-3 py-3 align-top">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-mono text-[11px] font-medium whitespace-nowrap text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                      {request.id}
+                    </span>
+                    <span className="text-[11px] whitespace-nowrap text-[#8E8E93]">
+                      от {formatDate(request.createdAt)}
+                    </span>
+                    {matchedItemsCount > 0 && (
+                      <span className="ios-btn-blue rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap">
+                        Совпадений: {matchedItemsCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {request.title}
+                  </div>
+                </td>
+
+                <td className="px-3 py-3 align-top">
+                  <StatusBadge status={request.status} />
+                </td>
+
+                <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
+                  <span className="font-mono font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    {formatCurrency(request.totalAmount)}
+                  </span>
+                </td>
+
+                <td
+                  className="px-3 py-3 align-top"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {hasInvoiceData ? (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {request.invoiceNumber ? (
+                          <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                            № {request.invoiceNumber}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#8E8E93]">№ —</span>
+                        )}
+
+                        {request.invoiceAmount !== undefined && (
+                          <span className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                            {formatCurrency(request.invoiceAmount)}
+                          </span>
+                        )}
+
+                        {delta && delta.tone !== 'equal' && (
+                          <span
+                            className={`font-mono text-[11px] font-medium whitespace-nowrap tabular-nums ${
+                              delta.tone === 'over'
+                                ? 'text-[#D70015] dark:text-[#FF6961]'
+                                : 'text-[#248A3D] dark:text-[#30D158]'
+                            }`}
+                          >
+                            ({delta.formatted})
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {request.invoiceFileName && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenInvoiceFile(request.id)}
+                            title={`Открыть PDF: ${request.invoiceFileName}`}
+                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
+                          >
+                            <FileCheck2 className="h-3 w-3 shrink-0 text-[#34C759] dark:text-[#30D158]" />
+                            <span className="truncate">{request.invoiceFileName}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => triggerUploadFor(request)}
+                          title="Загрузить новый файл счёта (PDF)"
+                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-transparent px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:text-[#98989D] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                        >
+                          <FileUp className="h-3 w-3" />
+                          <span>{request.invoiceFileName ? 'Заменить' : 'PDF'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => triggerUploadFor(request)}
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-black/15 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#6E6E73] transition hover:border-[#007AFF] hover:bg-[#007AFF]/[0.06] hover:text-[#007AFF] dark:border-white/20 dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#0A84FF]"
+                    >
+                      <FileUp className="h-3.5 w-3.5" />
+                      <span>Прикрепить счёт</span>
+                    </button>
+                  )}
+                </td>
+
+                <td className="px-3 py-3 align-top">
+                  <SlaBadge
+                    status={request.status}
+                    statusUpdatedAt={request.statusUpdatedAt}
+                  />
+                </td>
+
+                <td className="px-3 py-3 align-top">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-medium text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                      {receivedCount}/{totalCount}
+                    </span>
+                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          pct === 100
+                            ? 'bg-[#34C759] dark:bg-[#30D158]'
+                            : 'bg-[#007AFF] dark:bg-[#0A84FF]'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </td>
+
+                <td className="px-3 py-3 text-right align-top">
+                  <div
+                    className="inline-flex items-center justify-end gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {request.emailUrl && (
+                      <a
+                        href={request.emailUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Открыть цепочку в Яндекс.Почте"
+                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                      >
+                        <Mail className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
+                        <span>Почта</span>
+                        <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelect(request.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-semibold text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]"
+                    >
+                      <PanelRightOpen className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
+                      <span>Открыть</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

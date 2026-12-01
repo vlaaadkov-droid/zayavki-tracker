@@ -1,0 +1,217 @@
+import { Check, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { RequestItem } from '../types/procurement';
+import { formatCurrency } from '../utils/formatters';
+
+interface ItemsDesktopTableProps {
+  items: RequestItem[];
+  allItemsCount: number;
+  receivedItemsCount: number;
+  onToggleReceived: (itemId: string, received: boolean) => void;
+  onToggleAllReceived: (received: boolean) => void;
+  onEditItem: (item: RequestItem) => void;
+  onDeleteItem: (itemId: string) => void;
+  onCopyText: (text: string, label: string) => void;
+}
+
+export function ItemsDesktopTable({
+  items,
+  allItemsCount,
+  receivedItemsCount,
+  onToggleReceived,
+  onToggleAllReceived,
+  onEditItem,
+  onDeleteItem,
+  onCopyText,
+}: ItemsDesktopTableProps) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const masterCheckboxRef = useRef<HTMLInputElement | null>(null);
+
+  const allChecked = allItemsCount > 0 && receivedItemsCount === allItemsCount;
+  const isIndeterminate = receivedItemsCount > 0 && receivedItemsCount < allItemsCount;
+
+  useEffect(() => {
+    if (masterCheckboxRef.current) {
+      masterCheckboxRef.current.indeterminate = isIndeterminate;
+    }
+  }, [isIndeterminate]);
+
+  const handleCopyArticle = (item: RequestItem) => {
+    if (!item.article) return;
+    onCopyText(item.article, 'Артикул');
+    setCopiedId(item.id);
+    setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
+  };
+
+  let lastSection = '';
+
+  return (
+    <div className="ios-card hidden md:block overflow-x-auto rounded-2xl">
+      <table className="w-full border-collapse text-left text-xs">
+        <thead>
+          <tr className="border-b border-black/[0.06] bg-black/[0.025] text-[11px] font-medium text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+            <th className="w-16 px-2.5 py-2 text-center" title="Выбрать или снять все позиции">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1">
+                <input
+                  ref={masterCheckboxRef}
+                  type="checkbox"
+                  checked={allChecked}
+                  disabled={allItemsCount === 0}
+                  onChange={() => onToggleAllReceived(!allChecked)}
+                  aria-label={allChecked ? 'Снять приход со всех позиций' : 'Отметить приход всех позиций'}
+                  className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
+                />
+                <span>Все</span>
+              </label>
+            </th>
+            <th className="px-2.5 py-2 min-w-[200px]">Наименование оборудования и материалов</th>
+            <th className="px-2.5 py-2 min-w-[150px]">Технические хар-ки</th>
+            <th className="px-2.5 py-2 min-w-[110px]">Марка / модель</th>
+            <th className="px-2.5 py-2 min-w-[100px]">Завод изготов.</th>
+            <th className="px-2.5 py-2 whitespace-nowrap">Ед. изм.</th>
+            <th className="px-2.5 py-2 text-right whitespace-nowrap">Кол-во</th>
+            <th className="px-2.5 py-2 min-w-[125px]">Артикул/Примечание</th>
+            <th className="px-2.5 py-2 text-center whitespace-nowrap">Ссылка/фото</th>
+            <th className="px-2.5 py-2 text-right whitespace-nowrap">Цена за ед.</th>
+            <th className="px-2.5 py-2 text-right whitespace-nowrap">Сумма</th>
+            <th className="px-2.5 py-2 whitespace-nowrap">Приоритет</th>
+            <th className="w-16 px-2 py-2 text-right">Правка</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+          {items.map((item) => {
+            const showSection = Boolean(item.section && item.section !== lastSection);
+            if (item.section) {
+              lastSection = item.section;
+            }
+            const isHighPriority = /высок|срочн/i.test(item.priority);
+
+            return (
+              <Fragment key={item.id}>
+                {showSection && (
+                  <tr className="bg-black/[0.035] dark:bg-white/[0.05]">
+                    <td
+                      colSpan={13}
+                      className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]"
+                    >
+                      {item.section}
+                    </td>
+                  </tr>
+                )}
+                <tr
+                  className={`transition ${
+                    item.received
+                      ? 'bg-[#34C759]/[0.06] text-[#8E8E93] dark:bg-[#30D158]/[0.08]'
+                      : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
+                  }`}
+                >
+                  <td className="px-2.5 py-2.5 text-center align-top">
+                    <input
+                      type="checkbox"
+                      checked={item.received}
+                      onChange={(e) => onToggleReceived(item.id, e.target.checked)}
+                      aria-label={`Отметить приход: ${item.name}`}
+                      className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
+                    />
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    <span className={item.received ? 'line-through opacity-65' : ''}>
+                      {item.name}
+                    </span>
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top text-[#6E6E73] dark:text-[#98989D]">
+                    {item.specs || '—'}
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top font-mono text-[11px] text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {item.model || '—'}
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top text-[#6E6E73] dark:text-[#98989D]">
+                    {item.manufacturer || '—'}
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top whitespace-nowrap text-[#6E6E73] dark:text-[#98989D]">
+                    {item.unit}
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right align-top font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {item.quantity}
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top">
+                    {item.article ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyArticle(item)}
+                        title="Скопировать артикул"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] text-[#1C1C1E] hover:bg-black/[0.06] dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
+                      >
+                        <span>{item.article}</span>
+                        {copiedId === item.id ? (
+                          <Check className="h-3 w-3 text-[#34C759]" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-45" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="text-[#8E8E93]">—</span>
+                    )}
+                  </td>
+                  <td className="px-2.5 py-2.5 text-center align-top">
+                    {item.link ? (
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={item.link}
+                        className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs transition"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>Открыть</span>
+                      </a>
+                    ) : (
+                      <span className="text-[#8E8E93]">—</span>
+                    )}
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[#6E6E73] dark:text-[#98989D]">
+                    {formatCurrency(item.price)}
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right align-top font-mono font-semibold tabular-nums whitespace-nowrap text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {formatCurrency(item.sum)}
+                  </td>
+                  <td className="px-2.5 py-2.5 align-top whitespace-nowrap">
+                    <span
+                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        isHighPriority
+                          ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/18 dark:text-[#FF6961]'
+                          : 'bg-black/[0.045] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
+                      }`}
+                    >
+                      {item.priority || 'Обычный'}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5 text-right align-top whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEditItem(item)}
+                        title="Редактировать позицию"
+                        className="rounded-full p-1 text-[#6E6E73] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteItem(item.id)}
+                        title="Удалить позицию"
+                        className="rounded-full p-1 text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

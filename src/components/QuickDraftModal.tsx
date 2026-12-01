@@ -1,0 +1,294 @@
+import { Plus, Trash2, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
+import type { RequestItem, RequestStatus } from '../types/procurement';
+import { createUuid } from '../utils/formatters';
+
+interface QuickDraftModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreate: (payload: {
+    title: string;
+    status: RequestStatus;
+    notes: string;
+    items: RequestItem[];
+  }) => Promise<void>;
+}
+
+interface DraftRow {
+  tempId: string;
+  name: string;
+  quantity: string;
+  unit: string;
+  noteOrLink: string;
+}
+
+export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalProps) {
+  const [title, setTitle] = useState('');
+  const [status, setStatus] = useState<RequestStatus>('draft');
+  const [notes, setNotes] = useState('');
+  const [rows, setRows] = useState<DraftRow[]>([]);
+
+  const [itemName, setItemName] = useState('');
+  const [itemQty, setItemQty] = useState('1');
+  const [itemUnit, setItemUnit] = useState('шт');
+  const [itemExtra, setItemExtra] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  if (!isOpen) return null;
+
+  const appendRow = () => {
+    const clean = itemName.trim();
+    if (!clean) return;
+    setRows((prev) => [
+      ...prev,
+      {
+        tempId: createUuid(),
+        name: clean,
+        quantity: itemQty || '1',
+        unit: itemUnit.trim() || 'шт',
+        noteOrLink: itemExtra.trim(),
+      },
+    ]);
+    setItemName('');
+    setItemQty('1');
+    setItemExtra('');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+
+    const allRows = [...rows];
+    if (itemName.trim()) {
+      allRows.push({
+        tempId: createUuid(),
+        name: itemName.trim(),
+        quantity: itemQty || '1',
+        unit: itemUnit.trim() || 'шт',
+        noteOrLink: itemExtra.trim(),
+      });
+    }
+
+    const items: RequestItem[] = allRows.map((row) => {
+      const isUrl = /^(https?:\/\/|www\.)/i.test(row.noteOrLink);
+      const link = isUrl
+        ? /^www\./i.test(row.noteOrLink)
+          ? `https://${row.noteOrLink}`
+          : row.noteOrLink
+        : '';
+      const article = !isUrl ? row.noteOrLink : '';
+      const qty = Math.max(0, Number.parseFloat(row.quantity.replace(',', '.')) || 1);
+
+      return {
+        id: createUuid(),
+        section: '',
+        name: row.name,
+        specs: '',
+        model: '',
+        manufacturer: '',
+        unit: row.unit,
+        quantity: qty,
+        article,
+        link,
+        price: 0,
+        sum: 0,
+        priority: 'Обычный',
+        received: false,
+      };
+    });
+
+    setIsSaving(true);
+    try {
+      await onCreate({
+        title: cleanTitle,
+        status,
+        notes: notes.trim(),
+        items,
+      });
+      setTitle('');
+      setStatus('draft');
+      setNotes('');
+      setRows([]);
+      setItemName('');
+      setItemQty('1');
+      setItemUnit('шт');
+      setItemExtra('');
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
+      <form
+        onSubmit={handleSubmit}
+        className="ios-sheet flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-3xl sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+          <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            Новая заявка / быстрый черновик
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Название заявки / объект *
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Напр. Цех 2 — автоматы и клеммы"
+              className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-sm text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Начальный статус
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as RequestStatus)}
+                className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs font-medium text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+              >
+                {STATUS_ORDER.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_META[s].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Заметка (опционально)
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Срочность, кому нужно..."
+                className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+              />
+            </div>
+          </div>
+
+          {/* Быстрое добавление позиций в 1 строку */}
+          <div className="rounded-2xl border border-black/[0.07] bg-black/[0.025] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              Быстрое добавление позиций (на бегу)
+            </div>
+
+            <div className="mt-2 grid grid-cols-12 gap-2">
+              <input
+                type="text"
+                value={itemName}
+                onChange={(e) => setItemName(e.target.value)}
+                placeholder="Наименование товара"
+                className="col-span-12 sm:col-span-5 rounded-xl border border-black/[0.08] bg-white/90 px-2.5 py-1.5 text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="number"
+                step="any"
+                value={itemQty}
+                onChange={(e) => setItemQty(e.target.value)}
+                placeholder="Кол-во"
+                className="col-span-4 sm:col-span-2 rounded-xl border border-black/[0.08] bg-white/90 px-2.5 py-1.5 font-mono text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={itemUnit}
+                onChange={(e) => setItemUnit(e.target.value)}
+                placeholder="Ед."
+                className="col-span-3 sm:col-span-2 rounded-xl border border-black/[0.08] bg-white/90 px-2.5 py-1.5 text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={itemExtra}
+                onChange={(e) => setItemExtra(e.target.value)}
+                placeholder="Артикул или URL"
+                className="col-span-5 sm:col-span-3 rounded-xl border border-black/[0.08] bg-white/90 px-2.5 py-1.5 text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={appendRow}
+              disabled={!itemName.trim()}
+              className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.04] disabled:opacity-40 dark:border-white/[0.12] dark:bg-zinc-800 dark:text-[#F5F5F7] dark:hover:bg-zinc-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Добавить строку в список</span>
+            </button>
+
+            {rows.length > 0 && (
+              <ul className="mt-2.5 divide-y divide-black/[0.06] rounded-xl border border-black/[0.07] bg-white/80 dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-zinc-900/80">
+                {rows.map((r) => (
+                  <li
+                    key={r.tempId}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {r.name}
+                      </span>
+                      <span className="ml-2 font-mono text-[#6E6E73] dark:text-[#98989D]">
+                        {r.quantity} {r.unit}
+                      </span>
+                      {r.noteOrLink && (
+                        <span className="ml-2 truncate text-[11px] text-[#007AFF] dark:text-[#0A84FF]">
+                          {r.noteOrLink}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRows((prev) => prev.filter((item) => item.tempId !== r.tempId))
+                      }
+                      className="p-1 text-[#8E8E93] hover:text-[#FF3B30]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="safe-bottom flex items-center justify-end gap-2 border-t border-black/[0.07] px-5 pt-3.5 pb-3.5 dark:border-white/[0.09]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-black/[0.08] bg-black/[0.04] px-4 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            disabled={!title.trim() || isSaving}
+            className="ios-btn-blue rounded-full px-4 py-1.5 text-[13px] disabled:opacity-50"
+          >
+            {isSaving ? 'Сохраняем...' : 'Создать заявку'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,217 @@
+import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import type { RequestItem } from '../types/procurement';
+import { formatCurrency } from '../utils/formatters';
+
+interface ItemsMobileListProps {
+  items: RequestItem[];
+  onToggleReceived: (itemId: string, received: boolean) => void;
+  onEditItem: (item: RequestItem) => void;
+  onDeleteItem: (itemId: string) => void;
+  onCopyText: (text: string, label: string) => void;
+}
+
+export function ItemsMobileList({
+  items,
+  onToggleReceived,
+  onEditItem,
+  onDeleteItem,
+  onCopyText,
+}: ItemsMobileListProps) {
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleCopyArticle = (item: RequestItem) => {
+    if (!item.article) return;
+    onCopyText(item.article, 'Артикул');
+    setCopiedId(item.id);
+    setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
+  };
+
+  let lastSection = '';
+
+  return (
+    <div className="space-y-2 md:hidden">
+      {items.map((item) => {
+        const showSection = Boolean(item.section && item.section !== lastSection);
+        if (item.section) lastSection = item.section;
+        const isExpanded = Boolean(expandedIds[item.id]);
+
+        return (
+          <Fragment key={item.id}>
+            {showSection && (
+              <div className="rounded-xl bg-black/[0.04] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] dark:bg-white/[0.07] dark:text-[#98989D]">
+                {item.section}
+              </div>
+            )}
+
+            <div
+              className={`ios-card rounded-2xl transition ${
+                item.received ? '!border-[#34C759]/35 bg-[#34C759]/[0.06] dark:bg-[#30D158]/[0.08]' : ''
+              }`}
+            >
+              <div className="flex items-start gap-2.5 p-3">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={item.received}
+                  aria-label={`Отметить приход: ${item.name}`}
+                  onClick={() => onToggleReceived(item.id, !item.received)}
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                    item.received
+                      ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-black'
+                      : 'border-black/20 bg-white/80 text-transparent dark:border-white/25 dark:bg-white/[0.05]'
+                  }`}
+                >
+                  <Check className="h-4 w-4 stroke-[3]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(item.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div
+                    className={`text-sm font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7] ${
+                      item.received ? 'line-through opacity-65' : ''
+                    }`}
+                  >
+                    {item.name}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                    {item.model && (
+                      <span className="font-mono text-[11px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {item.model}
+                      </span>
+                    )}
+                    <span className="font-mono font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                      {item.quantity} {item.unit}
+                    </span>
+                    {item.article && (
+                      <span className="font-mono text-[11px] text-[#8E8E93]">
+                        арт. {item.article}
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {item.link && (
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Открыть товар в магазине"
+                      className="ios-btn-blue inline-flex h-8 w-8 items-center justify-center rounded-full transition"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(item.id)}
+                    aria-label="Показать детали позиции"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] text-[#6E6E73] dark:border-white/[0.1] dark:text-[#98989D]"
+                  >
+                    {isExpanded ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {isExpanded && (
+                <div className="border-t border-black/[0.06] bg-black/[0.02] px-3 py-2.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.02]">
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                    {item.specs && (
+                      <div className="col-span-2">
+                        <dt className="text-[11px] text-[#8E8E93]">
+                          Технические хар-ки
+                        </dt>
+                        <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">{item.specs}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt className="text-[11px] text-[#8E8E93]">
+                        Артикул/Примечание
+                      </dt>
+                      <dd className="mt-0.5">
+                        {item.article ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyArticle(item)}
+                            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                          >
+                            <span>{item.article}</span>
+                            {copiedId === item.id ? (
+                              <Check className="h-3 w-3 text-[#34C759]" />
+                            ) : (
+                              <Copy className="h-3 w-3 opacity-55" />
+                            )}
+                          </button>
+                        ) : (
+                          '—'
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#8E8E93]">
+                        Завод изготов.
+                      </dt>
+                      <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {item.manufacturer || '—'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#8E8E93]">Цена за ед.</dt>
+                      <dd className="font-mono tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {formatCurrency(item.price)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#8E8E93]">Сумма</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {formatCurrency(item.sum)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#8E8E93]">Приоритет</dt>
+                      <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {item.priority || 'Обычный'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-black/[0.06] pt-2 dark:border-white/[0.08]">
+                    <button
+                      type="button"
+                      onClick={() => onEditItem(item)}
+                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Изменить</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteItem(item.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-1 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Удалить</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}

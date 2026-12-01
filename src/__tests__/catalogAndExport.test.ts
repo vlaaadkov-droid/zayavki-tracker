@@ -1,0 +1,200 @@
+import * as XLSX from 'xlsx';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  buildCatalogDedupeKey,
+  inferCatalogCategory,
+  LocalCatalogAdapter,
+} from '../services/catalogService';
+import { buildRequestWorkbook } from '../services/excelExporter';
+import { inspectExcelWorkbook, parseExcelSheet } from '../services/excelParser';
+import type { ProcurementRequest } from '../types/procurement';
+
+function installMemoryLocalStorage() {
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, val: string) => store.set(key, val),
+      removeItem: (key: string) => store.delete(key),
+      clear: () => store.clear(),
+    },
+    configurable: true,
+  });
+}
+
+describe('catalogService & excelExporter', () => {
+  beforeEach(() => {
+    installMemoryLocalStorage();
+  });
+
+  it('дедуплицирует позиции по артикулу, модели и нормализованному имени (х/x)', () => {
+    const k1 = buildCatalogDedupeKey({
+      article: '',
+      model: '',
+      manufacturer: '',
+      name: 'Кабель КВВГнг-LS 10х1 мм',
+    });
+    const k2 = buildCatalogDedupeKey({
+      article: '',
+      model: '',
+      manufacturer: '',
+      name: '  кабель   КВВГнг-LS 10x1  мм ',
+    });
+    expect(k1).toBe(k2);
+
+    const a1 = buildCatalogDedupeKey({
+      article: '4607123456789',
+      model: 'iC60N',
+      manufacturer: 'Schneider',
+      name: 'Автомат',
+    });
+    const a2 = buildCatalogDedupeKey({
+      article: '4607123456789',
+      model: 'Другое',
+      manufacturer: 'Другой',
+      name: 'Автоматический выключатель',
+    });
+    expect(a1).toBe(a2);
+  });
+
+  it('автоматически определяет категории по ключевым словам', () => {
+    expect(inferCatalogCategory('Кабель ВВГнг-LS 3х2.5')).toBe('Кабели');
+    expect(inferCatalogCategory('Автоматический выключатель 3P 25A')).toBe('Автоматы и защита');
+    expect(inferCatalogCategory('Блок питания на DIN-рейку 24В 10А', 'Автоматика')).toBe(
+      'Датчики и автоматика'
+    );
+    expect(inferCatalogCategory('Индуктивный датчик приближения M12', 'Автоматика')).toBe(
+      'Датчики и автоматика'
+    );
+    expect(inferCatalogCategory('Распаечная коробка 80х80х50 IP65')).toBe('Щиты и коробки');
+    expect(inferCatalogCategory('Анкер-болт M10x100')).toBe('Крепёж');
+  });
+
+  it('накапливает статистику заказов в LocalCatalogAdapter и сохраняет избранное при синхронизации', async () => {
+    const catalog = new LocalCatalogAdapter();
+    await catalog.upsertFromItems(
+      [
+        {
+          id: '1',
+          section: 'Электрика',
+          name: 'Кабель КВВГнг-LS 10х1',
+          specs: '10x1',
+          model: 'КВВГнг-LS',
+          manufacturer: 'Конкорд',
+          unit: 'м',
+          quantity: 100,
+          article: '777111222333',
+          link: 'https://www.vseinstrumenti.ru/',
+          price: 150,
+          sum: 15000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+      '2026-11-20T10:00:00Z'
+    );
+
+    const first = await catalog.getAll();
+    expect(first).toHaveLength(1);
+    expect(first[0].category).toBe('Кабели');
+
+    await catalog.update({ ...first[0], favorite: true });
+
+    const second = await catalog.upsertFromItems(
+      [
+        {
+          id: '2',
+          section: '',
+          name: 'Кабель КВВГнг-LS 10x1',
+          specs: '',
+          model: 'КВВГнг-LS',
+          manufacturer: 'Конкорд',
+          unit: 'м',
+          quantity: 50,
+          article: '777111222333',
+          link: 'https://www.vseinstrumenti.ru/new',
+          price: 170,
+          sum: 8500,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+      '2026-11-30T10:00:00Z'
+    );
+
+    expect(second).toHaveLength(1);
+    expect(second[0].usageCount).toBe(2);
+    expect(second[0].totalQuantityOrdered).toBe(150);
+    expect(second[0].lastPrice).toBe(170);
+    expect(second[0].favorite).toBe(true);
+  });
+
+  it('экспортирует заявку в .xlsx и корректно читается обратно через parseExcelSheet (round-trip)', () => {
+    const req: ProcurementRequest = {
+      id: 'REQ-2026-010',
+      title: 'Цех 5 — Щит и кабель',
+      status: 'draft',
+      statusUpdatedAt: '2026-12-01T00:00:00Z',
+      createdAt: '2026-12-01T00:00:00Z',
+      totalAmount: 19000,
+      notes: '',
+      statusHistory: [],
+      items: [
+        {
+          id: 'i1',
+          section: 'Кабели',
+          name: 'Кабель КВВГнг-LS 10х1',
+          specs: 'Экранированный',
+          model: 'КВВГнг-LS',
+          manufacturer: 'Конкорд',
+          unit: 'м',
+          quantity: 100,
+          article: '4607123456789',
+          link: 'https://www.vseinstrumenti.ru/product/kabel-1/',
+          price: 150,
+          sum: 15000,
+          priority: 'Высокий',
+          received: false,
+        },
+        {
+          id: 'i2',
+          section: 'Щиты и коробки',
+          name: 'Распаечная коробка 80х80х50',
+          specs: 'IP65',
+          model: 'КМ-80',
+          manufacturer: 'DKC',
+          unit: 'шт',
+          quantity: 20,
+          article: 'DKC-8080',
+          link: 'https://www.chipdip.ru/product/km-80',
+          price: 200,
+          sum: 4000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+    };
+
+    const wb = buildRequestWorkbook(req);
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const inspected = inspectExcelWorkbook(buf, 'Цех_5_Щит_и_кабель.xlsx');
+    const parsed = parseExcelSheet(inspected.workbook, 'Заказ материалов', 'Цех_5_Щит_и_кабель.xlsx');
+
+    expect(parsed.items).toHaveLength(2);
+    expect(parsed.items[0]).toMatchObject({
+      section: 'Кабели',
+      name: 'Кабель КВВГнг-LS 10х1',
+      article: '4607123456789',
+      link: 'https://www.vseinstrumenti.ru/product/kabel-1/',
+      sum: 15000,
+    });
+    expect(parsed.items[1]).toMatchObject({
+      section: 'Щиты и коробки',
+      name: 'Распаечная коробка 80х80х50',
+      article: 'DKC-8080',
+      link: 'https://www.chipdip.ru/product/km-80',
+      sum: 4000,
+    });
+    expect(parsed.totalAmount).toBe(19000);
+  });
+});

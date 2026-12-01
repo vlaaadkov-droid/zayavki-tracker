@@ -1,0 +1,320 @@
+import { X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { RequestItem } from '../types/procurement';
+import { createUuid, roundMoney } from '../utils/formatters';
+
+interface ItemEditModalProps {
+  isOpen: boolean;
+  initialItem: RequestItem | null;
+  onClose: () => void;
+  onSave: (item: RequestItem, saveToCatalog: boolean) => void;
+}
+
+export function ItemEditModal({
+  isOpen,
+  initialItem,
+  onClose,
+  onSave,
+}: ItemEditModalProps) {
+  const [section, setSection] = useState('');
+  const [name, setName] = useState('');
+  const [specs, setSpecs] = useState('');
+  const [model, setModel] = useState('');
+  const [manufacturer, setManufacturer] = useState('');
+  const [unit, setUnit] = useState('шт');
+  const [quantity, setQuantity] = useState('1');
+  const [article, setArticle] = useState('');
+  const [link, setLink] = useState('');
+  const [price, setPrice] = useState('0');
+  const [sum, setSum] = useState('0');
+  const [priority, setPriority] = useState('Обычный');
+  const [received, setReceived] = useState(false);
+  const [saveToCatalog, setSaveToCatalog] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSaveToCatalog(false);
+    if (initialItem) {
+      setSection(initialItem.section);
+      setName(initialItem.name);
+      setSpecs(initialItem.specs);
+      setModel(initialItem.model);
+      setManufacturer(initialItem.manufacturer);
+      setUnit(initialItem.unit || 'шт');
+      setQuantity(String(initialItem.quantity));
+      setArticle(initialItem.article);
+      setLink(initialItem.link);
+      setPrice(String(initialItem.price));
+      setSum(String(initialItem.sum));
+      setPriority(initialItem.priority || 'Обычный');
+      setReceived(initialItem.received);
+    } else {
+      setSection('');
+      setName('');
+      setSpecs('');
+      setModel('');
+      setManufacturer('');
+      setUnit('шт');
+      setQuantity('1');
+      setArticle('');
+      setLink('');
+      setPrice('0');
+      setSum('0');
+      setPriority('Обычный');
+      setReceived(false);
+    }
+  }, [isOpen, initialItem]);
+
+  if (!isOpen) return null;
+
+  const recalcSum = (nextQty: string, nextPrice: string) => {
+    const q = Number.parseFloat(nextQty.replace(',', '.')) || 0;
+    const p = Number.parseFloat(nextPrice.replace(',', '.')) || 0;
+    setSum(String(roundMoney(q * p)));
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    const qtyNum = Number.parseFloat(quantity.replace(',', '.')) || 0;
+    const priceNum = roundMoney(Number.parseFloat(price.replace(',', '.')) || 0);
+    const sumNum = roundMoney(Number.parseFloat(sum.replace(',', '.')) || 0);
+
+    onSave(
+      {
+        id: initialItem?.id || createUuid(),
+        section: section.trim(),
+        name: name.trim(),
+        specs: specs.trim(),
+        model: model.trim(),
+        manufacturer: manufacturer.trim(),
+        unit: unit.trim() || 'шт',
+        quantity: qtyNum,
+        article: article.trim(),
+        link: link.trim(),
+        price: priceNum,
+        sum: sumNum,
+        priority: priority.trim() || 'Обычный',
+        received,
+      },
+      saveToCatalog
+    );
+    onClose();
+  };
+
+  const inputClass =
+    'mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-md">
+      <form
+        onSubmit={handleSubmit}
+        className="ios-sheet flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+          <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            {initialItem ? 'Редактирование позиции' : 'Новая позиция'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Наименование оборудования и материалов *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Раздел / группа (опционально)
+            </label>
+            <input
+              type="text"
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+              placeholder="Напр. Электрика"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Марка / модель
+            </label>
+            <input
+              type="text"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className={`${inputClass} font-mono`}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Технические хар-ки
+            </label>
+            <input
+              type="text"
+              value={specs}
+              onChange={(e) => setSpecs(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Завод изготов.
+            </label>
+            <input
+              type="text"
+              value={manufacturer}
+              onChange={(e) => setManufacturer(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Артикул/Примечание
+            </label>
+            <input
+              type="text"
+              value={article}
+              onChange={(e) => setArticle(e.target.value)}
+              className={`${inputClass} font-mono`}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Кол-во
+              </label>
+              <input
+                type="number"
+                step="any"
+                value={quantity}
+                onChange={(e) => {
+                  setQuantity(e.target.value);
+                  recalcSum(e.target.value, price);
+                }}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Ед. изм.
+              </label>
+              <input
+                type="text"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Цена за ед. (₽)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => {
+                  setPrice(e.target.value);
+                  recalcSum(quantity, e.target.value);
+                }}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Сумма (₽)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={sum}
+                onChange={(e) => setSum(e.target.value)}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Ссылка на товар (URL)
+            </label>
+            <input
+              type="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://..."
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Приоритет
+            </label>
+            <input
+              type="text"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+              placeholder="Обычный / Высокий"
+              className={inputClass}
+            />
+          </div>
+
+          <div className="sm:col-span-2 pt-1">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+              <input
+                type="checkbox"
+                checked={saveToCatalog}
+                onChange={(e) => setSaveToCatalog(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#0062CC]"
+              />
+              <span>Сохранить эту позицию в постоянный каталог для повторного использования</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-black/[0.08] bg-black/[0.04] px-4 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            disabled={!name.trim()}
+            className="ios-btn-blue rounded-full px-4 py-1.5 text-[13px] disabled:opacity-50"
+          >
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
