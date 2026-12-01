@@ -86,12 +86,12 @@ export function DashboardCards({
             onClick={() => onSelectFilter(isActive ? 'all' : card.id)}
             className={`ios-card group flex flex-col justify-between rounded-2xl p-3.5 text-left transition ${
               isActive
-                ? '!border-[#007AFF] ring-2 ring-[#007AFF]/20 dark:!border-[#0A84FF] dark:ring-[#0A84FF]/25'
-                : 'hover:border-black/15 dark:hover:border-white/20'
+                ? '!border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:!border-[#0A84FF] dark:ring-[#0A84FF]/25'
+                : 'hover:border-slate-900/25 dark:hover:border-white/25'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium leading-snug text-[#6E6E73] dark:text-[#98989D]">
+              <span className="text-xs font-semibold leading-snug text-[#3A3A3C] dark:text-[#D1D1D6]">
                 {card.title}
               </span>
               <Icon className={`h-4 w-4 shrink-0 ${card.iconClass}`} />

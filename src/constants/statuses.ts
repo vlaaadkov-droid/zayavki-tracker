@@ -32,7 +32,7 @@ export interface StatusMeta {
 }
 
 const NEUTRAL_PILL =
-  'bg-black/[0.045] text-[#1C1C1E] border-black/[0.08] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
+  'bg-slate-900/[0.06] text-[#1C1C1E] border-slate-900/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
 
 export const STATUS_META: Record<RequestStatus, StatusMeta> = {
   draft: {

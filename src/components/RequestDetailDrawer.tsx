@@ -411,24 +411,24 @@ export function RequestDetailDrawer({
                       <button
                         type="button"
                         onClick={() => void onOpenInvoiceFile(request.id)}
-                        className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] transition"
+                        className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-none transition"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Открыть PDF</span>
+                        <span className="leading-none">Открыть PDF</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => invoiceInputRef.current?.click()}
-                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 py-1.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                       >
                         <FileUp className="h-3.5 w-3.5" />
-                        <span>Заменить</span>
+                        <span className="leading-none">Заменить</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => void onRemoveInvoiceFile(request)}
                         title="Удалить файл счёта"
-                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] p-1.5 text-[#6E6E73] transition hover:text-[#FF3B30] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D] dark:hover:text-[#FF453A]"
+                        className="inline-flex items-center justify-center rounded-full border border-slate-900/[0.12] bg-white p-1.5 text-[#6E6E73] transition hover:text-[#FF3B30] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D] dark:hover:text-[#FF453A]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -442,10 +442,10 @@ export function RequestDetailDrawer({
                     <button
                       type="button"
                       onClick={() => invoiceInputRef.current?.click()}
-                      className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition"
+                      className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] leading-none transition"
                     >
                       <FileUp className="h-3.5 w-3.5" />
-                      <span>Загрузить счёт (PDF)</span>
+                      <span className="leading-none">Загрузить счёт (PDF)</span>
                     </button>
                   </>
                 )}
@@ -492,19 +492,19 @@ export function RequestDetailDrawer({
                 onClick={() =>
                   onCopyText(buildAntonEmailText(request.title), 'Текст письма Антону')
                 }
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3.5 py-2 text-xs font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 py-2 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <Copy className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
-                <span>Скопировать текст письма</span>
+                <span className="leading-none">Скопировать текст письма</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
-                className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition"
+                className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] leading-none transition"
               >
                 <Mail className="h-3.5 w-3.5" />
-                <span>Шаблоны писем</span>
+                <span className="leading-none">Шаблоны писем</span>
               </button>
             </div>
 

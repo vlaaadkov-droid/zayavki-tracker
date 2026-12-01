@@ -28,11 +28,11 @@ export function Header({
   onOpenQuickDraft,
 }: HeaderProps) {
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-black/[0.07] bg-black/[0.045] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
+    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`flex-1 md:flex-initial rounded-full px-3 py-1 text-xs font-medium transition ${
+        className={`flex-1 md:flex-initial inline-flex items-center justify-center rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
           activeView === 'requests'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -43,7 +43,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition ${
+        className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
           activeView === 'catalog'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -56,12 +56,12 @@ export function Header({
   );
 
   return (
-    <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-black/[0.07] dark:border-white/[0.1]">
+    <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-slate-900/[0.12] dark:border-white/[0.1]">
       <div className="mx-auto max-w-[1440px] px-3 py-2.5 sm:px-6 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.08] bg-black/[0.04] text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                 <ClipboardList className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -83,14 +83,14 @@ export function Header({
               onClick={onOpenStorageMenu}
               title="Хранилище, JSON-бэкап и синхронизация"
               aria-label="Хранилище и синхронизация"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 sm:px-3 text-xs font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-2.5 sm:px-3 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               {storageMode === 'supabase' ? (
                 <Database className="h-3.5 w-3.5 text-[#34C759] dark:text-[#30D158]" />
               ) : (
                 <HardDrive className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
               )}
-              <span className="hidden sm:inline">
+              <span className="hidden sm:inline leading-none">
                 {storageMode === 'supabase' ? 'Supabase' : 'Локально'}
               </span>
               {storageMode === 'supabase' && localBackupPendingCount > 0 && (
@@ -106,7 +106,7 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] bg-black/[0.04] text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -114,20 +114,20 @@ export function Header({
             <button
               type="button"
               onClick={onTriggerExcelUpload}
-              className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
-              <span>Загрузить Excel</span>
+              <span className="leading-none">Загрузить Excel</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenQuickDraft}
               aria-label="Создать новую заявку"
-              className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] transition active:scale-[0.98]"
+              className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] leading-none transition active:scale-[0.98]"
             >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Новая заявка</span>
+              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+              <span className="hidden sm:inline leading-none">Новая заявка</span>
             </button>
           </div>
         </div>

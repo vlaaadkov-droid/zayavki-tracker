@@ -214,20 +214,20 @@ export function RequestsTable({
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Открыть цепочку в Яндекс.Почте"
-                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                        className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                       >
                         <Mail className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
-                        <span>Почта</span>
+                        <span className="leading-none">Почта</span>
                         <ExternalLink className="h-2.5 w-2.5 opacity-60" />
                       </a>
                     )}
                     <button
                       type="button"
                       onClick={() => onSelect(request.id)}
-                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-semibold text-[#1C1C1E] transition hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]"
+                      className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-semibold leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]"
                     >
                       <PanelRightOpen className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
-                      <span>Открыть</span>
+                      <span className="leading-none">Открыть</span>
                     </button>
                   </div>
                 </td>

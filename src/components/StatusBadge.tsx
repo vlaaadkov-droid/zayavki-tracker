@@ -13,10 +13,10 @@ export function StatusBadge({ status, compact = false }: StatusBadgeProps) {
   const meta = STATUS_META[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-none whitespace-nowrap ${meta.badgeClass}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${meta.dotClass}`} />
-      <span>{compact ? meta.shortLabel : meta.label}</span>
+      <span className="leading-none">{compact ? meta.shortLabel : meta.label}</span>
     </span>
   );
 }
@@ -35,10 +35,10 @@ export function SlaBadge({ status, statusUpdatedAt, showHint = true }: SlaBadgeP
       <div className="inline-flex flex-col items-start gap-0.5">
         <span
           title={sla.hint}
-          className="inline-flex items-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/12 px-2 py-0.5 text-xs font-semibold text-[#D70015] tabular-nums dark:border-[#FF453A]/30 dark:bg-[#FF453A]/18 dark:text-[#FF6961]"
+          className="inline-flex items-center gap-1 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/12 px-2 py-1 text-xs font-semibold leading-none text-[#D70015] tabular-nums dark:border-[#FF453A]/30 dark:bg-[#FF453A]/18 dark:text-[#FF6961]"
         >
           <AlertTriangle className="h-3 w-3 shrink-0" />
-          <span>{formatDays(sla.days)}</span>
+          <span className="leading-none">{formatDays(sla.days)}</span>
         </span>
         {showHint && sla.hint && (
           <span className="text-[11px] font-medium text-[#D70015] dark:text-[#FF6961]">
@@ -54,10 +54,10 @@ export function SlaBadge({ status, statusUpdatedAt, showHint = true }: SlaBadgeP
       <div className="inline-flex flex-col items-start gap-0.5">
         <span
           title={sla.hint}
-          className="inline-flex items-center gap-1 rounded-full border border-[#FF9500]/30 bg-[#FF9500]/12 px-2 py-0.5 text-xs font-semibold text-[#B25000] tabular-nums dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/18 dark:text-[#FFB340]"
+          className="inline-flex items-center gap-1 rounded-full border border-[#FF9500]/35 bg-[#FF9500]/12 px-2 py-1 text-xs font-semibold leading-none text-[#B25000] tabular-nums dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/18 dark:text-[#FFB340]"
         >
           <Clock className="h-3 w-3 shrink-0" />
-          <span>{formatDays(sla.days)}</span>
+          <span className="leading-none">{formatDays(sla.days)}</span>
         </span>
         {showHint && sla.hint && (
           <span className="text-[11px] font-medium text-[#B25000] dark:text-[#FFB340]">
@@ -69,9 +69,9 @@ export function SlaBadge({ status, statusUpdatedAt, showHint = true }: SlaBadgeP
   }
 
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+    <span className="inline-flex items-center gap-1 text-xs leading-none text-zinc-500 tabular-nums dark:text-zinc-400">
       <Clock className="h-3 w-3 shrink-0 opacity-70" />
-      <span>{formatDays(sla.days)}</span>
+      <span className="leading-none">{formatDays(sla.days)}</span>
     </span>
   );
 }
