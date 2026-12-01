@@ -640,7 +640,7 @@ export function App() {
         }}
       />
 
-      <main className="safe-bottom mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-24 sm:px-6">
+      <main className="safe-bottom-page mx-auto max-w-[1440px] space-y-4 px-3 pt-4 sm:px-6">
         {activeView === 'catalog' ? (
           <CatalogView
             items={catalogItems}

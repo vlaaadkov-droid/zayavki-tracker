@@ -319,18 +319,18 @@ export function EmailTemplatesModal({
           </div>
         </div>
 
-        <div className="safe-bottom flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.07] px-5 pt-3.5 pb-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-black/[0.08] bg-black/[0.04] px-4 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             Закрыть
           </button>
           <button
             type="button"
             onClick={() => onCopyText(body, 'Текст письма')}
-            className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px]"
+            className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs leading-none transition active:scale-[0.98]"
           >
             <Copy className="h-3.5 w-3.5" />
             <span>Скопировать текст</span>

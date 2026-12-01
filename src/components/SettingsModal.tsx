@@ -201,7 +201,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="safe-bottom flex-1 space-y-3.5 overflow-y-auto p-5 text-xs">
+        <div className="safe-bottom-lg flex-1 space-y-3.5 overflow-y-auto px-5 pt-5 text-xs">
           {activeTab === 'ai' ? (
             <>
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
@@ -256,7 +256,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={handleSaveKey}
-                    className="ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs leading-none"
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs leading-none"
                   >
                     <span>Сохранить ключ</span>
                   </button>
@@ -265,7 +265,7 @@ export function SettingsModal({
                     type="button"
                     disabled={isTesting || !candidateKey}
                     onClick={() => void handleTestKey()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 py-2 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                   >
                     {isTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>{isTesting ? 'Проверяем...' : 'Проверить ключ'}</span>
@@ -275,7 +275,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={handleRemoveKey}
-                      className="inline-flex items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Удалить</span>

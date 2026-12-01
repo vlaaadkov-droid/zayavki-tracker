@@ -198,7 +198,7 @@ export function RequestDetailDrawer({
         </div>
 
         {/* Тело drawer со скроллом */}
-        <div className="safe-bottom flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+        <div className="safe-bottom-lg flex-1 overflow-y-auto px-3.5 pt-3.5 sm:px-5 sm:pt-5 space-y-4">
           {/* Предложение перевести на согласование после прикрепления счёта */}
           {canOfferApproval && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 py-2.5 text-xs text-[#1C1C1E] dark:border-[#0066D6]/35 dark:bg-[#0066D6]/18 dark:text-[#F5F5F7]">

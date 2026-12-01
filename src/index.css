@@ -107,7 +107,15 @@
 }
 
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-bottom-lg {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-bottom-page {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
 .safe-x {
