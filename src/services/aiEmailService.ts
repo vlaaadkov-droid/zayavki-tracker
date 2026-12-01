@@ -2,10 +2,15 @@ import type { ProcurementRequest } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
 import type { EmailRecipient } from '../utils/templates';
 
+export type AiProvider = 'gemini' | 'alice';
+
 const GEMINI_KEY_STORAGE = 'procurement_gemini_api_key';
-const OPENROUTER_KEY_STORAGE = 'procurement_openrouter_api_key';
-export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
-export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
+const ALICE_KEY_STORAGE = 'procurement_alice_api_key';
+const ALICE_FOLDER_STORAGE = 'procurement_alice_folder_id';
+const AI_PROVIDER_STORAGE = 'procurement_ai_provider';
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_ALICE_MODEL = 'aliceai-llm/latest';
 
 function getEnv(key: string): string {
   try {
@@ -38,30 +43,88 @@ export function saveGeminiApiKey(apiKey: string): void {
   }
 }
 
-export function getOpenRouterApiKey(): string {
+export function getAliceConfig(): { apiKey: string; folderId: string } {
+  let savedKey = '';
+  let savedFolder = '';
   if (typeof localStorage !== 'undefined') {
     try {
-      const saved = localStorage.getItem(OPENROUTER_KEY_STORAGE)?.trim();
-      if (saved) return saved;
+      savedKey = localStorage.getItem(ALICE_KEY_STORAGE)?.trim() ?? '';
+      savedFolder = localStorage.getItem(ALICE_FOLDER_STORAGE)?.trim() ?? '';
     } catch {
       // ignore storage access issues
     }
   }
-  return getEnv('VITE_OPENROUTER_API_KEY');
+  return {
+    apiKey: savedKey || getEnv('VITE_YANDEX_API_KEY'),
+    folderId: savedFolder || getEnv('VITE_YANDEX_FOLDER_ID'),
+  };
 }
 
-export function saveOpenRouterApiKey(apiKey: string): void {
+export function saveAliceConfig(config: { apiKey: string; folderId: string }): void {
   if (typeof localStorage === 'undefined') return;
-  const trimmed = apiKey.trim();
-  if (trimmed) {
-    localStorage.setItem(OPENROUTER_KEY_STORAGE, trimmed);
+  const trimmedKey = config.apiKey.trim();
+  const trimmedFolder = config.folderId.trim();
+  if (trimmedKey) {
+    localStorage.setItem(ALICE_KEY_STORAGE, trimmedKey);
   } else {
-    localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+    localStorage.removeItem(ALICE_KEY_STORAGE);
+  }
+  if (trimmedFolder) {
+    localStorage.setItem(ALICE_FOLDER_STORAGE, trimmedFolder);
+  } else {
+    localStorage.removeItem(ALICE_FOLDER_STORAGE);
   }
 }
 
+export function hasAliceConfig(): boolean {
+  const { apiKey, folderId } = getAliceConfig();
+  return Boolean(apiKey && folderId);
+}
+
 export function hasAnyAiApiKey(): boolean {
-  return Boolean(getGeminiApiKey() || getOpenRouterApiKey());
+  return Boolean(getGeminiApiKey() || hasAliceConfig());
+}
+
+export function getSelectedAiProvider(): AiProvider {
+  let saved: string | undefined;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      saved = localStorage.getItem(AI_PROVIDER_STORAGE)?.trim();
+    } catch {
+      // ignore storage access issues
+    }
+  }
+
+  const hasGemini = Boolean(getGeminiApiKey());
+  const hasAlice = hasAliceConfig();
+
+  if (saved === 'alice') {
+    if (hasAlice || !hasGemini) return 'alice';
+    return 'gemini';
+  }
+  if (saved === 'gemini') {
+    if (hasGemini || !hasAlice) return 'gemini';
+    return 'alice';
+  }
+
+  if (!hasGemini && hasAlice) return 'alice';
+  return 'gemini';
+}
+
+export function saveSelectedAiProvider(provider: AiProvider): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(AI_PROVIDER_STORAGE, provider);
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+export function getAliceProxyUrl(): string {
+  const explicit = getEnv('VITE_ALICE_PROXY_URL');
+  if (explicit) return explicit;
+  const supabaseUrl = getEnv('VITE_SUPABASE_URL').replace(/\/+$/, '');
+  return supabaseUrl ? `${supabaseUrl}/functions/v1/alice-ai-proxy` : '';
 }
 
 export function buildEmailImprovePrompt(params: {
@@ -122,7 +185,7 @@ interface GeminiResponsePayload {
 function parseGeminiError(status: number, payload: GeminiResponsePayload): string {
   const rawMsg = payload.error?.message ?? '';
   if (/location is not supported/i.test(rawMsg)) {
-    return 'Google Gemini API недоступен с текущего IP-адреса — включите VPN для работы ИИ';
+    return 'Google Gemini API недоступен с текущего IP-адреса — включите VPN или переключитесь на Алису AI';
   }
   if (/api key not valid|api_key_invalid|permission/i.test(rawMsg) || status === 401) {
     return 'Неверный Gemini API-ключ — проверьте ключ в Настройках';
@@ -131,7 +194,7 @@ function parseGeminiError(status: number, payload: GeminiResponsePayload): strin
     return 'Превышен лимит запросов к Gemini API, попробуйте чуть позже';
   }
   if (status === 503 || /high demand|overloaded|temporarily unavailable/i.test(rawMsg)) {
-    return 'Модель Gemini 4 Hydrogen временно перегружена — попробуйте повторить запрос через пару секунд';
+    return 'Модель Gemini 3.8 Flash временно перегружена — попробуйте через пару секунд или переключитесь на Алису AI';
   }
   return rawMsg ? `Ошибка Gemini API: ${rawMsg}` : `Ошибка Gemini API (${status})`;
 }
@@ -172,97 +235,77 @@ async function requestGeminiContent(
   return payload;
 }
 
-interface OpenRouterResponsePayload {
-  choices?: {
-    message?: {
-      content?: string | { type?: string; text?: string }[];
-    };
-  }[];
-  error?: {
-    code?: number;
-    message?: string;
-  };
-}
-
-function parseOpenRouterError(
-  status: number,
-  payload: OpenRouterResponsePayload
-): string {
-  const rawMsg = payload.error?.message ?? '';
-  if (status === 401 || /invalid.*key|unauthorized|user not found/i.test(rawMsg)) {
-    return 'Неверный OpenRouter API-ключ — проверьте ключ в Настройках';
-  }
-  if (status === 402 || /insufficient credits/i.test(rawMsg)) {
-    return 'Недостаточно средств на балансе OpenRouter для этой модели';
-  }
-  if (status === 429) {
-    return 'Превышен лимит бесплатных запросов OpenRouter, попробуйте чуть позже';
+function parseAliceError(status: number, rawMsg: string): string {
+  if (status === 404) {
+    return 'Прокси-функция alice-ai-proxy не найдена в Supabase — опубликуйте её в Supabase Edge Functions';
   }
   if (
-    status === 503 ||
-    /high demand|overloaded|no endpoints/i.test(rawMsg)
+    status === 401 ||
+    status === 403 ||
+    /unauthenticated|permission|invalid.*key|forbidden/i.test(rawMsg)
   ) {
-    return 'Бесплатные модели OpenRouter временно перегружены — попробуйте повторить через пару секунд';
+    return 'Неверный API-ключ или Folder ID Яндекс Облака (проверьте роль ai.languageModels.user)';
   }
-  return rawMsg
-    ? `Ошибка OpenRouter API: ${rawMsg}`
-    : `Ошибка OpenRouter API (${status})`;
+  if (status === 429) {
+    return 'Превышен лимит запросов к Алисе AI, попробуйте чуть позже';
+  }
+  if (status === 402 || /billing|payment|funds/i.test(rawMsg)) {
+    return 'Проверьте платёжный аккаунт / грант в Yandex Cloud';
+  }
+  return rawMsg ? `Ошибка Алисы AI: ${rawMsg}` : `Ошибка Алисы AI (${status})`;
 }
 
-async function requestOpenRouterContent(
-  apiKey: string,
-  prompt: string,
-  model = DEFAULT_OPENROUTER_MODEL
-): Promise<string> {
-  const referer =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://vlaaadkov-droid.github.io';
+async function requestAliceContent(params: {
+  apiKey: string;
+  folderId: string;
+  prompt: string;
+  proxyUrl?: string;
+}): Promise<string> {
+  const url = (params.proxyUrl ?? getAliceProxyUrl()).trim();
+  if (!url) {
+    throw new Error('Не настроен адрес Supabase (VITE_SUPABASE_URL) для прокси Алисы AI');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const anonKey = getEnv('VITE_SUPABASE_ANON_KEY');
+  if (anonKey) {
+    headers.apikey = anonKey;
+  }
 
   let response: Response;
   try {
-    response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    response = await fetch(url, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': referer,
-        'X-Title': 'Procurement Tracker PWA',
-      },
+      headers,
       body: JSON.stringify({
-        model,
-        messages: [{ role: 'user', content: prompt }],
+        apiKey: params.apiKey,
+        folderId: params.folderId,
+        prompt: params.prompt,
         temperature: 0.35,
       }),
     });
   } catch {
     throw new Error(
-      'Не удалось подключиться к OpenRouter API (проверьте интернет или VPN)'
+      'Не удалось подключиться к прокси Алисы AI в Supabase — проверьте интернет и публикацию функции alice-ai-proxy'
     );
   }
 
-  let payload: OpenRouterResponsePayload = {};
+  let payload: { text?: string; error?: string } = {};
   try {
-    payload = (await response.json()) as OpenRouterResponsePayload;
+    payload = (await response.json()) as { text?: string; error?: string };
   } catch {
     // ignore non-json response body
   }
 
   if (!response.ok) {
-    throw new Error(parseOpenRouterError(response.status, payload));
+    throw new Error(parseAliceError(response.status, payload.error ?? ''));
   }
 
-  const rawContent = payload.choices?.[0]?.message?.content;
-  const combined =
-    typeof rawContent === 'string'
-      ? rawContent
-      : Array.isArray(rawContent)
-        ? rawContent.map((part) => part.text ?? '').join('')
-        : '';
-
-  const cleaned = combined.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const cleaned = (payload.text ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   if (!cleaned) {
-    throw new Error('OpenRouter не вернул текст — попробуйте повторить запрос');
+    throw new Error('Алиса AI не вернула текст — попробуйте повторить запрос');
   }
   return cleaned;
 }
@@ -285,82 +328,92 @@ export async function testGeminiApiKey(
   );
 }
 
-export async function testOpenRouterApiKey(
-  apiKey: string,
-  model = DEFAULT_OPENROUTER_MODEL
-): Promise<void> {
-  const trimmed = apiKey.trim();
-  if (!trimmed) {
-    throw new Error('Введите OpenRouter API-ключ');
+export async function testAliceApiKey(config: {
+  apiKey: string;
+  folderId: string;
+  proxyUrl?: string;
+}): Promise<void> {
+  const apiKey = config.apiKey.trim();
+  const folderId = config.folderId.trim();
+  if (!folderId) {
+    throw new Error('Введите Folder ID (идентификатор каталога) Yandex Cloud');
+  }
+  if (!apiKey) {
+    throw new Error('Введите API-ключ Yandex Cloud');
   }
 
-  await requestOpenRouterContent(trimmed, 'Ответь одним словом: ОК', model);
+  await requestAliceContent({
+    apiKey,
+    folderId,
+    prompt: 'Ответь одним словом: ОК',
+    proxyUrl: config.proxyUrl,
+  });
 }
 
 export async function improveEmailDraft(params: {
   draft: string;
   recipient: EmailRecipient;
   request: ProcurementRequest;
+  provider?: AiProvider;
   apiKey?: string;
   model?: string;
-  openRouterApiKey?: string;
-  onProviderUsed?: (provider: 'gemini' | 'openrouter', usedBackup: boolean) => void;
+  aliceConfig?: { apiKey: string; folderId: string };
+  aliceProxyUrl?: string;
 }): Promise<string> {
-  const geminiKey = (params.apiKey ?? getGeminiApiKey()).trim();
-  const openRouterKey = (params.openRouterApiKey ?? getOpenRouterApiKey()).trim();
-
-  if (!geminiKey && !openRouterKey) {
-    throw new Error(
-      'Сначала укажите ключ Gemini или OpenRouter в Настройках (шестерёнка в правом верхнем углу)'
-    );
-  }
   if (!params.draft.trim()) {
     throw new Error('Введите черновик текста письма для улучшения');
   }
 
+  const activeProvider = params.provider ?? getSelectedAiProvider();
   const prompt = buildEmailImprovePrompt(params);
 
-  if (geminiKey) {
-    try {
-      const payload = await requestGeminiContent(
-        geminiKey,
-        {
-          contents: [
-            {
-              parts: [{ text: prompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.35,
-          },
-        },
-        params.model ?? DEFAULT_GEMINI_MODEL
+  if (activeProvider === 'alice') {
+    const resolvedAlice = params.aliceConfig ?? getAliceConfig();
+    const apiKey = resolvedAlice.apiKey.trim();
+    const folderId = resolvedAlice.folderId.trim();
+    if (!apiKey || !folderId) {
+      throw new Error(
+        'Сначала укажите Folder ID и API-ключ Алисы AI в Настройках (шестерёнка в правом верхнем углу)'
       );
-
-      const improved = payload.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? '')
-        .join('')
-        .trim();
-
-      if (!improved) {
-        throw new Error(
-          'Gemini не вернул текст — попробуйте переформулировать черновик'
-        );
-      }
-
-      params.onProviderUsed?.('gemini', false);
-      return improved;
-    } catch (geminiErr) {
-      if (!openRouterKey) {
-        throw geminiErr;
-      }
-      const backupText = await requestOpenRouterContent(openRouterKey, prompt);
-      params.onProviderUsed?.('openrouter', true);
-      return backupText;
     }
+    return requestAliceContent({
+      apiKey,
+      folderId,
+      prompt,
+      proxyUrl: params.aliceProxyUrl,
+    });
   }
 
-  const text = await requestOpenRouterContent(openRouterKey, prompt);
-  params.onProviderUsed?.('openrouter', false);
-  return text;
+  const geminiKey = (params.apiKey ?? getGeminiApiKey()).trim();
+  if (!geminiKey) {
+    throw new Error(
+      'Сначала укажите Gemini API-ключ в Настройках (шестерёнка в правом верхнем углу)'
+    );
+  }
+
+  const payload = await requestGeminiContent(
+    geminiKey,
+    {
+      contents: [
+        {
+          parts: [{ text: prompt }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.35,
+      },
+    },
+    params.model ?? DEFAULT_GEMINI_MODEL
+  );
+
+  const improved = payload.candidates?.[0]?.content?.parts
+    ?.map((p) => p.text ?? '')
+    .join('')
+    .trim();
+
+  if (!improved) {
+    throw new Error('Gemini не вернул текст — попробуйте переформулировать черновик');
+  }
+
+  return improved;
 }

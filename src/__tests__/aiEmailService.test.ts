@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildEmailImprovePrompt,
   improveEmailDraft,
+  testAliceApiKey,
   testGeminiApiKey,
-  testOpenRouterApiKey,
 } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 
@@ -45,7 +45,7 @@ describe('aiEmailService', () => {
     expect(promptAnton).toContain('на «ты»');
   });
 
-  it('возвращает улучшенный текст при успешном ответе Gemini API', async () => {
+  it('улучшает письмо через Gemini 3.8 Flash', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -69,17 +69,18 @@ describe('aiEmailService', () => {
       draft: 'сергей александрович добрый день согласуй счет ут-1415',
       recipient: 'director',
       request: SAMPLE_REQ,
+      provider: 'gemini',
       apiKey: 'AIzaTestKey123',
     });
 
     expect(improved).toContain('Сергей Александрович, добрый день!');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl] = fetchMock.mock.calls[0] as [string];
-    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(calledUrl).toContain('models/gemini-3.8-flash:generateContent');
     expect(calledUrl).toContain('AIzaTestKey123');
   });
 
-  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе', async () => {
+  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе Gemini', async () => {
     const vpnFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
@@ -94,6 +95,7 @@ describe('aiEmailService', () => {
         draft: 'тест',
         recipient: 'anton',
         request: SAMPLE_REQ,
+        provider: 'gemini',
         apiKey: 'AIzaTestKey123',
       })
     ).rejects.toThrow(/VPN/i);
@@ -113,13 +115,14 @@ describe('aiEmailService', () => {
         draft: 'тест',
         recipient: 'anton',
         request: SAMPLE_REQ,
+        provider: 'gemini',
         apiKey: 'bad-key',
       })
     ).rejects.toThrow(/Неверный Gemini API-ключ/i);
     expect(badKeyFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('показывает понятное сообщение при 503 high demand без переключения модели', async () => {
+  it('показывает понятное сообщение при 503 high demand у Gemini 3.8 Flash', async () => {
     const busyFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 503,
@@ -133,11 +136,11 @@ describe('aiEmailService', () => {
     vi.stubGlobal('fetch', busyFetch);
 
     await expect(testGeminiApiKey('AIzaValidKey123')).rejects.toThrow(
-      /Gemini 4 Hydrogen временно перегружена/i
+      /Gemini 3\.8 Flash временно перегружена/i
     );
     expect(busyFetch).toHaveBeenCalledTimes(1);
     const [calledUrl] = busyFetch.mock.calls[0] as [string];
-    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(calledUrl).toContain('models/gemini-3.8-flash:generateContent');
   });
 
   it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {
@@ -151,7 +154,7 @@ describe('aiEmailService', () => {
     await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBeUndefined();
     expect(okFetch).toHaveBeenCalledTimes(1);
     const [calledUrl] = okFetch.mock.calls[0] as [string];
-    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(calledUrl).toContain('models/gemini-3.8-flash:generateContent');
 
     vi.stubGlobal(
       'fetch',
@@ -178,110 +181,101 @@ describe('aiEmailService', () => {
     await expect(testGeminiApiKey('bad-key')).rejects.toThrow(/Неверный Gemini API-ключ/i);
   });
 
-  it('автоматически переключается на резервный OpenRouter при 503 high demand от Gemini', async () => {
-    const fallbackFetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 503,
-        json: async () => ({
-          error: {
-            message: 'This model is currently experiencing high demand.',
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          choices: [
-            {
-              message: {
-                content:
-                  '<think>проверка тона</think>Антон, добрый день! Возьми, пожалуйста, заявку в работу.',
-              },
-            },
-          ],
-        }),
-      });
-    vi.stubGlobal('fetch', fallbackFetch);
+  it('улучшает письмо через Алису AI (прокси Supabase) и очищает теги размышлений', async () => {
+    const aliceFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        text: '<think>проверяю вежливость</think>Антон, добрый день! Возьми, пожалуйста, заявку в работу.',
+      }),
+    });
+    vi.stubGlobal('fetch', aliceFetch);
 
-    const onProviderUsed = vi.fn();
     const improved = await improveEmailDraft({
       draft: 'Антон возьми в работу',
       recipient: 'anton',
       request: SAMPLE_REQ,
-      apiKey: 'AIzaTestKey123',
-      openRouterApiKey: 'sk-or-v1-test123',
-      onProviderUsed,
+      provider: 'alice',
+      aliceConfig: { apiKey: 'AQVNtest123', folderId: 'b1gfolder999' },
+      aliceProxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
     });
 
     expect(improved).toBe('Антон, добрый день! Возьми, пожалуйста, заявку в работу.');
-    expect(onProviderUsed).toHaveBeenCalledWith('openrouter', true);
-    expect(fallbackFetch).toHaveBeenCalledTimes(2);
-    const [firstUrl] = fallbackFetch.mock.calls[0] as [string];
-    const [secondUrl] = fallbackFetch.mock.calls[1] as [string];
-    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
-    expect(secondUrl).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(aliceFetch).toHaveBeenCalledTimes(1);
+    const [calledUrl, init] = aliceFetch.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toBe('https://demo.supabase.co/functions/v1/alice-ai-proxy');
+    const parsedBody = JSON.parse(String(init.body)) as {
+      apiKey: string;
+      folderId: string;
+      prompt: string;
+    };
+    expect(parsedBody.apiKey).toBe('AQVNtest123');
+    expect(parsedBody.folderId).toBe('b1gfolder999');
+    expect(parsedBody.prompt).toContain('Антон');
   });
 
-  it('работает напрямую через OpenRouter, когда ключ Gemini пустой', async () => {
-    const orFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: 'Сергей Александрович, добрый день! Прошу согласовать счёт № УТ-1415.',
-            },
-          },
-        ],
-      }),
-    });
-    vi.stubGlobal('fetch', orFetch);
+  it('проверяет конфигурацию и ошибки прокси Алисы AI через testAliceApiKey', async () => {
+    await expect(
+      testAliceApiKey({
+        apiKey: 'AQVNtest',
+        folderId: '  ',
+        proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+      })
+    ).rejects.toThrow(/Введите Folder ID/i);
 
-    const onProviderUsed = vi.fn();
-    const improved = await improveEmailDraft({
-      draft: 'согласуй счет ут-1415',
-      recipient: 'director',
-      request: SAMPLE_REQ,
-      apiKey: '',
-      openRouterApiKey: 'sk-or-v1-test123',
-      onProviderUsed,
-    });
-
-    expect(improved).toContain('Сергей Александрович, добрый день!');
-    expect(onProviderUsed).toHaveBeenCalledWith('openrouter', false);
-    expect(orFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('проверяет рабочий и невалидный OpenRouter API-ключ через testOpenRouterApiKey', async () => {
-    await expect(testOpenRouterApiKey('   ')).rejects.toThrow(/Введите OpenRouter API-ключ/i);
+    await expect(
+      testAliceApiKey({
+        apiKey: '  ',
+        folderId: 'b1gfolder',
+        proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+      })
+    ).rejects.toThrow(/Введите API-ключ Yandex Cloud/i);
 
     const okFetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
-        choices: [{ message: { content: 'ОК' } }],
-      }),
+      json: async () => ({ text: 'ОК' }),
     });
     vi.stubGlobal('fetch', okFetch);
-    await expect(testOpenRouterApiKey('sk-or-v1-valid')).resolves.toBeUndefined();
+    await expect(
+      testAliceApiKey({
+        apiKey: 'AQVNvalid',
+        folderId: 'b1gfolder',
+        proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+      })
+    ).resolves.toBeUndefined();
     expect(okFetch).toHaveBeenCalledTimes(1);
 
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: false,
-        status: 401,
-        json: async () => ({
-          error: { message: 'User not found.' },
-        }),
+        status: 404,
+        json: async () => ({ error: 'Function not found' }),
       })
     );
-    await expect(testOpenRouterApiKey('bad-or-key')).rejects.toThrow(
-      /Неверный OpenRouter API-ключ/i
+    await expect(
+      testAliceApiKey({
+        apiKey: 'AQVNvalid',
+        folderId: 'b1gfolder',
+        proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+      })
+    ).rejects.toThrow(/Прокси-функция alice-ai-proxy не найдена в Supabase/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'Unauthorized' }),
+      })
     );
+    await expect(
+      testAliceApiKey({
+        apiKey: 'bad',
+        folderId: 'b1gfolder',
+        proxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+      })
+    ).rejects.toThrow(/Неверный API-ключ или Folder ID/i);
   });
 });

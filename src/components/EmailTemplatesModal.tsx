@@ -10,7 +10,15 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { hasAnyAiApiKey, improveEmailDraft } from '../services/aiEmailService';
+import {
+  getGeminiApiKey,
+  getSelectedAiProvider,
+  hasAliceConfig,
+  hasAnyAiApiKey,
+  improveEmailDraft,
+  saveSelectedAiProvider,
+  type AiProvider,
+} from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 import {
   EMAIL_TEMPLATES,
@@ -42,9 +50,9 @@ export function EmailTemplatesModal({
   const [body, setBody] = useState('');
   const [previousBody, setPreviousBody] = useState<string | null>(null);
 
+  const [aiProvider, setAiProvider] = useState<AiProvider>(getSelectedAiProvider);
   const [isImproving, setIsImproving] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [aiNotice, setAiNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !request) return;
@@ -60,13 +68,14 @@ export function EmailTemplatesModal({
     setSubject(tpl.buildSubject(request));
     setBody(tpl.buildBody(request));
     setPreviousBody(null);
+    setAiProvider(getSelectedAiProvider());
     setAiError(null);
-    setAiNotice(null);
   }, [isOpen, request]);
 
   useEffect(() => {
     if (aiKeyVersion > 0 && hasAnyAiApiKey()) {
       setAiError(null);
+      setAiProvider(getSelectedAiProvider());
     }
   }, [aiKeyVersion]);
 
@@ -76,7 +85,8 @@ export function EmailTemplatesModal({
   const currentTemplate =
     EMAIL_TEMPLATES.find((t) => t.id === selectedId) ?? recipientTemplates[0];
   const missingFields = currentTemplate ? currentTemplate.getMissingFields(request) : [];
-  const hasSavedKey = hasAnyAiApiKey();
+  const hasSelectedProviderKey =
+    aiProvider === 'alice' ? hasAliceConfig() : Boolean(getGeminiApiKey());
 
   const handleSelectRecipient = (nextRec: EmailRecipient) => {
     setRecipient(nextRec);
@@ -100,31 +110,32 @@ export function EmailTemplatesModal({
     setAiError(null);
   };
 
+  const handleSelectAiProvider = (provider: AiProvider) => {
+    setAiProvider(provider);
+    saveSelectedAiProvider(provider);
+    setAiError(null);
+  };
+
   const handleImproveWithAi = async () => {
-    if (!hasAnyAiApiKey()) {
-      setAiError('Сначала укажите ключ Gemini или OpenRouter в Настройках');
+    if (!hasSelectedProviderKey) {
+      setAiError(
+        aiProvider === 'alice'
+          ? 'Сначала укажите Folder ID и API-ключ Алисы AI в Настройках'
+          : 'Сначала укажите Gemini API-ключ в Настройках'
+      );
       onOpenAiSettings();
       return;
     }
 
     setIsImproving(true);
     setAiError(null);
-    setAiNotice(null);
     const snapshot = body;
     try {
       const improved = await improveEmailDraft({
         draft: body,
         recipient,
         request,
-        onProviderUsed: (provider, usedBackup) => {
-          if (usedBackup && provider === 'openrouter') {
-            setAiNotice(
-              'Gemini временно перегружена — письмо улучшено через резервный OpenRouter'
-            );
-          } else {
-            setAiNotice(null);
-          }
-        },
+        provider: aiProvider,
       });
       setPreviousBody(snapshot);
       setBody(improved);
@@ -276,14 +287,39 @@ export function EmailTemplatesModal({
                   </button>
                 )}
 
-                {!hasSavedKey && (
+                <div className="inline-flex h-7 items-center rounded-full border border-slate-900/[0.12] bg-slate-900/[0.05] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAiProvider('gemini')}
+                    className={`inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium leading-none transition ${
+                      aiProvider === 'gemini'
+                        ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.18] dark:text-[#F5F5F7]'
+                        : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    }`}
+                  >
+                    Gemini
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAiProvider('alice')}
+                    className={`inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium leading-none transition ${
+                      aiProvider === 'alice'
+                        ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.18] dark:text-[#F5F5F7]'
+                        : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    }`}
+                  >
+                    Алиса AI
+                  </button>
+                </div>
+
+                {!hasSelectedProviderKey && (
                   <button
                     type="button"
                     onClick={onOpenAiSettings}
-                    className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-2.5 py-1 text-[11px] font-medium leading-none text-[#1C1C1E] hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    className="inline-flex h-7 items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-2.5 text-[11px] font-medium leading-none text-[#1C1C1E] hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                   >
                     <Settings className="h-3 w-3" />
-                    <span>Настроить ключ ИИ</span>
+                    <span>Настроить ключ</span>
                   </button>
                 )}
 
@@ -291,7 +327,7 @@ export function EmailTemplatesModal({
                   type="button"
                   disabled={isImproving || !body.trim()}
                   onClick={() => void handleImproveWithAi()}
-                  className="ios-btn-blue inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-xs leading-none disabled:opacity-50"
+                  className="ios-btn-blue inline-flex h-7 items-center justify-center gap-1 rounded-full px-3 text-xs leading-none disabled:opacity-50"
                 >
                   {isImproving ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -317,13 +353,6 @@ export function EmailTemplatesModal({
                   <Settings className="h-3 w-3" />
                   <span>Открыть Настройки</span>
                 </button>
-              </div>
-            )}
-
-            {aiNotice && !aiError && (
-              <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#34C759]/30 bg-[#34C759]/10 px-3 py-2 text-xs text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]">
-                <Sparkles className="h-4 w-4 shrink-0" />
-                <span>{aiNotice}</span>
               </div>
             )}
 
