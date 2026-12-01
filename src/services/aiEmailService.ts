@@ -91,6 +91,60 @@ interface GeminiResponsePayload {
   };
 }
 
+function parseGeminiError(status: number, payload: GeminiResponsePayload): string {
+  const rawMsg = payload.error?.message ?? '';
+  if (/location is not supported/i.test(rawMsg)) {
+    return 'Google Gemini API недоступен с текущего IP-адреса — включите VPN для работы ИИ';
+  }
+  if (/api key not valid|api_key_invalid|permission/i.test(rawMsg) || status === 401) {
+    return 'Неверный Gemini API-ключ — проверьте ключ в Настройках';
+  }
+  if (status === 429) {
+    return 'Превышен лимит запросов к Gemini API, попробуйте чуть позже';
+  }
+  return rawMsg ? `Ошибка Gemini API: ${rawMsg}` : `Ошибка Gemini API (${status})`;
+}
+
+export async function testGeminiApiKey(
+  apiKey: string,
+  model = DEFAULT_GEMINI_MODEL
+): Promise<void> {
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    throw new Error('Введите Gemini API-ключ');
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(trimmed)}`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Ответь одним словом: ОК' }] }],
+        generationConfig: { maxOutputTokens: 16, temperature: 0 },
+      }),
+    });
+  } catch {
+    throw new Error(
+      'Не удалось подключиться к Google Gemini API (проверьте интернет или VPN)'
+    );
+  }
+
+  if (!response.ok) {
+    let payload: GeminiResponsePayload = {};
+    try {
+      payload = (await response.json()) as GeminiResponsePayload;
+    } catch {
+      // ignore non-json response body
+    }
+    throw new Error(parseGeminiError(response.status, payload));
+  }
+}
+
 export async function improveEmailDraft(params: {
   draft: string;
   recipient: EmailRecipient;
@@ -100,7 +154,7 @@ export async function improveEmailDraft(params: {
 }): Promise<string> {
   const apiKey = (params.apiKey ?? getGeminiApiKey()).trim();
   if (!apiKey) {
-    throw new Error('Сначала укажите Gemini API-ключ в настройках шаблонов писем');
+    throw new Error('Сначала укажите Gemini API-ключ в Настройках (шестерёнка в правом верхнем углу)');
   }
   if (!params.draft.trim()) {
     throw new Error('Введите черновик текста письма для улучшения');
@@ -141,19 +195,7 @@ export async function improveEmailDraft(params: {
   }
 
   if (!response.ok) {
-    const rawMsg = payload.error?.message ?? '';
-    if (/location is not supported/i.test(rawMsg)) {
-      throw new Error(
-        'Google Gemini API недоступен с текущего IP-адреса — включите VPN для работы ИИ'
-      );
-    }
-    if (/api key not valid|api_key_invalid|permission/i.test(rawMsg) || response.status === 401) {
-      throw new Error('Неверный Gemini API-ключ — проверьте ключ в настройках');
-    }
-    if (response.status === 429) {
-      throw new Error('Превышен лимит запросов к Gemini API, попробуйте чуть позже');
-    }
-    throw new Error(rawMsg ? `Ошибка Gemini API: ${rawMsg}` : `Ошибка Gemini API (${response.status})`);
+    throw new Error(parseGeminiError(response.status, payload));
   }
 
   const improved = payload.candidates?.[0]?.content?.parts

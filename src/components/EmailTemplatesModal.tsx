@@ -2,19 +2,15 @@ import {
   AlertCircle,
   Copy,
   ExternalLink,
-  KeyRound,
   Loader2,
   Mail,
   RotateCcw,
+  Settings,
   Sparkles,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-  getGeminiApiKey,
-  improveEmailDraft,
-  saveGeminiApiKey,
-} from '../services/aiEmailService';
+import { getGeminiApiKey, improveEmailDraft } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 import {
   EMAIL_TEMPLATES,
@@ -28,6 +24,8 @@ interface EmailTemplatesModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenAiSettings: () => void;
+  aiKeyVersion?: number;
 }
 
 export function EmailTemplatesModal({
@@ -35,6 +33,8 @@ export function EmailTemplatesModal({
   isOpen,
   onClose,
   onCopyText,
+  onOpenAiSettings,
+  aiKeyVersion = 0,
 }: EmailTemplatesModalProps) {
   const [recipient, setRecipient] = useState<EmailRecipient>('anton');
   const [selectedId, setSelectedId] = useState<string>('anton_new');
@@ -42,8 +42,6 @@ export function EmailTemplatesModal({
   const [body, setBody] = useState('');
   const [previousBody, setPreviousBody] = useState<string | null>(null);
 
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [showKeyConfig, setShowKeyConfig] = useState(false);
   const [isImproving, setIsImproving] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
@@ -62,8 +60,13 @@ export function EmailTemplatesModal({
     setBody(tpl.buildBody(request));
     setPreviousBody(null);
     setAiError(null);
-    setApiKeyInput(getGeminiApiKey());
   }, [isOpen, request]);
+
+  useEffect(() => {
+    if (aiKeyVersion > 0 && getGeminiApiKey()) {
+      setAiError(null);
+    }
+  }, [aiKeyVersion]);
 
   if (!isOpen || !request) return null;
 
@@ -95,17 +98,11 @@ export function EmailTemplatesModal({
     setAiError(null);
   };
 
-  const handleSaveKey = () => {
-    saveGeminiApiKey(apiKeyInput);
-    setAiError(null);
-    setShowKeyConfig(false);
-  };
-
   const handleImproveWithAi = async () => {
-    const activeKey = getGeminiApiKey() || apiKeyInput.trim();
+    const activeKey = getGeminiApiKey().trim();
     if (!activeKey) {
-      setShowKeyConfig(true);
-      setAiError('Вставьте ваш Gemini API-ключ ниже, чтобы использовать ИИ-редактор');
+      setAiError('Сначала укажите Gemini API-ключ в Настройках');
+      onOpenAiSettings();
       return;
     }
 
@@ -269,21 +266,22 @@ export function EmailTemplatesModal({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => setShowKeyConfig((v) => !v)}
-                  title="Настроить ключ Google Gemini API"
-                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
-                >
-                  <KeyRound className="h-3 w-3" />
-                  <span>{hasSavedKey ? 'Ключ ИИ ✓' : 'Ключ ИИ'}</span>
-                </button>
+                {!hasSavedKey && (
+                  <button
+                    type="button"
+                    onClick={onOpenAiSettings}
+                    className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-2.5 py-1 text-[11px] font-medium leading-none text-[#1C1C1E] hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  >
+                    <Settings className="h-3 w-3" />
+                    <span>Настроить ключ ИИ</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   disabled={isImproving || !body.trim()}
                   onClick={() => void handleImproveWithAi()}
-                  className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs disabled:opacity-50"
+                  className="ios-btn-blue inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-xs leading-none disabled:opacity-50"
                 >
                   {isImproving ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -295,34 +293,20 @@ export function EmailTemplatesModal({
               </div>
             </div>
 
-            {showKeyConfig && (
-              <div className="mt-2 rounded-2xl border border-black/[0.08] bg-black/[0.03] p-3 text-xs dark:border-white/[0.1] dark:bg-white/[0.04]">
-                <div className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                  Ключ Google Gemini API (хранится только локально в вашем браузере)
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <input
-                    type="password"
-                    value={apiKeyInput}
-                    onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder="AIzaSy..."
-                    className="min-w-[200px] flex-1 rounded-xl border border-black/[0.08] bg-white px-3 py-1.5 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveKey}
-                    className="ios-btn-blue rounded-full px-3.5 py-1.5 text-xs"
-                  >
-                    Сохранить ключ
-                  </button>
-                </div>
-              </div>
-            )}
-
             {aiError && (
-              <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{aiError}</span>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{aiError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenAiSettings}
+                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-[11px] font-medium leading-none text-[#D70015] hover:bg-white dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
+                >
+                  <Settings className="h-3 w-3" />
+                  <span>Открыть Настройки</span>
+                </button>
               </div>
             )}
 

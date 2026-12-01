@@ -11,8 +11,8 @@ import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
 import { RequestsCardList } from './components/RequestsCardList';
 import { RequestsTable } from './components/RequestsTable';
+import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
-import { StorageMenuModal } from './components/StorageMenuModal';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { useTheme } from './hooks/useTheme';
 import { catalogService } from './services/catalogService';
@@ -79,7 +79,11 @@ export function App() {
 
   const [inspectedWorkbook, setInspectedWorkbook] = useState<InspectedWorkbook | null>(null);
   const [isQuickDraftOpen, setIsQuickDraftOpen] = useState(false);
-  const [isStorageMenuOpen, setIsStorageMenuOpen] = useState(false);
+  const [settingsModal, setSettingsModal] = useState<{ open: boolean; tab: SettingsTab }>({
+    open: false,
+    tab: 'ai',
+  });
+  const [aiKeyVersion, setAiKeyVersion] = useState(0);
   const [emailTemplatesRequest, setEmailTemplatesRequest] =
     useState<ProcurementRequest | null>(null);
   const [editingItemState, setEditingItemState] = useState<{
@@ -619,7 +623,7 @@ export function App() {
         catalogCount={catalogItems.length}
         storageMode={storageService.mode}
         localBackupPendingCount={localBackupCount}
-        onOpenStorageMenu={() => setIsStorageMenuOpen(true)}
+        onOpenSettings={() => setSettingsModal({ open: true, tab: 'ai' })}
         onTriggerExcelUpload={() => excelInputRef.current?.click()}
         onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
       />
@@ -783,6 +787,8 @@ export function App() {
         isOpen={Boolean(emailTemplatesRequest)}
         onClose={() => setEmailTemplatesRequest(null)}
         onCopyText={handleCopyText}
+        onOpenAiSettings={() => setSettingsModal({ open: true, tab: 'ai' })}
+        aiKeyVersion={aiKeyVersion}
       />
 
       <SheetPickerModal
@@ -808,9 +814,10 @@ export function App() {
         onSave={(item, saveToCatalog) => void handleSaveItemFromModal(item, saveToCatalog)}
       />
 
-      <StorageMenuModal
-        isOpen={isStorageMenuOpen}
-        onClose={() => setIsStorageMenuOpen(false)}
+      <SettingsModal
+        isOpen={settingsModal.open}
+        initialTab={settingsModal.tab}
+        onClose={() => setSettingsModal((prev) => ({ ...prev, open: false }))}
         storageMode={storageService.mode}
         requestsCount={requests.length}
         localBackupCount={localBackupCount}
@@ -818,6 +825,8 @@ export function App() {
         onImportJson={handleImportJson}
         onMigrateLocalToSupabase={handleMigrateLocalToSupabase}
         onLoadDemoData={handleLoadDemoData}
+        onKeyChanged={() => setAiKeyVersion((v) => v + 1)}
+        onNotify={(msg, tone) => showToast(msg, tone)}
       />
 
       {toast && (

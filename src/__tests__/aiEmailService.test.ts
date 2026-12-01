@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildEmailImprovePrompt, improveEmailDraft } from '../services/aiEmailService';
+import {
+  buildEmailImprovePrompt,
+  improveEmailDraft,
+  testGeminiApiKey,
+} from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 
 const SAMPLE_REQ: ProcurementRequest = {
@@ -114,5 +118,41 @@ describe('aiEmailService', () => {
         apiKey: 'bad-key',
       })
     ).rejects.toThrow(/Неверный Gemini API-ключ/i);
+  });
+
+  it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {
+    await expect(testGeminiApiKey('   ')).rejects.toThrow(/Введите Gemini API-ключ/i);
+
+    const okFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+    });
+    vi.stubGlobal('fetch', okFetch);
+    await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBeUndefined();
+    expect(okFetch).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { message: 'User location is not supported for the API use.' },
+        }),
+      })
+    );
+    await expect(testGeminiApiKey('AIzaValidKey123')).rejects.toThrow(/VPN/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          error: { message: 'API key not valid.' },
+        }),
+      })
+    );
+    await expect(testGeminiApiKey('bad-key')).rejects.toThrow(/Неверный Gemini API-ключ/i);
   });
 });

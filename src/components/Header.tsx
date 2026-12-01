@@ -1,4 +1,4 @@
-import { ClipboardList, Database, FileSpreadsheet, HardDrive, Moon, Plus, Sun } from 'lucide-react';
+import { ClipboardList, FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
 import type { Theme } from '../hooks/useTheme';
 import type { AppView, StorageMode } from '../types/procurement';
 
@@ -10,7 +10,7 @@ interface HeaderProps {
   catalogCount: number;
   storageMode: StorageMode;
   localBackupPendingCount: number;
-  onOpenStorageMenu: () => void;
+  onOpenSettings: () => void;
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
 }
@@ -23,7 +23,7 @@ export function Header({
   catalogCount,
   storageMode,
   localBackupPendingCount,
-  onOpenStorageMenu,
+  onOpenSettings,
   onTriggerExcelUpload,
   onOpenQuickDraft,
 }: HeaderProps) {
@@ -80,35 +80,36 @@ export function Header({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={onOpenStorageMenu}
-              title="Хранилище, JSON-бэкап и синхронизация"
-              aria-label="Хранилище и синхронизация"
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-2.5 sm:px-3 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-            >
-              {storageMode === 'supabase' ? (
-                <Database className="h-3.5 w-3.5 text-[#34C759] dark:text-[#30D158]" />
-              ) : (
-                <HardDrive className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
-              )}
-              <span className="hidden sm:inline leading-none">
-                {storageMode === 'supabase' ? 'Supabase' : 'Локально'}
-              </span>
-              {storageMode === 'supabase' && localBackupPendingCount > 0 && (
-                <span
-                  title={`Есть ${localBackupPendingCount} локальных заявок для переноса`}
-                  className="h-2 w-2 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]"
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Настройки"
+              title={
+                storageMode === 'supabase'
+                  ? 'Настройки · Supabase подключён'
+                  : 'Настройки · Локальный режим'
+              }
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              <Settings className="h-4 w-4" />
+              {storageMode === 'supabase' && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#1C1C1E] ${
+                    localBackupPendingCount > 0
+                      ? 'bg-[#007AFF] dark:bg-[#0A84FF]'
+                      : 'bg-[#34C759] dark:bg-[#30D158]'
+                  }`}
+                />
+              )}
             </button>
 
             <button
