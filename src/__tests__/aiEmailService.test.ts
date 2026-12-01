@@ -74,11 +74,11 @@ describe('aiEmailService', () => {
     expect(improved).toContain('Сергей Александрович, добрый день!');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl] = fetchMock.mock.calls[0] as [string];
-    expect(calledUrl).toContain('generativelanguage.googleapis.com');
+    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
     expect(calledUrl).toContain('AIzaTestKey123');
   });
 
-  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе без перебора моделей', async () => {
+  it('показывает понятную ошибку на русском при блокировке региона или неверном ключе', async () => {
     const vpnFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
@@ -118,75 +118,25 @@ describe('aiEmailService', () => {
     expect(badKeyFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('автоматически переключается на резервную модель при недоступности основной', async () => {
-    const fallbackFetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          error: {
-            message:
-              'This model models/gemini-4-hydrogen is not found for API version v1beta.',
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          candidates: [
-            {
-              content: {
-                parts: [{ text: 'Антон, добрый день! Возьми заявку в работу.' }],
-              },
-            },
-          ],
-        }),
-      });
-    vi.stubGlobal('fetch', fallbackFetch);
-
-    const improved = await improveEmailDraft({
-      draft: 'Антон возьми в работу',
-      recipient: 'anton',
-      request: SAMPLE_REQ,
-      apiKey: 'AIzaTestKey123',
+  it('показывает понятное сообщение при 503 high demand без переключения модели', async () => {
+    const busyFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({
+        error: {
+          message:
+            'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.',
+        },
+      }),
     });
-
-    expect(improved).toContain('Антон, добрый день!');
-    expect(fallbackFetch).toHaveBeenCalledTimes(2);
-    const [firstUrl] = fallbackFetch.mock.calls[0] as [string];
-    const [secondUrl] = fallbackFetch.mock.calls[1] as [string];
-    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
-    expect(secondUrl).toContain('models/gemini-3.8-flash:generateContent');
-  });
-
-  it('автоматически переключается на резервную модель при 503 high demand', async () => {
-    const busyFetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 503,
-        json: async () => ({
-          error: {
-            message:
-              'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.',
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-      });
     vi.stubGlobal('fetch', busyFetch);
 
-    const usedModel = await testGeminiApiKey('AIzaValidKey123');
-    expect(usedModel).toBe('gemini-3.8-flash');
-    expect(busyFetch).toHaveBeenCalledTimes(2);
-    const [firstUrl] = busyFetch.mock.calls[0] as [string];
-    const [secondUrl] = busyFetch.mock.calls[1] as [string];
-    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
-    expect(secondUrl).toContain('models/gemini-3.8-flash:generateContent');
+    await expect(testGeminiApiKey('AIzaValidKey123')).rejects.toThrow(
+      /Gemini 4 Hydrogen временно перегружена/i
+    );
+    expect(busyFetch).toHaveBeenCalledTimes(1);
+    const [calledUrl] = busyFetch.mock.calls[0] as [string];
+    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
   });
 
   it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {
@@ -197,8 +147,10 @@ describe('aiEmailService', () => {
       status: 200,
     });
     vi.stubGlobal('fetch', okFetch);
-    await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBe('gemini-4-hydrogen');
+    await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBeUndefined();
     expect(okFetch).toHaveBeenCalledTimes(1);
+    const [calledUrl] = okFetch.mock.calls[0] as [string];
+    expect(calledUrl).toContain('models/gemini-4-hydrogen:generateContent');
 
     vi.stubGlobal(
       'fetch',
