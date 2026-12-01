@@ -1,6 +1,7 @@
-import { ChevronDown, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
 import type { ListTab, RequestStatus } from '../types/procurement';
+import { CustomSelect } from './CustomSelect';
 
 interface FilterBarProps {
   activeTab: ListTab;
@@ -80,22 +81,22 @@ export function FilterBar({
           )}
         </div>
 
-        <div className="relative">
-          <select
-            value={statusFilter}
-            onChange={(e) => onStatusFilterChange(e.target.value as RequestStatus | 'all')}
-            aria-label="Фильтр по статусу"
-            className="h-9 w-full appearance-none rounded-full border border-slate-900/[0.14] bg-white pr-9 pl-3.5 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none sm:w-auto dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
-          >
-          <option value="all">Все статусы</option>
-          {STATUS_ORDER.map((status) => (
-            <option key={status} value={status}>
-              {STATUS_META[status].label}
-            </option>
-          ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
-        </div>
+        <CustomSelect<RequestStatus | 'all'>
+          value={statusFilter}
+          onChange={onStatusFilterChange}
+          ariaLabel="Фильтр по статусу"
+          variant="pill"
+          align="right"
+          className="flex w-full items-center sm:w-auto"
+          buttonClassName="w-full sm:w-auto sm:min-w-[152px]"
+          options={[
+            { value: 'all', label: 'Все статусы' },
+            ...STATUS_ORDER.map((status) => ({
+              value: status,
+              label: STATUS_META[status].label,
+            })),
+          ]}
+        />
       </div>
 
       {isGlobalSearch && (

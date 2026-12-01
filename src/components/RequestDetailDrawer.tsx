@@ -22,6 +22,7 @@ import {
 import { useRef, useState } from 'react';
 import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
 import type { ProcurementRequest, RequestItem, RequestStatus } from '../types/procurement';
+import { CustomSelect } from './CustomSelect';
 import {
   computeItemsTotal,
   formatCurrency,
@@ -284,22 +285,18 @@ export function RequestDetailDrawer({
               <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Статус заявки
               </label>
-              <div className="relative mt-1">
-                <select
-                  value={request.status}
-                  onChange={(e) =>
-                    void onChangeStatus(request, e.target.value as RequestStatus)
-                  }
-                  className="w-full appearance-none rounded-xl border border-black/[0.08] bg-white/80 py-2 pr-9 pl-3 text-xs font-semibold text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-                >
-                {STATUS_ORDER.map((status) => (
-                  <option key={status} value={status}>
-                    {STATUS_META[status].label}
-                  </option>
-                ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
-              </div>
+              <CustomSelect<RequestStatus>
+                value={request.status}
+                onChange={(nextStatus) => void onChangeStatus(request, nextStatus)}
+                ariaLabel="Статус заявки"
+                variant="field"
+                className="mt-1 w-full"
+                buttonClassName="font-semibold"
+                options={STATUS_ORDER.map((status) => ({
+                  value: status,
+                  label: STATUS_META[status].label,
+                }))}
+              />
             </div>
 
             <div>

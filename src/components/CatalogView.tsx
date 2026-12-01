@@ -1,6 +1,5 @@
 import {
   Check,
-  ChevronDown,
   Copy,
   ExternalLink,
   Plus,
@@ -14,6 +13,7 @@ import {
 import { useMemo, useState } from 'react';
 import { CATALOG_CATEGORIES } from '../services/catalogService';
 import type { CatalogItem, RequestItem } from '../types/procurement';
+import { CustomSelect } from './CustomSelect';
 import { createUuid, formatCurrency, formatDate, roundMoney } from '../utils/formatters';
 
 interface CatalogViewProps {
@@ -251,20 +251,21 @@ export function CatalogView({
               ))}
             </div>
 
-            <div className="relative">
-              <select
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                aria-label="Сортировка каталога"
-                className="h-9 appearance-none rounded-full border border-slate-900/[0.14] bg-white pr-9 pl-3.5 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-              >
-              <option value="frequency">Сначала частые</option>
-              <option value="recent">Сначала недавние</option>
-              <option value="price">По цене</option>
-              <option value="name">По алфавиту</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
-            </div>
+            <CustomSelect<SortMode>
+              value={sortMode}
+              onChange={setSortMode}
+              ariaLabel="Сортировка каталога"
+              variant="pill"
+              align="right"
+              className="flex items-center"
+              buttonClassName="min-w-[152px]"
+              options={[
+                { value: 'frequency', label: 'Сначала частые' },
+                { value: 'recent', label: 'Сначала недавние' },
+                { value: 'price', label: 'По цене' },
+                { value: 'name', label: 'По алфавиту' },
+              ]}
+            />
           </div>
         </div>
 
@@ -335,23 +336,20 @@ export function CatalogView({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <div className="relative inline-flex items-center">
-                        <select
-                          value={item.category}
-                          onChange={(e) =>
-                            void onUpdateCatalogItem({ ...item, category: e.target.value })
-                          }
-                          aria-label={`Категория для ${item.name}`}
-                          className="appearance-none rounded-full border border-slate-900/[0.1] bg-black/[0.04] py-0.5 pr-6 pl-2.5 text-[11px] font-medium text-[#6E6E73] focus:outline-none dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#98989D]"
-                        >
-                        {CATALOG_CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-[#6E6E73] dark:text-[#98989D]" />
-                      </div>
+                      <CustomSelect
+                        value={item.category}
+                        onChange={(nextCategory) =>
+                          void onUpdateCatalogItem({ ...item, category: nextCategory })
+                        }
+                        ariaLabel={`Категория для ${item.name}`}
+                        variant="compact"
+                        align="left"
+                        className="inline-flex items-center"
+                        options={CATALOG_CATEGORIES.map((c) => ({
+                          value: c,
+                          label: c,
+                        }))}
+                      />
 
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
