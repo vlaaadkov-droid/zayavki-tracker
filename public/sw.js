@@ -1,4 +1,4 @@
-const CACHE_NAME = 'procurement-pwa-v13';
+const CACHE_NAME = 'procurement-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',

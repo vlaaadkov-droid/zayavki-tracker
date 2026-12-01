@@ -234,9 +234,14 @@ export function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
-      <div className="ios-sheet flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-slate-900/[0.1] px-5 py-3.5 dark:border-white/[0.09]">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 pt-8 sm:items-center sm:p-4 backdrop-blur-md"
+    >
+      <div className="ios-sheet flex max-h-[calc(100dvh-2rem)] sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.1] px-5 py-3.5 dark:border-white/[0.09]">
           <div className="flex items-center gap-2">
             <Settings className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
             <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -247,39 +252,13 @@ export function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Закрыть настройки"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8E8E93] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {userEmail && (
-          <div className="mx-5 mt-3.5 flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3.5 py-2.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <UserCircle2 className="h-5 w-5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-              <div className="min-w-0">
-                <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                  {userEmail}
-                </div>
-                <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
-                  Синхронизация аккаунта активна
-                </div>
-              </div>
-            </div>
-            {onSignOut && (
-              <button
-                type="button"
-                onClick={() => void onSignOut()}
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Выйти</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="px-5 pt-3.5">
+        <div className="shrink-0 px-5 pt-3.5 pb-2">
           <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
@@ -325,7 +304,33 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="safe-bottom-lg flex-1 space-y-3.5 overflow-y-auto px-5 pt-5 text-xs">
+        <div className="safe-bottom-lg min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 pt-2 text-xs">
+          {userEmail && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3.5 py-2.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserCircle2 className="h-5 w-5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {userEmail}
+                  </div>
+                  <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
+                    Синхронизация аккаунта активна
+                  </div>
+                </div>
+              </div>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Выйти</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {activeTab === 'ai' ? (
             <>
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
@@ -356,13 +361,14 @@ export function SettingsModal({
                 <div className="relative mt-3">
                   <input
                     type={showKey ? 'text' : 'password'}
+                    name="gemini_api_key"
                     value={apiKeyInput}
                     onChange={(e) => {
                       setApiKeyInput(e.target.value);
                       if (testResult) setTestResult(null);
                     }}
                     placeholder="AIzaSy..."
-                    autoComplete="off"
+                    autoComplete="new-password"
                     spellCheck={false}
                     aria-label="API-ключ Google Gemini"
                     className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
@@ -492,13 +498,14 @@ export function SettingsModal({
                     <div className="relative">
                       <input
                         type={showAliceKey ? 'text' : 'password'}
+                        name="alice_api_key"
                         value={aliceKeyInput}
                         onChange={(e) => {
                           setAliceKeyInput(e.target.value);
                           if (aliceTestResult) setAliceTestResult(null);
                         }}
                         placeholder="AQVN..."
-                        autoComplete="off"
+                        autoComplete="new-password"
                         spellCheck={false}
                         aria-label="API-ключ Yandex Cloud"
                         className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"

@@ -107,25 +107,31 @@ export function ItemEditModal({
     'mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-md">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 pt-8 sm:items-center sm:p-4 backdrop-blur-md"
+    >
       <form
         onSubmit={handleSubmit}
-        className="ios-sheet flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl"
+        className="ios-sheet flex max-h-[calc(100dvh-2rem)] sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
       >
-        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
           <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
             {initialItem ? 'Редактирование позиции' : 'Новая позиция'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+            aria-label="Закрыть редактирование позиции"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
               Наименование оборудования и материалов *
@@ -298,7 +304,7 @@ export function ItemEditModal({
           </div>
         </div>
 
-        <div className="safe-bottom flex items-center justify-end gap-2.5 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
           <button
             type="button"
             onClick={onClose}

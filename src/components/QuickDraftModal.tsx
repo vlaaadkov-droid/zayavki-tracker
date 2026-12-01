@@ -122,25 +122,31 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 pt-8 sm:items-center sm:p-4 backdrop-blur-md"
+    >
       <form
         onSubmit={handleSubmit}
-        className="ios-sheet flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-3xl sm:rounded-3xl"
+        className="ios-sheet flex max-h-[calc(100dvh-2rem)] sm:max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
       >
-        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
           <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
             Новая заявка / быстрый черновик
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+            aria-label="Закрыть создание заявки"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-5">
           <div>
             <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
               Название заявки / объект *
@@ -272,7 +278,7 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
           </div>
         </div>
 
-        <div className="safe-bottom flex items-center justify-end gap-2.5 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
           <button
             type="button"
             onClick={onClose}
