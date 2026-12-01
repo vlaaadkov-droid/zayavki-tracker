@@ -18,9 +18,13 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  GEMINI_MODELS,
   getGeminiApiKey,
+  getGeminiModel,
   saveGeminiApiKey,
+  saveGeminiModel,
   testGeminiApiKey,
+  type GeminiModelId,
 } from '../services/aiEmailService';
 import type { StorageMode } from '../types/procurement';
 
@@ -58,6 +62,7 @@ export function SettingsModal({
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [hasSavedKey, setHasSavedKey] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<GeminiModelId>(getGeminiModel);
   const [showKey, setShowKey] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -74,6 +79,7 @@ export function SettingsModal({
     setActiveTab(initialTab);
     setApiKeyInput(saved);
     setHasSavedKey(Boolean(saved));
+    setSelectedModel(getGeminiModel());
     setShowKey(false);
     setTestResult(null);
   }, [isOpen, initialTab]);
@@ -109,10 +115,12 @@ export function SettingsModal({
     setIsTesting(true);
     setTestResult(null);
     try {
-      await testGeminiApiKey(candidateKey);
+      const usedModel = await testGeminiApiKey(candidateKey, selectedModel);
+      const modelLabel =
+        GEMINI_MODELS.find((m) => m.id === usedModel)?.label ?? usedModel;
       setTestResult({
         ok: true,
-        message: 'Ключ работает! ИИ-редактор писем готов к работе.',
+        message: `Ключ работает! Модель: ${modelLabel}. ИИ-редактор писем готов к работе.`,
       });
     } catch (err) {
       setTestResult({
@@ -250,6 +258,40 @@ export function SettingsModal({
                   >
                     {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
+                </div>
+
+                <div className="mt-3">
+                  <div className="mb-1.5 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    Модель ИИ
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {GEMINI_MODELS.map((m) => {
+                      const active = selectedModel === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedModel(m.id);
+                            saveGeminiModel(m.id);
+                            setTestResult(null);
+                          }}
+                          className={`rounded-2xl border px-3 py-2 text-left transition ${
+                            active
+                              ? 'border-[#0062CC] bg-[#0062CC]/[0.08] dark:border-[#0066D6] dark:bg-[#0066D6]/20'
+                              : 'border-slate-900/[0.12] bg-white hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                            {m.label}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                            {m.hint}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -127,7 +127,7 @@ describe('aiEmailService', () => {
         json: async () => ({
           error: {
             message:
-              'This model models/gemini-3.8-flash is no longer available to new users.',
+              'This model models/gemini-4-hydrogen is not found for API version v1beta.',
           },
         }),
       })
@@ -157,8 +157,8 @@ describe('aiEmailService', () => {
     expect(fallbackFetch).toHaveBeenCalledTimes(2);
     const [firstUrl] = fallbackFetch.mock.calls[0] as [string];
     const [secondUrl] = fallbackFetch.mock.calls[1] as [string];
-    expect(firstUrl).toContain('models/gemini-3.8-flash:generateContent');
-    expect(secondUrl).toContain('models/gemini-flash-latest:generateContent');
+    expect(firstUrl).toContain('models/gemini-4-hydrogen:generateContent');
+    expect(secondUrl).toContain('models/gemini-3.8-flash:generateContent');
   });
 
   it('проверяет рабочий и невалидный Gemini API-ключ через testGeminiApiKey', async () => {
@@ -169,7 +169,7 @@ describe('aiEmailService', () => {
       status: 200,
     });
     vi.stubGlobal('fetch', okFetch);
-    await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBeUndefined();
+    await expect(testGeminiApiKey('AIzaValidKey123')).resolves.toBe('gemini-4-hydrogen');
     expect(okFetch).toHaveBeenCalledTimes(1);
 
     vi.stubGlobal(

@@ -3,9 +3,27 @@ import { formatCurrency } from '../utils/formatters';
 import type { EmailRecipient } from '../utils/templates';
 
 const GEMINI_KEY_STORAGE = 'procurement_gemini_api_key';
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const GEMINI_MODEL_STORAGE = 'procurement_gemini_model';
+
+export const GEMINI_MODELS = [
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    hint: 'Новая основная · Free Tier',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    hint: 'Быстрая стабильная',
+  },
+] as const;
+
+export type GeminiModelId = (typeof GEMINI_MODELS)[number]['id'];
+
+const DEFAULT_GEMINI_MODEL: GeminiModelId = 'gemini-4-hydrogen';
 const GEMINI_FALLBACK_MODELS = [
-  DEFAULT_GEMINI_MODEL,
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
   'gemini-flash-latest',
   'gemini-3.8-flash-lite',
   'gemini-3.5-flash-lite',
@@ -39,6 +57,29 @@ export function saveGeminiApiKey(apiKey: string): void {
     localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
   } else {
     localStorage.removeItem(GEMINI_KEY_STORAGE);
+  }
+}
+
+export function getGeminiModel(): GeminiModelId {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(GEMINI_MODEL_STORAGE)?.trim();
+      if (saved && GEMINI_MODELS.some((m) => m.id === saved)) {
+        return saved as GeminiModelId;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }
+  return DEFAULT_GEMINI_MODEL;
+}
+
+export function saveGeminiModel(model: GeminiModelId): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(GEMINI_MODEL_STORAGE, model);
+  } catch {
+    // ignore storage access issues
   }
 }
 
@@ -121,9 +162,10 @@ function isModelUnavailableError(status: number, rawMsg: string): boolean {
 async function requestGeminiContent(
   apiKey: string,
   body: Record<string, unknown>,
-  explicitModel?: string
-): Promise<GeminiResponsePayload> {
-  const models = explicitModel ? [explicitModel] : [...GEMINI_FALLBACK_MODELS];
+  preferredModel?: string
+): Promise<{ payload: GeminiResponsePayload; usedModel: string }> {
+  const startModel = preferredModel ?? getGeminiModel();
+  const models = Array.from(new Set([startModel, ...GEMINI_FALLBACK_MODELS]));
 
   for (let i = 0; i < models.length; i += 1) {
     const model = models[i];
@@ -152,7 +194,7 @@ async function requestGeminiContent(
     }
 
     if (response.ok) {
-      return payload;
+      return { payload, usedModel: model };
     }
 
     const rawMsg = payload.error?.message ?? '';
@@ -170,19 +212,20 @@ async function requestGeminiContent(
 export async function testGeminiApiKey(
   apiKey: string,
   model?: string
-): Promise<void> {
+): Promise<string> {
   const trimmed = apiKey.trim();
   if (!trimmed) {
     throw new Error('Введите Gemini API-ключ');
   }
 
-  await requestGeminiContent(
+  const { usedModel } = await requestGeminiContent(
     trimmed,
     {
       contents: [{ parts: [{ text: 'Ответь одним словом: ОК' }] }],
     },
     model
   );
+  return usedModel;
 }
 
 export async function improveEmailDraft(params: {
@@ -200,7 +243,7 @@ export async function improveEmailDraft(params: {
     throw new Error('Введите черновик текста письма для улучшения');
   }
 
-  const payload = await requestGeminiContent(
+  const { payload } = await requestGeminiContent(
     apiKey,
     {
       contents: [
@@ -212,7 +255,7 @@ export async function improveEmailDraft(params: {
         temperature: 0.35,
       },
     },
-    params.model
+    params.model ?? getGeminiModel()
   );
 
   const improved = payload.candidates?.[0]?.content?.parts
