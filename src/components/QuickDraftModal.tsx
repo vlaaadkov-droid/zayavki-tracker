@@ -130,11 +130,11 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 pt-8 sm:items-center sm:p-4 backdrop-blur-md"
+      className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <form
         onSubmit={handleSubmit}
-        className="ios-sheet flex max-h-[calc(100dvh-2rem)] sm:max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
+        className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
           <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -144,7 +144,7 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
             type="button"
             onClick={onClose}
             aria-label="Закрыть создание заявки"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>

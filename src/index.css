@@ -135,11 +135,11 @@
 }
 
 .safe-bottom {
-  padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
 .safe-bottom-lg {
-  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .safe-bottom-page {
@@ -155,21 +155,41 @@
   padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
 }
 
+.ios-modal-top {
+  padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+}
+
 @media (min-width: 640px) {
   .mobile-safe-top {
     padding-top: 0.875rem;
   }
+
+  .ios-modal-top {
+    padding-top: 1.5rem;
+  }
 }
 
-/* Гарантированный запас под Dynamic Island в standalone-режиме PWA только на iOS (на Android не добавляем лишние 54px) */
+/* Гарантированный запас под Dynamic Island и Home Indicator в standalone-режиме PWA только на iOS */
 @supports (-webkit-touch-callout: none) {
   @media all and (display-mode: standalone) and (max-width: 767px) {
     .safe-top {
-      padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 8px);
+      padding-top: calc(max(env(safe-area-inset-top, 0px), 62px) + 8px);
     }
 
     .mobile-safe-top {
-      padding-top: calc(max(env(safe-area-inset-top, 0px), 54px) + 12px);
+      padding-top: calc(max(env(safe-area-inset-top, 0px), 62px) + 10px);
+    }
+
+    .ios-modal-top {
+      padding-top: calc(max(env(safe-area-inset-top, 0px), 62px) + 12px);
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), 24px));
+    }
+
+    .safe-bottom-lg {
+      padding-bottom: calc(1.75rem + max(env(safe-area-inset-bottom, 0px), 28px));
     }
   }
 }

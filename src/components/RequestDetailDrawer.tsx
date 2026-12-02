@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
   CheckCircle2,
+  ChevronLeft,
   Copy,
   ExternalLink,
   FileSpreadsheet,
@@ -429,15 +430,40 @@ export function RequestDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-md"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
       onClick={handleCloseDrawer}
     >
       <aside
-        className="ios-sheet flex h-full w-full max-w-[1340px] flex-col overflow-hidden sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-3xl"
+        className="ios-sheet flex h-[100dvh] w-full flex-col overflow-hidden md:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] md:max-w-[1520px] md:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Шапка карточки в стиле iOS 27 */}
-        <header className="mobile-safe-top shrink-0 border-b border-black/[0.07] px-4 pb-3.5 sm:px-5 dark:border-white/[0.09]">
+        {/* Компактная верхняя панель на мобильных (iPhone / Android): ничего не сжимает и не залезает на Dynamic Island */}
+        <header className="mobile-safe-top flex shrink-0 items-center justify-between gap-2 border-b border-black/[0.07] px-4 pb-3 md:hidden dark:border-white/[0.09]">
+          <button
+            type="button"
+            onClick={handleCloseDrawer}
+            className="ios-pill-btn inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-[13px] font-medium text-[#1C1C1E] whitespace-nowrap transition active:scale-[0.98] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>Назад</span>
+          </button>
+
+          <span className="inline-flex items-center rounded-full bg-black/[0.05] px-3 py-1 font-mono text-xs font-semibold text-[#1C1C1E] whitespace-nowrap tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+            {request.id}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleCloseDrawer}
+            aria-label="Закрыть карточку"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition active:scale-[0.96] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        {/* Полная десктопная шапка карточки в стиле iOS 27 */}
+        <header className="hidden shrink-0 border-b border-black/[0.07] px-6 pb-4 pt-5 md:block dark:border-white/[0.09]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -472,7 +498,7 @@ export function RequestDetailDrawer({
                 }}
                 onBlur={flushMetaDraft}
                 placeholder="Название заявки"
-                className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-base sm:text-lg font-bold text-[#1C1C1E] transition hover:border-slate-900/[0.1] focus:border-[#0062CC] focus:bg-white focus:outline-none dark:text-[#F5F5F7] dark:hover:border-white/[0.12] dark:focus:border-[#0066D6] dark:focus:bg-zinc-900"
+                className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-[#1C1C1E] transition hover:border-slate-900/[0.1] focus:border-[#0062CC] focus:bg-white focus:outline-none dark:text-[#F5F5F7] dark:hover:border-white/[0.12] dark:focus:border-[#0066D6] dark:focus:bg-zinc-900"
               />
             </div>
 
@@ -480,7 +506,7 @@ export function RequestDetailDrawer({
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
-                className={`${PRIMARY_BLUE_PILL_CLASS} h-8 sm:h-9`}
+                className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
                 title={`Подготовить письмо (${workspacePrefs.supplyName} / ${workspacePrefs.directorGreeting})`}
               >
                 <Mail className="h-3.5 w-3.5" />
@@ -490,18 +516,18 @@ export function RequestDetailDrawer({
               <button
                 type="button"
                 onClick={() => onExportExcel(request)}
-                className={`${SECONDARY_PILL_BTN_CLASS} h-8 sm:h-9`}
+                className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
                 title="Скачать заявку в Excel"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
-                <span className="hidden sm:inline">Excel</span>
+                <span>Excel</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCloseDrawer}
                 aria-label="Закрыть карточку"
-                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -511,7 +537,7 @@ export function RequestDetailDrawer({
           {/* Быстрая смена статуса и удаление */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="w-[235px]">
+              <div className="w-[240px]">
                 <CustomSelect
                   value={request.status}
                   onChange={(val) => {
@@ -575,7 +601,114 @@ export function RequestDetailDrawer({
         </header>
 
         {/* Прокручиваемое содержимое */}
-        <div className="safe-bottom-lg min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="safe-bottom-lg min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6">
+          {/* Мобильный верхний блок: статус, переносимое название и действия внутри скролла */}
+          <section className="ios-card space-y-3 rounded-2xl p-4 md:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={request.status} />
+              {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
+                <span
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    slaInfo.level === 'danger'
+                      ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                      : 'bg-[#FF9500]/12 text-[#B25000] dark:bg-[#FF9F0A]/20 dark:text-[#FFB340]'
+                  }`}
+                >
+                  {slaInfo.hint}
+                </span>
+              )}
+              {slaInfo.level === 'none' && request.expectedDeliveryDate && (
+                <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
+                  План поставки: {formatDate(request.expectedDeliveryDate)}
+                </span>
+              )}
+            </div>
+
+            <textarea
+              rows={2}
+              value={titleDraft}
+              onChange={(e) => {
+                setTitleDraft(e.target.value);
+                scheduleMetaSave();
+              }}
+              onBlur={flushMetaDraft}
+              placeholder="Название заявки"
+              aria-label="Название заявки"
+              className="w-full resize-none rounded-xl border border-slate-900/[0.12] bg-white px-3 py-2 text-base font-bold leading-snug text-[#1C1C1E] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+            />
+
+            <div className="w-full">
+              <CustomSelect
+                variant="field"
+                value={request.status}
+                onChange={(val) => {
+                  flushAllDrafts();
+                  void onChangeStatus(request, val as RequestStatus);
+                }}
+                options={statusOptions}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {quickNext && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    flushAllDrafts();
+                    void onChangeStatus(request, quickNext.next);
+                  }}
+                  className={
+                    quickNext.tone === 'green'
+                      ? 'ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-medium text-white whitespace-nowrap shadow-xs transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E] dark:hover:bg-[#3CE065]'
+                      : `${SECONDARY_PILL_BTN_CLASS} h-9`
+                  }
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{quickNext.label}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onExportExcel(request)}
+                className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
+                <span>Excel</span>
+              </button>
+
+              {confirmDeleteId === request.id ? (
+                <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
+                  <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                    Удалить?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void onDeleteRequest(request.id)}
+                    className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                  >
+                    Да
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]"
+                  >
+                    Нет
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(request.id)}
+                  className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Удалить</span>
+                </button>
+              )}
+            </div>
+          </section>
           {/* Подсказка согласования после распознавания счёта */}
           {showApprovalPrompt && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-3 dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
@@ -703,7 +836,7 @@ export function RequestDetailDrawer({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="inline-flex items-center rounded-full bg-slate-900/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.12] dark:text-[#F5F5F7]">
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-slate-900/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.12] dark:text-[#F5F5F7]">
                             Счёт #{idx + 1}
                           </span>
                           {inv.fileName ? (
@@ -1105,6 +1238,26 @@ export function RequestDetailDrawer({
             />
           </section>
         </div>
+
+        {/* Нижняя панель навигации на мобильных (выход и письмо под большим пальцем, с отступом над Home Indicator) */}
+        <footer className="safe-bottom flex shrink-0 items-center gap-2.5 border-t border-black/[0.07] bg-white/85 px-4 pt-2.5 backdrop-blur-md md:hidden dark:border-white/[0.09] dark:bg-zinc-900/85">
+          <button
+            type="button"
+            onClick={handleCloseDrawer}
+            className={`${SECONDARY_PILL_BTN_CLASS} h-11 flex-1 text-[13px]`}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>Закрыть</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenEmailTemplates(request)}
+            className={`${PRIMARY_BLUE_PILL_CLASS} h-11 flex-1 text-[13px]`}
+          >
+            <Mail className="h-4 w-4" />
+            <span>Письмо</span>
+          </button>
+        </footer>
       </aside>
     </div>
   );

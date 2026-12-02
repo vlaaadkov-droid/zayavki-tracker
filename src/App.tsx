@@ -314,7 +314,7 @@ export function App() {
           onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
           {isOfflineCacheBannerVisible && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-2.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
               <div className="flex items-center gap-2 text-[#B25000] dark:text-[#FFB340]">
