@@ -1,7 +1,6 @@
 import { getCurrentAccessToken } from './supabaseClient';
 
 export interface EmailPromptRequestContext {
-  requestNumber?: string;
   title?: string;
   invoiceNumber?: string;
   amountFormatted?: string;
@@ -130,11 +129,8 @@ export function buildEmailImprovePrompt(params: {
 
   const contextLines: string[] = [];
   if (params.request) {
-    if (params.request.requestNumber) {
-      contextLines.push(`Номер заявки: ${params.request.requestNumber}`);
-    }
     if (params.request.title) {
-      contextLines.push(`Тема заявки: ${params.request.title}`);
+      contextLines.push(`Название заявки / файла: ${params.request.title}`);
     }
     if (params.request.invoiceNumber) {
       contextLines.push(`Номер счёта: ${params.request.invoiceNumber}`);
@@ -153,7 +149,7 @@ export function buildEmailImprovePrompt(params: {
       : 'Отредактируй и улучши черновик делового письма так, чтобы оно звучало чётко, вежливо, грамотно и лаконично.',
     '',
     'ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА:',
-    '1. Сохрани ВСЕ фактические данные без изменений и выдумок: номера заявок, номера счетов, суммы, даты, названия товаров, артикулы, ссылки и контакты.',
+    '1. Сохрани ВСЕ фактические данные без изменений и выдумок: номера счетов, суммы, даты, названия заявки/файла и товаров, артикулы, ссылки и контакты. НЕ добавляй внутренние технические коды вида REQ-...',
     '2. Пиши естественным деловым русским языком без канцеляризмов и лишней воды.',
     '3. Верни ТОЛЬКО готовый текст письма — без темы письма, без комментариев до или после, без кавычек и без Markdown-оформления.',
     '',

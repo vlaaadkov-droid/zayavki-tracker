@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyToggleAllItemsReceived } from '../services/storageService';
 import type { ProcurementRequest } from '../types/procurement';
 import {
+  buildSmartNudgeText,
   EMAIL_TEMPLATES,
   getDefaultRecipientForStatus,
   getDefaultTemplateIdForRequest,
@@ -90,10 +91,20 @@ describe('applyToggleAllItemsReceived & email templates', () => {
       const bodyMissing = tpl.buildBody(emptyInvoiceReq);
 
       expect(subject.length).toBeGreaterThan(5);
+      expect(subject).not.toContain(BASE_REQUEST.id);
+      expect(bodyFull).not.toContain(BASE_REQUEST.id);
       expect(bodyFull).not.toContain('undefined');
       expect(bodyMissing).not.toContain('undefined');
       expect(bodyMissing).not.toMatch(/(?:^|\s)0\s*₽/);
     }
+
+    expect(buildSmartNudgeText(BASE_REQUEST)).not.toContain(BASE_REQUEST.id);
+    expect(buildSmartNudgeText({ ...BASE_REQUEST, status: 'waiting_invoice' })).not.toContain(
+      BASE_REQUEST.id
+    );
+    expect(buildSmartNudgeText({ ...BASE_REQUEST, status: 'in_delivery' })).not.toContain(
+      BASE_REQUEST.id
+    );
 
     const directorTpl = EMAIL_TEMPLATES.find((t) => t.id === 'director_approval')!;
     const text = directorTpl.buildBody(BASE_REQUEST);

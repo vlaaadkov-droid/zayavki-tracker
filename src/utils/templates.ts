@@ -103,12 +103,12 @@ export function buildSmartNudgeText(
 
   switch (request.status) {
     case 'waiting_invoice':
-      return `${supply}, привет! Напоминаю по заявке «${request.title}» (${request.id}) — ждём счёт в работу уже ${days} дн. Подскажи, пожалуйста, когда будет счёт?`;
+      return `${supply}, привет! Напоминаю по заявке «${request.title}» — ждём счёт в работу уже ${days} дн. Подскажи, пожалуйста, когда будет счёт?`;
     case 'waiting_approval':
-      return `${director}, добрый день! Прошу согласовать заявку «${request.title}» (${request.id})${invoiceTail}. На согласовании уже ${days} дн.`;
+      return `${director}, добрый день! Прошу согласовать заявку «${request.title}»${invoiceTail}. На согласовании уже ${days} дн.`;
     case 'in_delivery':
     case 'partial':
-      return `${supply}, привет! Подскажи актуальный статус доставки по заявке «${request.title}» (${request.id})${invoiceTail} — в пути уже ${days} дн.`;
+      return `${supply}, привет! Подскажи актуальный статус доставки по заявке «${request.title}»${invoiceTail} — в пути уже ${days} дн.`;
     default:
       return buildAntonEmailText(request.title, prefs);
   }
@@ -162,7 +162,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       const supply = getSupplyGreeting(prefs);
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const waitPart = days > 0 ? ` Ждём уже ${days} дн., пора отдавать на согласование.` : '';
-      return `${supply}, добрый день! Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}» (${req.id})?${waitPart}`;
+      return `${supply}, добрый день! Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}»?${waitPart}`;
     },
     getMissingFields: () => [],
   },

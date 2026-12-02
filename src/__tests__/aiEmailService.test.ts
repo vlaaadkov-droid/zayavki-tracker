@@ -76,22 +76,22 @@ describe('aiEmailService (Alice AI only)', () => {
     ).rejects.toThrow(/Folder ID и API-ключ Алисы AI/i);
   });
 
-  it('формирует промпт с метаданными заявки и отдельной пользовательской задачей', () => {
+  it('формирует промпт с названием заявки, счётом и суммой без внутреннего кода REQ-...', () => {
     const promptAuto = buildEmailImprovePrompt({
-      subject: 'Согласование счёта № 1415',
+      subject: 'Согласование счёта № УТ-1415',
       body: 'Привет, согласуй счёт 1415 на 142 669 руб.',
       recipientType: 'director',
       request: {
-        requestNumber: 'REQ-2026-003',
         title: 'Заявка теплогенераторы',
         invoiceNumber: 'УТ-1415',
         amountFormatted: '142 669 ₽',
       },
     });
 
-    expect(promptAuto).toContain('REQ-2026-003');
+    expect(promptAuto).toContain('Заявка теплогенераторы');
     expect(promptAuto).toContain('УТ-1415');
     expect(promptAuto).toContain('142 669 ₽');
+    expect(promptAuto).not.toContain('REQ-2026-003');
     expect(promptAuto).not.toContain('ЗАДАЧА ОТ ПОЛЬЗОВАТЕЛЯ');
 
     const promptCustom = buildEmailImprovePrompt({

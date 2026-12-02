@@ -125,15 +125,20 @@ export function EmailTemplatesModal({
     setAiError(null);
     const snapshot = body;
     try {
+      const realInvoiceNumber =
+        (request.invoices ?? [])
+          .map((inv) => inv.number.trim())
+          .filter(Boolean)
+          .join(', ') || request.invoiceNumber;
+
       const improved = await improveEmailDraft({
         subject,
         body,
         recipientType: recipient === 'director' ? 'director' : 'supply',
         customInstruction: mode === 'custom' ? trimmedTask : undefined,
         request: {
-          requestNumber: request.id,
           title: request.title,
-          invoiceNumber: request.invoiceNumber,
+          ...(realInvoiceNumber ? { invoiceNumber: realInvoiceNumber } : {}),
           ...(request.invoiceAmount !== undefined
             ? { amountFormatted: formatCurrency(request.invoiceAmount) }
             : {}),
