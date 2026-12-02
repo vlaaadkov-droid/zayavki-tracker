@@ -68,18 +68,18 @@ export function ItemsDesktopTable({
                 <span>Все</span>
               </label>
             </th>
-            <th className="px-2.5 py-2 min-w-[200px]">Наименование оборудования и материалов</th>
-            <th className="px-2.5 py-2 min-w-[140px]">Технические хар-ки</th>
-            <th className="px-2.5 py-2 min-w-[100px]">Марка / модель</th>
-            <th className="px-2.5 py-2 min-w-[95px]">Завод изготов.</th>
-            <th className="px-2.5 py-2 whitespace-nowrap">Ед.</th>
-            <th className="px-2.5 py-2 text-right whitespace-nowrap">Принято / План</th>
-            <th className="px-2.5 py-2 min-w-[120px]">Артикул/Прим.</th>
-            <th className="px-2.5 py-2 text-center whitespace-nowrap">Ссылка</th>
-            <th className="px-2.5 py-2 text-right whitespace-nowrap">Цена</th>
-            <th className="px-2.5 py-2 text-right whitespace-nowrap">Сумма</th>
-            <th className="px-2.5 py-2 whitespace-nowrap">Приоритет</th>
-            <th className="w-16 px-2 py-2 text-right">Правка</th>
+            <th className="px-2 py-2 min-w-[165px]">Наименование оборудования и материалов</th>
+            <th className="px-2 py-2 min-w-[105px]">Технические хар-ки</th>
+            <th className="px-2 py-2 min-w-[85px]">Марка / модель</th>
+            <th className="px-2 py-2 min-w-[80px]">Завод изготов.</th>
+            <th className="px-2 py-2 whitespace-nowrap">Ед.</th>
+            <th className="px-2 py-2 text-right whitespace-nowrap">Принято / План</th>
+            <th className="px-2 py-2 min-w-[105px]">Артикул/Прим.</th>
+            <th className="px-2 py-2 text-center whitespace-nowrap">Ссылка</th>
+            <th className="px-2 py-2 text-right whitespace-nowrap">Цена</th>
+            <th className="px-2 py-2 text-right whitespace-nowrap">Сумма</th>
+            <th className="px-2 py-2 whitespace-nowrap">Приоритет</th>
+            <th className="w-14 px-2 py-2 text-right">Правка</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">

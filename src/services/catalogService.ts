@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem, ProcurementRequest, RequestItem } from '../types/procurement';
 import { createUuid, roundMoney } from '../utils/formatters';
-import { classifyCatalogItemsWithAi, hasAnyAiApiKey, type AiProvider } from './aiEmailService';
+import { classifyCatalogItemsWithAi, hasAliceConfig, type AiProvider } from './aiEmailService';
 import { readOfflineCatalogCache, saveOfflineCatalogCache } from './offlineCache';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
@@ -327,7 +327,7 @@ async function buildAutoCategorizedCatalog(
   let aiCategories: Record<string, string> = {};
   let usedAiProvider: AiProvider | undefined;
 
-  if (options?.useAi !== false && list.length > 0 && hasAnyAiApiKey()) {
+  if (options?.useAi !== false && list.length > 0 && hasAliceConfig()) {
     try {
       const aiResult = await classifyCatalogItemsWithAi(list, CATALOG_CATEGORIES);
       aiCategories = aiResult.categoriesById;

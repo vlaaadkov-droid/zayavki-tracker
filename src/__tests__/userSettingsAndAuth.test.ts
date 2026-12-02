@@ -3,11 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearLocalAiSettings,
   getAliceConfig,
-  getOpenRouterApiKey,
   getSelectedAiProvider,
   saveAliceConfig,
-  saveOpenRouterApiKey,
-  saveSelectedAiProvider,
 } from '../services/aiEmailService';
 import { saveUserSettings, syncSettingsOnLogin } from '../services/userSettingsService';
 import {
@@ -54,44 +51,38 @@ describe('userSettingsService & local AI cleanup', () => {
     installMemoryLocalStorage();
   });
 
-  it('подтягивает настройки и ключи ИИ из облака при входе на новом устройстве', async () => {
+  it('подтягивает настройки и ключи Алисы AI из облака при входе на новом устройстве', async () => {
     const { client, upsertSpy } = buildMockSupabaseClient({
       user_id: 'user-1',
       theme: 'light',
-      ai_provider: 'openrouter',
+      ai_provider: 'alice',
       alice_folder_id: 'b1gCloudFolder',
       alice_api_key: 'AQVNCloudSecret',
-      openrouter_api_key: 'sk-or-v1-cloud123',
     });
 
     const synced = await syncSettingsOnLogin('user-1', 'dark', client);
 
     expect(synced).toMatchObject({
       theme: 'light',
-      aiProvider: 'openrouter',
+      aiProvider: 'alice',
       aliceFolderId: 'b1gCloudFolder',
       aliceApiKey: 'AQVNCloudSecret',
-      openRouterApiKey: 'sk-or-v1-cloud123',
       ...DEFAULT_WORKSPACE_PREFERENCES,
     });
-    expect(getOpenRouterApiKey()).toBe('sk-or-v1-cloud123');
     expect(getAliceConfig()).toEqual({
       folderId: 'b1gCloudFolder',
       apiKey: 'AQVNCloudSecret',
     });
-    expect(getSelectedAiProvider()).toBe('openrouter');
+    expect(getSelectedAiProvider()).toBe('alice');
     expect(upsertSpy).not.toHaveBeenCalled();
   });
 
   it('переносит локальные ключи и тему в облако при самом первом входе', async () => {
-    saveOpenRouterApiKey('sk-or-v1-localFirst');
     saveAliceConfig({ folderId: 'b1gLocal', apiKey: 'AQVNLocal' });
-    saveSelectedAiProvider('alice');
 
     const { client, upsertSpy } = buildMockSupabaseClient(null);
     const synced = await syncSettingsOnLogin('user-1', 'dark', client);
 
-    expect(synced.openRouterApiKey).toBe('sk-or-v1-localFirst');
     expect(synced.aliceFolderId).toBe('b1gLocal');
     expect(synced.aliceApiKey).toBe('AQVNLocal');
     expect(synced.aiProvider).toBe('alice');
@@ -99,31 +90,30 @@ describe('userSettingsService & local AI cleanup', () => {
     const [payload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
     expect(payload.user_id).toBe('user-1');
     expect(payload.theme).toBe('dark');
-    expect(payload.openrouter_api_key).toBe('sk-or-v1-localFirst');
+    expect(payload.ai_provider).toBe('alice');
+    expect(payload.alice_api_key).toBe('AQVNLocal');
+    expect(payload.openrouter_api_key).toBe('');
   });
 
-  it('очищает все локальные ключи и выбранного ассистента при выходе из аккаунта', () => {
-    saveOpenRouterApiKey('sk-or-v1-temp');
+  it('очищает все локальные ключи ИИ при выходе из аккаунта', () => {
     saveAliceConfig({ folderId: 'b1gTemp', apiKey: 'AQVNTemp' });
-    saveSelectedAiProvider('openrouter');
 
     clearLocalAiSettings();
 
-    expect(getOpenRouterApiKey()).toBe('');
     expect(getAliceConfig()).toEqual({ folderId: '', apiKey: '' });
     expect(getSelectedAiProvider()).toBe('alice');
   });
 
-  it('не сбрасывает светлую тему на тёмную при частичном сохранении ключа ИИ', async () => {
+  it('не сбрасывает светлую тему на тёмную при частичном сохранении ключа Алисы AI', async () => {
     globalThis.localStorage.setItem(THEME_STORAGE_KEY, 'light');
     const { client, upsertSpy } = buildMockSupabaseClient(null);
 
-    await saveUserSettings('user-1', { openRouterApiKey: 'sk-or-v1-keepLight' }, client);
+    await saveUserSettings('user-1', { aliceApiKey: 'AQVNKeepLight' }, client);
 
     expect(upsertSpy).toHaveBeenCalledTimes(1);
     const [payload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
     expect(payload.theme).toBe('light');
-    expect(payload.openrouter_api_key).toBe('sk-or-v1-keepLight');
+    expect(payload.alice_api_key).toBe('AQVNKeepLight');
   });
 
   it('синхронизирует WorkspacePreferences (имена, пороги SLA и Telegram) в обе стороны', async () => {
@@ -133,7 +123,6 @@ describe('userSettingsService & local AI cleanup', () => {
       ai_provider: 'alice',
       alice_folder_id: '',
       alice_api_key: '',
-      openrouter_api_key: '',
       supply_name: 'Иван',
       supply_greeting: 'Иван Петрович',
       director_name: 'Директор',

@@ -90,6 +90,15 @@ const PAYMENT_STATUS_OPTIONS: Array<{ value: InvoicePaymentStatus; label: string
   { value: 'paid', label: 'Оплачен' },
 ];
 
+const SECONDARY_PILL_BTN_CLASS =
+  'ios-pill-btn inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] whitespace-nowrap transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]';
+
+const PRIMARY_BLUE_PILL_CLASS =
+  'ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.98] disabled:opacity-50';
+
+const FIELD_INPUT_CLASS =
+  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+
 function getQuickNextStatusAction(
   status: RequestStatus
 ): { next: RequestStatus; label: string; tone: 'blue' | 'amber' | 'green' } | null {
@@ -280,7 +289,6 @@ export function RequestDetailDrawer({
     }
   }, [flushInvoiceDraft, flushMetaDraft]);
 
-  // Синхронизация при открытии другой заявки или изменении негрязных полей извне
   const currentRequestId = request?.id ?? null;
   useEffect(() => {
     if (metaTimerRef.current !== null) {
@@ -335,7 +343,6 @@ export function RequestDetailDrawer({
     });
   }, [request]);
 
-  // Очистка таймеров при размонтировании
   useEffect(() => {
     return () => {
       if (metaTimerRef.current !== null) {
@@ -422,33 +429,35 @@ export function RequestDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end ios-overlay backdrop-blur-md"
+      className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-md"
       onClick={handleCloseDrawer}
     >
       <aside
-        className="ios-sheet relative flex h-full w-full max-w-[960px] flex-col overflow-hidden"
+        className="ios-sheet flex h-full w-full max-w-[1340px] flex-col overflow-hidden sm:m-3 sm:h-[calc(100%-1.5rem)] sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Шапка карточки */}
-        <header className="border-b border-[var(--border-subtle)] px-5 py-4 sm:px-6">
+        {/* Шапка карточки в стиле iOS 27 */}
+        <header className="mobile-safe-top shrink-0 border-b border-black/[0.07] px-4 pb-3.5 sm:px-5 dark:border-white/[0.09]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg bg-[var(--surface-hover)] px-2.5 py-1 text-[12px] font-bold text-[var(--text-primary)] tabular-nums">
+                <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                   {request.id}
                 </span>
                 <StatusBadge status={request.status} />
                 {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
                   <span
-                    className={
-                      slaInfo.level === 'danger' ? 'ios-badge ios-badge-red' : 'ios-badge ios-badge-amber'
-                    }
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      slaInfo.level === 'danger'
+                        ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                        : 'bg-[#FF9500]/12 text-[#B25000] dark:bg-[#FF9F0A]/20 dark:text-[#FFB340]'
+                    }`}
                   >
                     {slaInfo.hint}
                   </span>
                 )}
                 {slaInfo.level === 'none' && request.expectedDeliveryDate && (
-                  <span className="ios-badge ios-badge-blue">
+                  <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
                     План поставки: {formatDate(request.expectedDeliveryDate)}
                   </span>
                 )}
@@ -463,36 +472,36 @@ export function RequestDetailDrawer({
                 }}
                 onBlur={flushMetaDraft}
                 placeholder="Название заявки"
-                className="w-full rounded-xl border border-transparent bg-transparent px-1.5 py-1 text-[18px] font-bold text-[var(--text-primary)] transition hover:border-[var(--border-subtle)] focus:border-[var(--accent-blue)] focus:bg-[var(--surface-hover)] focus:outline-none"
+                className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-base sm:text-lg font-bold text-[#1C1C1E] transition hover:border-slate-900/[0.1] focus:border-[#0062CC] focus:bg-white focus:outline-none dark:text-[#F5F5F7] dark:hover:border-white/[0.12] dark:focus:border-[#0066D6] dark:focus:bg-zinc-900"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
-                className="ios-btn-blue h-9 px-3.5 text-[13px]"
+                className={`${PRIMARY_BLUE_PILL_CLASS} h-8 sm:h-9`}
                 title={`Подготовить письмо (${workspacePrefs.supplyName} / ${workspacePrefs.directorGreeting})`}
               >
-                <Mail className="h-4 w-4" />
-                <span className="hidden sm:inline">Письмо</span>
+                <Mail className="h-3.5 w-3.5" />
+                <span>Письмо</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onExportExcel(request)}
-                className="ios-btn-secondary h-9 px-3 text-[13px]"
+                className={`${SECONDARY_PILL_BTN_CLASS} h-8 sm:h-9`}
                 title="Скачать заявку в Excel"
               >
-                <FileSpreadsheet className="h-4 w-4 text-[#248A3D]" />
-                <span className="hidden md:inline">Excel</span>
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
+                <span className="hidden sm:inline">Excel</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCloseDrawer}
                 aria-label="Закрыть карточку"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-hover)] text-[var(--text-primary)] transition hover:bg-[var(--surface-active)]"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -502,7 +511,7 @@ export function RequestDetailDrawer({
           {/* Быстрая смена статуса и удаление */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="w-[240px]">
+              <div className="w-[235px]">
                 <CustomSelect
                   value={request.status}
                   onChange={(val) => {
@@ -522,8 +531,8 @@ export function RequestDetailDrawer({
                   }}
                   className={
                     quickNext.tone === 'green'
-                      ? 'ios-btn-green h-9 px-3.5 text-[12.5px]'
-                      : 'ios-btn-secondary h-9 px-3.5 text-[12.5px]'
+                      ? 'ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-medium text-white whitespace-nowrap shadow-xs transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E] dark:hover:bg-[#3CE065]'
+                      : `${SECONDARY_PILL_BTN_CLASS} h-9`
                   }
                 >
                   <Send className="h-3.5 w-3.5" />
@@ -533,21 +542,21 @@ export function RequestDetailDrawer({
             </div>
 
             {confirmDeleteId === request.id ? (
-              <div className="flex items-center gap-2 rounded-full border border-red-500/35 bg-red-500/10 px-3 py-1">
-                <span className="text-[12px] font-medium text-red-400">
+              <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
+                <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
                   Удалить заявку?
                 </span>
                 <button
                   type="button"
                   onClick={() => void onDeleteRequest(request.id)}
-                  className="rounded-full bg-red-600 px-2.5 py-0.5 text-[11.5px] font-semibold text-white hover:bg-red-500"
+                  className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#D70015] dark:bg-[#FF453A]"
                 >
                   Да
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(null)}
-                  className="text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
                 >
                   Нет
                 </button>
@@ -556,7 +565,7 @@ export function RequestDetailDrawer({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(request.id)}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/5 px-3 text-[12.5px] font-medium text-red-400 transition hover:border-red-500/40 hover:bg-red-500/15"
+                className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Удалить</span>
@@ -566,17 +575,17 @@ export function RequestDetailDrawer({
         </header>
 
         {/* Прокручиваемое содержимое */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="safe-bottom-lg min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
           {/* Подсказка согласования после распознавания счёта */}
           {showApprovalPrompt && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3">
-              <div className="flex items-start gap-2.5 text-[13px] text-[var(--text-primary)]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-3 dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
+              <div className="flex items-start gap-2.5 text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFB340]" />
                 <div>
                   <div className="font-semibold">
                     Счёт прикреплён — перевести заявку на согласование ({workspacePrefs.directorGreeting})?
                   </div>
-                  <div className="text-[12px] text-[var(--text-secondary)]">
+                  <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                     Статус станет «На согласовании», а таймер SLA начнёт отсчёт с сегодняшнего дня.
                   </div>
                 </div>
@@ -588,28 +597,28 @@ export function RequestDetailDrawer({
                     void onChangeStatus(request, 'waiting_approval');
                     onDismissApprovalPrompt();
                   }}
-                  className="ios-btn-blue h-8 px-3 text-[12px]"
+                  className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
                 >
-                  Перевести
+                  <span>Перевести</span>
                 </button>
                 <button
                   type="button"
                   onClick={onDismissApprovalPrompt}
-                  className="ios-btn-secondary h-8 px-3 text-[12px]"
+                  className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
                 >
-                  Позже
+                  <span>Позже</span>
                 </button>
               </div>
             </div>
           )}
 
           {invoiceParseWarning && (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-[12.5px] text-amber-200">
+            <div className="rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-4 py-2.5 text-xs text-[#B25000] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]">
               {invoiceParseWarning}
             </div>
           )}
 
-          {/* Секция «Счета по заявке» (мульти-счета + загрузка PDF/скана) */}
+          {/* Секция «Счета по заявке» */}
           <section
             onDragOver={(e) => {
               e.preventDefault();
@@ -617,23 +626,23 @@ export function RequestDetailDrawer({
             }}
             onDragLeave={() => setIsPdfDragging(false)}
             onDrop={handlePdfDrop}
-            className={`ios-card space-y-3.5 p-4 transition ${
-              isPdfDragging ? 'border-[var(--accent-blue)] ring-2 ring-[var(--accent-blue)]/30' : ''
+            className={`ios-card space-y-3.5 rounded-2xl p-4 transition ${
+              isPdfDragging ? 'border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:border-[#0A84FF]' : ''
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <ReceiptText className="h-4 w-4 text-[var(--accent-blue)]" />
-                <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
+                <ReceiptText className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Счета по заявке
                 </h3>
                 {invoices.length > 0 && (
-                  <span className="ios-badge ios-badge-gray tabular-nums">
+                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73] tabular-nums dark:bg-white/[0.08] dark:text-[#98989D]">
                     {invoices.length} шт. · {formatCurrency(invoiceTotalAmount)}
                   </span>
                 )}
                 {paidInvoicesCount > 0 && (
-                  <span className="ios-badge ios-badge-green tabular-nums">
+                  <span className="inline-flex items-center rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#1B7A34] tabular-nums dark:bg-[#30D158]/20 dark:text-[#30D158]">
                     Оплачено: {paidInvoicesCount} из {invoices.length}
                   </span>
                 )}
@@ -655,7 +664,7 @@ export function RequestDetailDrawer({
                   type="button"
                   disabled={isParsingInvoice}
                   onClick={() => pdfInputRef.current?.click()}
-                  className="ios-btn-blue h-8 px-3 text-[12px]"
+                  className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{isParsingInvoice ? 'Распознавание…' : 'Прикрепить PDF / скан'}</span>
@@ -663,7 +672,7 @@ export function RequestDetailDrawer({
                 <button
                   type="button"
                   onClick={() => void onAddManualInvoice(request)}
-                  className="ios-btn-secondary h-8 px-3 text-[12px]"
+                  className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Добавить счёт</span>
@@ -672,11 +681,11 @@ export function RequestDetailDrawer({
             </div>
 
             {invoices.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-hover)]/40 px-4 py-4 text-center text-[12.5px] text-[var(--text-secondary)]">
+              <div className="rounded-2xl border border-dashed border-slate-900/[0.15] bg-slate-900/[0.025] px-4 py-4 text-center text-xs text-[#6E6E73] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#98989D]">
                 Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {invoices.map((inv, idx) => {
                   const draft = invoiceDrafts[inv.id] ?? {
                     number: inv.number ?? '',
@@ -690,11 +699,11 @@ export function RequestDetailDrawer({
                   return (
                     <div
                       key={inv.id}
-                      className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-hover)]/45 p-3"
+                      className="space-y-3 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.025] p-3.5 dark:border-white/[0.1] dark:bg-white/[0.035]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="rounded-md bg-[var(--surface-active)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]">
+                          <span className="inline-flex items-center rounded-full bg-slate-900/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.12] dark:text-[#F5F5F7]">
                             Счёт #{idx + 1}
                           </span>
                           {inv.fileName ? (
@@ -703,14 +712,14 @@ export function RequestDetailDrawer({
                               onClick={() =>
                                 void onOpenInvoiceFile(request.id, inv.id, inv.storagePath)
                               }
-                              className="inline-flex min-w-0 items-center gap-1 truncate text-[12px] font-medium text-[var(--accent-blue)] hover:underline"
+                              className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                             >
                               <FileText className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate">{inv.fileName}</span>
                               <ExternalLink className="h-3 w-3 shrink-0" />
                             </button>
                           ) : (
-                            <span className="text-[11.5px] text-[var(--text-muted)]">
+                            <span className="text-[11px] text-[#8E8E93]">
                               Без PDF-файла
                             </span>
                           )}
@@ -733,27 +742,27 @@ export function RequestDetailDrawer({
                           <button
                             type="button"
                             onClick={() => perInvoiceInputRefs.current[inv.id]?.click()}
-                            className="ios-btn-secondary h-7 px-2.5 text-[11.5px]"
+                            className={`${SECONDARY_PILL_BTN_CLASS} h-7 px-3 text-[11px]`}
                           >
-                            {inv.fileName ? 'Заменить PDF' : 'Прикрепить PDF'}
+                            <span>{inv.fileName ? 'Заменить PDF' : 'Прикрепить PDF'}</span>
                           </button>
 
                           {confirmDeleteInvoiceId === inv.id ? (
-                            <div className="flex items-center gap-1.5 rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px]">
+                            <div className="flex items-center gap-1.5 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-[11px] dark:bg-[#FF453A]/18">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setConfirmDeleteInvoiceId(null);
                                   void onDeleteInvoice(request, inv.id);
                                 }}
-                                className="font-semibold text-red-400 hover:underline"
+                                className="font-semibold text-[#D70015] hover:underline dark:text-[#FF6961]"
                               >
                                 Удалить
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteInvoiceId(null)}
-                                className="text-[var(--text-muted)]"
+                                className="text-[#6E6E73] dark:text-[#98989D]"
                               >
                                 Отмена
                               </button>
@@ -763,7 +772,8 @@ export function RequestDetailDrawer({
                               type="button"
                               onClick={() => setConfirmDeleteInvoiceId(inv.id)}
                               title="Удалить счёт"
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-red-500/15 hover:text-red-400"
+                              aria-label="Удалить счёт"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8E8E93] transition hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF6961]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -771,9 +781,9 @@ export function RequestDetailDrawer({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                         <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                             Номер счёта
                           </span>
                           <input
@@ -789,12 +799,12 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="Например, УТ-1415"
-                            className="ios-input w-full px-3 py-1.5 text-[12.5px]"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </label>
 
                         <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                             Поставщик
                           </span>
                           <input
@@ -810,12 +820,12 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="ЭТМ / Русский Свет"
-                            className="ios-input w-full px-3 py-1.5 text-[12.5px]"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </label>
 
                         <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                             Сумма (₽)
                           </span>
                           <input
@@ -833,12 +843,12 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="0.00"
-                            className="ios-input w-full px-3 py-1.5 text-[12.5px] tabular-nums"
+                            className={`${FIELD_INPUT_CLASS} font-mono tabular-nums`}
                           />
                         </label>
 
                         <div className="space-y-1">
-                          <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                             Статус оплаты
                           </span>
                           <CustomSelect
@@ -859,21 +869,26 @@ export function RequestDetailDrawer({
             )}
 
             {/* Итоги по счетам и заявке */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[12px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-xs text-[#6E6E73] dark:border-white/[0.08] dark:text-[#98989D]">
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span>
-                  По позициям: <strong className="text-[var(--text-primary)]">{formatCurrency(itemsTotal)}</strong>
+                  По позициям:{' '}
+                  <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {formatCurrency(itemsTotal)}
+                  </strong>
                 </span>
                 <span>
                   По счетам:{' '}
-                  <strong className="text-[var(--text-primary)]">
+                  <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {formatCurrency(invoiceTotalAmount)}
                   </strong>
                 </span>
                 {invoiceDelta !== null && Math.abs(invoiceDelta) >= 1 && (
                   <span
                     className={
-                      invoiceDelta > 0 ? 'font-medium text-amber-400' : 'font-medium text-emerald-400'
+                      invoiceDelta > 0
+                        ? 'font-medium text-[#B25000] dark:text-[#FFB340]'
+                        : 'font-medium text-[#1B7A34] dark:text-[#30D158]'
                     }
                   >
                     Разница: {invoiceDelta > 0 ? '+' : ''}
@@ -890,7 +905,7 @@ export function RequestDetailDrawer({
                     'Номер счёта скопирован'
                   )
                 }
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-blue)] hover:underline"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-[#0062CC]/10 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/15"
               >
                 <Copy className="h-3.5 w-3.5" />
                 <span>Копировать № счёта</span>
@@ -899,14 +914,14 @@ export function RequestDetailDrawer({
           </section>
 
           {/* Метаданные: Ожидаемая дата поставки, Письмо / Почта, Примечание */}
-          <section className="ios-card grid grid-cols-1 gap-3.5 p-4 md:grid-cols-2">
+          <section className="ios-card grid grid-cols-1 gap-3.5 rounded-2xl p-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="req-expected-date"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
                 >
-                  <CalendarClock className="h-3.5 w-3.5 text-[var(--accent-blue)]" />
+                  <CalendarClock className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                   <span>Ожидаемая дата поставки (ETA)</span>
                 </label>
                 {expectedDeliveryDateDraft && (
@@ -928,7 +943,7 @@ export function RequestDetailDrawer({
                         expectedDeliveryDate: undefined,
                       });
                     }}
-                    className="text-[11px] font-medium text-[var(--text-muted)] hover:text-red-400"
+                    className="text-[11px] font-medium text-[#8E8E93] hover:text-[#D70015] dark:hover:text-[#FF6961]"
                   >
                     Сбросить
                   </button>
@@ -955,9 +970,9 @@ export function RequestDetailDrawer({
                     expectedDeliveryDate: val || undefined,
                   });
                 }}
-                className="ios-input w-full px-3 py-2 text-[13px]"
+                className={FIELD_INPUT_CLASS}
               />
-              <div className="text-[11px] text-[var(--text-muted)]">
+              <div className="text-[11px] text-[#8E8E93]">
                 Если указана, просрочка считается после этой даты вместо {workspacePrefs.slaInDeliveryWarn} дн.
               </div>
             </div>
@@ -966,7 +981,7 @@ export function RequestDetailDrawer({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="req-email-url"
-                  className="text-[12px] font-medium text-[var(--text-secondary)]"
+                  className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
                 >
                   Ссылка на письмо / переписку
                 </label>
@@ -975,7 +990,7 @@ export function RequestDetailDrawer({
                     href={emailUrlDraft.trim()}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                   >
                     <span>Открыть</span>
                     <ExternalLink className="h-3 w-3" />
@@ -992,9 +1007,9 @@ export function RequestDetailDrawer({
                 }}
                 onBlur={flushMetaDraft}
                 placeholder="https://mail.yandex.ru/..."
-                className="ios-input w-full px-3 py-2 text-[13px]"
+                className={FIELD_INPUT_CLASS}
               />
-              <div className="text-[11px] text-[var(--text-muted)]">
+              <div className="text-[11px] text-[#8E8E93]">
                 Создано: {formatDate(request.createdAt)} · Статус от {formatDate(request.statusUpdatedAt)}
               </div>
             </div>
@@ -1002,7 +1017,7 @@ export function RequestDetailDrawer({
             <div className="space-y-1.5 md:col-span-2">
               <label
                 htmlFor="req-notes"
-                className="text-[12px] font-medium text-[var(--text-secondary)]"
+                className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
               >
                 Примечание / комментарии
               </label>
@@ -1016,7 +1031,7 @@ export function RequestDetailDrawer({
                 }}
                 onBlur={flushMetaDraft}
                 placeholder="Срочность, условия доставки, комментарии снабженца или цеха…"
-                className="ios-input w-full resize-y px-3 py-2 text-[13px]"
+                className={`${FIELD_INPUT_CLASS} resize-y leading-relaxed`}
               />
             </div>
           </section>
@@ -1025,11 +1040,11 @@ export function RequestDetailDrawer({
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[14px] font-bold text-[var(--text-primary)]">
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Позиции заявки ({request.items.length})
                 </h3>
                 {request.items.length > 0 && (
-                  <span className="ios-badge ios-badge-gray tabular-nums">
+                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73] tabular-nums dark:bg-white/[0.08] dark:text-[#98989D]">
                     Получено: {receivedCount} из {request.items.length}
                   </span>
                 )}
@@ -1040,9 +1055,9 @@ export function RequestDetailDrawer({
                   <button
                     type="button"
                     onClick={() => void onToggleAllItemsReceived(request, !allReceived)}
-                    className="ios-btn-secondary h-8 px-3 text-[12px]"
+                    className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#248A3D]" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
                     <span>{allReceived ? 'Снять все отметки' : 'Отметить все полученными'}</span>
                   </button>
                 )}
@@ -1050,7 +1065,7 @@ export function RequestDetailDrawer({
                 <button
                   type="button"
                   onClick={onOpenAddItem}
-                  className="ios-btn-blue h-8 px-3 text-[12px]"
+                  className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Добавить позицию</span>

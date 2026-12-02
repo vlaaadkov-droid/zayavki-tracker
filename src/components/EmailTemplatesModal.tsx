@@ -11,13 +11,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
-  getOpenRouterApiKey,
-  getSelectedAiProvider,
   hasAliceConfig,
-  hasAnyAiApiKey,
   improveEmailDraft,
-  saveSelectedAiProvider,
-  type AiProvider,
 } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
@@ -36,7 +31,6 @@ interface EmailTemplatesModalProps {
   onCopyText: (text: string, label: string) => void;
   onOpenAiSettings: () => void;
   aiKeyVersion?: number;
-  onAiProviderChanged?: (provider: AiProvider) => void;
 }
 
 export function EmailTemplatesModal({
@@ -46,7 +40,6 @@ export function EmailTemplatesModal({
   onCopyText,
   onOpenAiSettings,
   aiKeyVersion = 0,
-  onAiProviderChanged,
 }: EmailTemplatesModalProps) {
   const prefs = useWorkspacePrefs();
   const [recipient, setRecipient] = useState<EmailRecipient>('anton');
@@ -56,7 +49,6 @@ export function EmailTemplatesModal({
   const [customInstruction, setCustomInstruction] = useState('');
   const [previousBody, setPreviousBody] = useState<string | null>(null);
 
-  const [aiProvider, setAiProvider] = useState<AiProvider>(getSelectedAiProvider);
   const [activeImproveMode, setActiveImproveMode] = useState<'auto' | 'custom' | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
@@ -77,14 +69,12 @@ export function EmailTemplatesModal({
     setBody(tpl.buildBody(request, Date.now(), prefs));
     setCustomInstruction('');
     setPreviousBody(null);
-    setAiProvider(getSelectedAiProvider());
     setAiError(null);
   }, [isOpen, request, prefs]);
 
   useEffect(() => {
-    if (aiKeyVersion > 0 && hasAnyAiApiKey()) {
+    if (aiKeyVersion > 0 && hasAliceConfig()) {
       setAiError(null);
-      setAiProvider(getSelectedAiProvider());
     }
   }, [aiKeyVersion]);
 
@@ -94,8 +84,7 @@ export function EmailTemplatesModal({
   const currentTemplate =
     EMAIL_TEMPLATES.find((t) => t.id === selectedId) ?? recipientTemplates[0];
   const missingFields = currentTemplate ? currentTemplate.getMissingFields(request) : [];
-  const hasSelectedProviderKey =
-    aiProvider === 'alice' ? hasAliceConfig() : Boolean(getOpenRouterApiKey());
+  const hasAliceReady = hasAliceConfig();
 
   const handleSelectRecipient = (nextRec: EmailRecipient) => {
     setRecipient(nextRec);
@@ -119,27 +108,16 @@ export function EmailTemplatesModal({
     setAiError(null);
   };
 
-  const handleSelectAiProvider = (provider: AiProvider) => {
-    setAiProvider(provider);
-    saveSelectedAiProvider(provider);
-    onAiProviderChanged?.(provider);
-    setAiError(null);
-  };
-
   const handleImproveWithAi = async (mode: 'auto' | 'custom') => {
-    if (!hasSelectedProviderKey) {
-      setAiError(
-        aiProvider === 'alice'
-          ? 'Сначала укажите Folder ID и API-ключ Алисы AI в Настройках'
-          : 'Сначала укажите бесплатный API-ключ OpenRouter (DeepSeek) в Настройках'
-      );
+    if (!hasAliceReady) {
+      setAiError('Сначала укажите свой Folder ID и API-ключ Алисы AI в Настройках');
       onOpenAiSettings();
       return;
     }
 
     const trimmedTask = customInstruction.trim();
     if (mode === 'custom' && !trimmedTask) {
-      setAiError('Опишите задачу для ИИ в поле ниже (например: «сделай короче и структурируй пунктами»)');
+      setAiError('Опишите задачу для Алисы AI в поле ниже (например: «сделай короче и структурируй пунктами»)');
       return;
     }
 
@@ -152,7 +130,6 @@ export function EmailTemplatesModal({
         body,
         recipientType: recipient === 'director' ? 'director' : 'supply',
         customInstruction: mode === 'custom' ? trimmedTask : undefined,
-        provider: aiProvider,
         request: {
           requestNumber: request.id,
           title: request.title,
@@ -317,32 +294,18 @@ export function EmailTemplatesModal({
                   </button>
                 )}
 
-                <div className="inline-flex h-7 items-center rounded-full border border-slate-900/[0.12] bg-slate-900/[0.05] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectAiProvider('alice')}
-                    className={`ios-pill-btn inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium transition ${
-                      aiProvider === 'alice'
-                        ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.18] dark:text-[#F5F5F7]'
-                        : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    <span>Алиса AI</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectAiProvider('openrouter')}
-                    className={`ios-pill-btn inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium transition ${
-                      aiProvider === 'openrouter'
-                        ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.18] dark:text-[#F5F5F7]'
-                        : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    <span>Бесплатный ИИ</span>
-                  </button>
-                </div>
+                <span
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium ${
+                    hasAliceReady
+                      ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                      : 'bg-slate-900/[0.06] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Алиса AI</span>
+                </span>
 
-                {!hasSelectedProviderKey && (
+                {!hasAliceReady && (
                   <button
                     type="button"
                     onClick={onOpenAiSettings}
@@ -384,7 +347,7 @@ export function EmailTemplatesModal({
             <div className="mt-3">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Задача для ИИ (необязательно)
+                  Задача для Алисы AI (необязательно)
                 </label>
                 <span className="hidden sm:inline text-[11px] text-[#8E8E93]">
                   Ctrl + Enter — применить задачу
@@ -436,7 +399,7 @@ export function EmailTemplatesModal({
                   <span>
                     {activeImproveMode === 'auto'
                       ? 'Улучшаем...'
-                      : 'Улучшить автоматически с ИИ'}
+                      : 'Улучшить с Алисой AI'}
                   </span>
                 </button>
               </div>

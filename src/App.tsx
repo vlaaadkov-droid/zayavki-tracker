@@ -267,8 +267,8 @@ export function App() {
   if (isSupabaseConfigured && isAuthChecking) {
     return (
       <div className="ios-canvas flex min-h-screen items-center justify-center p-6">
-        <div className="ios-card flex items-center gap-3 px-5 py-4 text-sm text-[var(--text-secondary)]">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-blue)] border-t-transparent" />
+        <div className="ios-card flex items-center gap-3 rounded-2xl px-5 py-4 text-sm text-[#6E6E73] dark:text-[#98989D]">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#0062CC] border-t-transparent dark:border-[#0A84FF]" />
           <span>Проверяем сессию…</span>
         </div>
       </div>
@@ -285,7 +285,7 @@ export function App() {
 
   return (
     <WorkspacePrefsProvider value={workspacePrefs}>
-      <div className="ios-canvas min-h-screen text-[var(--text-primary)]">
+      <div className="ios-canvas min-h-screen text-[#1C1C1E] dark:text-[#F5F5F7]">
         <input
           ref={excelInputRef}
           type="file"
@@ -316,8 +316,8 @@ export function App() {
 
         <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
           {isOfflineCacheBannerVisible && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-[13px]">
-              <div className="flex items-center gap-2 text-amber-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-2.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
+              <div className="flex items-center gap-2 text-[#B25000] dark:text-[#FFB340]">
                 <WifiOff className="h-4 w-4 shrink-0" />
                 <span>
                   Офлайн-копия: сервер временно недоступен
@@ -327,7 +327,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => void loadAllRef.current()}
-                className="ios-btn-secondary h-7 px-3 text-[12px]"
+                className="ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Обновить</span>
@@ -365,20 +365,20 @@ export function App() {
               />
 
               {isLoadingRequests && requests.length === 0 ? (
-                <div className="ios-card flex items-center justify-center gap-3 p-10 text-sm text-[var(--text-secondary)]">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-blue)] border-t-transparent" />
+                <div className="ios-card flex items-center justify-center gap-3 rounded-2xl p-10 text-sm text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#0062CC] border-t-transparent dark:border-[#0A84FF]" />
                   <span>Загружаем заявки…</span>
                 </div>
               ) : filteredMatches.length === 0 ? (
-                <div className="ios-card flex flex-col items-center justify-center gap-3 p-10 text-center">
-                  <Database className="h-9 w-9 text-[var(--text-muted)]" />
+                <div className="ios-card flex flex-col items-center justify-center gap-3 rounded-2xl p-10 text-center">
+                  <Database className="h-9 w-9 text-[#8E8E93]" />
                   <div className="space-y-1">
-                    <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    <div className="text-[15px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                       {requests.length === 0
                         ? 'Пока нет ни одной заявки'
                         : 'По текущим фильтрам заявки не найдены'}
                     </div>
-                    <p className="text-[13px] text-[var(--text-secondary)]">
+                    <p className="text-[13px] text-[#6E6E73] dark:text-[#98989D]">
                       {requests.length === 0
                         ? 'Перетащите Excel-файл заявки выше, создайте новую вручную или загрузите 4 демо-заявки для проверки.'
                         : 'Попробуйте сбросить поиск или фильтр статуса.'}
@@ -389,14 +389,14 @@ export function App() {
                       <button
                         type="button"
                         onClick={() => setIsQuickDraftOpen(true)}
-                        className="ios-btn-blue h-9 px-4 text-[13px]"
+                        className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98]"
                       >
                         Создать заявку вручную
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleLoadDemoData()}
-                        className="ios-btn-secondary h-9 px-4 text-[13px]"
+                        className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                       >
                         Загрузить демо-данные
                       </button>
@@ -409,7 +409,7 @@ export function App() {
                         setStatusFilter('all');
                         setDashboardFilter('all');
                       }}
-                      className="ios-btn-secondary h-8 px-3.5 text-[12.5px]"
+                      className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                     >
                       Сбросить фильтры
                     </button>
@@ -529,9 +529,6 @@ export function App() {
             setIsSettingsOpen(true);
           }}
           aiKeyVersion={aiKeyVersion}
-          onAiProviderChanged={(provider) =>
-            handleCloudSettingsChange({ aiProvider: provider })
-          }
         />
 
         <SettingsModal
@@ -556,12 +553,12 @@ export function App() {
         {toast && (
           <div className="fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 px-4">
             <div
-              className={`ios-card flex items-center gap-3 px-4 py-2.5 text-[13px] font-medium shadow-xl ${
+              className={`ios-card flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[13px] font-medium shadow-xl ${
                 toast.tone === 'error'
-                  ? 'border-red-500/40 bg-red-950/90 text-red-100'
+                  ? 'border-[#FF3B30]/40 bg-red-950/95 text-red-100'
                   : toast.tone === 'info'
-                    ? 'border-[var(--accent-blue)]/40 text-[var(--text-primary)]'
-                    : 'border-emerald-500/40 text-[var(--text-primary)]'
+                    ? 'border-[#0062CC]/40 text-[#1C1C1E] dark:border-[#0A84FF]/40 dark:text-[#F5F5F7]'
+                    : 'border-[#34C759]/40 text-[#1C1C1E] dark:border-[#30D158]/40 dark:text-[#F5F5F7]'
               }`}
             >
               <span>{toast.message}</span>
@@ -572,7 +569,7 @@ export function App() {
                     toast.action?.onClick();
                     setToast(null);
                   }}
-                  className="rounded-full bg-[var(--accent-blue)] px-2.5 py-0.5 text-[11.5px] font-semibold text-white"
+                  className="ios-btn-blue rounded-full px-3 py-1 text-[11.5px]"
                 >
                   {toast.action.label}
                 </button>

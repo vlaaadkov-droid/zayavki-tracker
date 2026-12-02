@@ -23,12 +23,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import {
   getAliceConfig,
-  getOpenRouterApiKey,
   hasAliceConfig,
   saveAliceConfig,
-  saveOpenRouterApiKey,
   testAliceApiKey,
-  testOpenRouterApiKey,
 } from '../services/aiEmailService';
 import type { UserCloudSettings } from '../services/userSettingsService';
 import type { StorageMode, WorkspacePreferences } from '../types/procurement';
@@ -78,14 +75,6 @@ export function SettingsModal({
   onNotify,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  const [openRouterKeyInput, setOpenRouterKeyInput] = useState('');
-  const [hasSavedOpenRouter, setHasSavedOpenRouter] = useState(false);
-  const [showOpenRouterKey, setShowOpenRouterKey] = useState(false);
-  const [isTestingOpenRouter, setIsTestingOpenRouter] = useState(false);
-  const [openRouterTestResult, setOpenRouterTestResult] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
 
   const [aliceFolderInput, setAliceFolderInput] = useState('');
   const [aliceKeyInput, setAliceKeyInput] = useState('');
@@ -106,13 +95,8 @@ export function SettingsModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const savedOpenRouter = getOpenRouterApiKey();
     const savedAlice = getAliceConfig();
     setActiveTab(initialTab);
-    setOpenRouterKeyInput(savedOpenRouter);
-    setHasSavedOpenRouter(Boolean(savedOpenRouter));
-    setShowOpenRouterKey(false);
-    setOpenRouterTestResult(null);
     setAliceFolderInput(savedAlice.folderId);
     setAliceKeyInput(savedAlice.apiKey);
     setHasSavedAlice(hasAliceConfig());
@@ -125,59 +109,9 @@ export function SettingsModal({
 
   if (!isOpen) return null;
 
-  const candidateOpenRouterKey = openRouterKeyInput.trim() || getOpenRouterApiKey();
   const savedAliceFallback = getAliceConfig();
   const candidateAliceFolder = aliceFolderInput.trim() || savedAliceFallback.folderId;
   const candidateAliceKey = aliceKeyInput.trim() || savedAliceFallback.apiKey;
-
-  const handleSaveOpenRouter = () => {
-    const trimmed = openRouterKeyInput.trim();
-    saveOpenRouterApiKey(trimmed);
-    setHasSavedOpenRouter(Boolean(trimmed));
-    setOpenRouterTestResult(null);
-    onKeyChanged?.();
-    onCloudSettingsChange?.({ openRouterApiKey: trimmed });
-    if (trimmed) {
-      onNotify?.(
-        userEmail
-          ? 'API-ключ OpenRouter сохранён и синхронизирован с аккаунтом'
-          : 'API-ключ OpenRouter сохранён в этом браузере',
-        'success'
-      );
-    } else {
-      onNotify?.('API-ключ OpenRouter удалён', 'info');
-    }
-  };
-
-  const handleRemoveOpenRouter = () => {
-    saveOpenRouterApiKey('');
-    setOpenRouterKeyInput('');
-    setHasSavedOpenRouter(false);
-    setOpenRouterTestResult(null);
-    onKeyChanged?.();
-    onCloudSettingsChange?.({ openRouterApiKey: '' });
-    onNotify?.('API-ключ OpenRouter удалён', 'info');
-  };
-
-  const handleTestOpenRouter = async () => {
-    if (!candidateOpenRouterKey) return;
-    setIsTestingOpenRouter(true);
-    setOpenRouterTestResult(null);
-    try {
-      await testOpenRouterApiKey(candidateOpenRouterKey);
-      setOpenRouterTestResult({
-        ok: true,
-        message: 'Ключ работает! Бесплатный ИИ (DeepSeek / OpenRouter) готов к работе.',
-      });
-    } catch (err) {
-      setOpenRouterTestResult({
-        ok: false,
-        message: err instanceof Error ? err.message : 'Не удалось проверить ключ',
-      });
-    } finally {
-      setIsTestingOpenRouter(false);
-    }
-  };
 
   const handleSaveAlice = () => {
     const trimmedKey = aliceKeyInput.trim();
@@ -299,7 +233,7 @@ export function SettingsModal({
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
               <span>ИИ и письма</span>
-              {(hasSavedOpenRouter || hasSavedAlice) && (
+              {hasSavedAlice && (
                 <span
                   title="Ключ сохранён"
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
@@ -377,7 +311,7 @@ export function SettingsModal({
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Ассистент 1 · Алиса AI (Яндекс, без VPN)
+                    Алиса AI (Яндекс, без VPN)
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
@@ -390,11 +324,15 @@ export function SettingsModal({
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) через Supabase — работает без VPN.{' '}
-                  {userEmail
-                    ? 'Ключи синхронизируются только в вашем защищённом аккаунте.'
-                    : 'Ключи хранятся только локально в этом браузере.'}
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
+                  <span>
+                    Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) — работает без VPN.
+                    Каждый пользователь указывает собственный <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">Folder ID</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">API-ключ</strong>: запросы оплачиваются строго с вашего личного баланса Yandex Cloud.{' '}
+                    {userEmail
+                      ? 'Ключи изолированы политикой RLS внутри вашего аккаунта и недоступны другим пользователям.'
+                      : 'Ключи хранятся только локально в этом браузере.'}
+                  </span>
                 </p>
 
                 <div className="mt-3 space-y-2">
@@ -499,9 +437,9 @@ export function SettingsModal({
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
                   <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                    <li>Опубликуйте Edge Function <code className="font-mono">alice-ai-proxy</code> в Supabase.</li>
-                    <li>В Yandex Cloud создайте сервисный аккаунт с ролью <code className="font-mono">ai.languageModels.user</code> и API-ключ.</li>
-                    <li>Укажите Folder ID и ключ выше и нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить»</strong>.</li>
+                    <li>В своём Yandex Cloud создайте каталог и сервисный аккаунт с ролью <code className="font-mono">ai.languageModels.user</code>.</li>
+                    <li>Выпустите API-ключ для этого сервисного аккаунта.</li>
+                    <li>Укажите свои <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">Folder ID</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">API-ключ</strong> выше и нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить»</strong>.</li>
                   </ol>
                   <a
                     href="https://console.yandex.cloud/"
@@ -510,122 +448,6 @@ export function SettingsModal({
                     className="ios-pill-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                   >
                     <span>Yandex Cloud</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Ассистент 2 · Бесплатный ИИ (DeepSeek / OpenRouter)
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                      hasSavedOpenRouter
-                        ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                        : 'bg-slate-900/[0.07] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D]'
-                    }`}
-                  >
-                    {hasSavedOpenRouter ? 'Ключ подключён' : 'Ключ не задан'}
-                  </span>
-                </div>
-
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
-                  <span>
-                    Бесплатный доступ к нейросети DeepSeek и другим открытым моделям через OpenRouter (без карты).{' '}
-                    {userEmail
-                      ? 'Ключ синхронизируется только внутри вашего защищённого аккаунта (RLS) и не попадает в JSON-бэкап.'
-                      : 'Ключ хранится только локально в этом браузере и не попадает в JSON-бэкап.'}
-                  </span>
-                </p>
-
-                <div className="relative mt-3">
-                  <input
-                    type={showOpenRouterKey ? 'text' : 'password'}
-                    name="openrouter_api_key"
-                    value={openRouterKeyInput}
-                    onChange={(e) => {
-                      setOpenRouterKeyInput(e.target.value);
-                      if (openRouterTestResult) setOpenRouterTestResult(null);
-                    }}
-                    placeholder="sk-or-v1-..."
-                    autoComplete="new-password"
-                    spellCheck={false}
-                    aria-label="API-ключ OpenRouter"
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOpenRouterKey((v) => !v)}
-                    aria-label={showOpenRouterKey ? 'Скрыть ключ' : 'Показать ключ'}
-                    title={showOpenRouterKey ? 'Скрыть ключ' : 'Показать ключ'}
-                    className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
-                  >
-                    {showOpenRouterKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSaveOpenRouter}
-                    className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs"
-                  >
-                    <span>Сохранить ключ</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isTestingOpenRouter || !candidateOpenRouterKey}
-                    onClick={() => void handleTestOpenRouter()}
-                    className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-                  >
-                    {isTestingOpenRouter && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>{isTestingOpenRouter ? 'Проверяем...' : 'Проверить ключ'}</span>
-                  </button>
-
-                  {hasSavedOpenRouter && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveOpenRouter}
-                      className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Удалить</span>
-                    </button>
-                  )}
-                </div>
-
-                {openRouterTestResult && (
-                  <div
-                    className={`mt-3 flex items-start gap-2 rounded-2xl border px-3 py-2.5 text-xs ${
-                      openRouterTestResult.ok
-                        ? 'border-[#34C759]/30 bg-[#34C759]/10 text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]'
-                        : 'border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]'
-                    }`}
-                  >
-                    {openRouterTestResult.ok ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    )}
-                    <span>{openRouterTestResult.message}</span>
-                  </div>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
-                  <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                    1. Войдите через Google → 2. Create API Key → 3. Вставьте ключ выше
-                  </span>
-                  <a
-                    href="https://openrouter.ai/settings/keys"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ios-pill-btn inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
-                  >
-                    <span>OpenRouter Keys</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>

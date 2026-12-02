@@ -3,19 +3,13 @@ import {
   buildEmailImprovePrompt,
   classifyCatalogItemsWithAi,
   clearLocalAiSettings,
-  DEFAULT_OPENROUTER_MODEL,
   getAliceConfig,
-  getOpenRouterApiKey,
   getSelectedAiProvider,
   hasAliceConfig,
-  hasAnyAiApiKey,
   improveEmailDraft,
   saveAliceConfig,
-  saveOpenRouterApiKey,
-  saveSelectedAiProvider,
   stripThinkingBlocks,
   testAliceApiKey,
-  testOpenRouterApiKey,
 } from '../services/aiEmailService';
 
 vi.mock('../services/supabaseClient', () => ({
@@ -38,7 +32,7 @@ function installMemoryLocalStorage() {
   });
 }
 
-describe('aiEmailService', () => {
+describe('aiEmailService (Alice AI only)', () => {
   beforeEach(() => {
     installMemoryLocalStorage();
   });
@@ -48,14 +42,15 @@ describe('aiEmailService', () => {
     vi.restoreAllMocks();
   });
 
-  it('сохраняет и читает ключи OpenRouter и Алисы AI локально', () => {
-    expect(hasAnyAiApiKey()).toBe(false);
+  it('сохраняет и читает ключи только Алисы AI локально и очищает устаревшие ключи других моделей', () => {
+    expect(hasAliceConfig()).toBe(false);
     expect(getSelectedAiProvider()).toBe('alice');
 
-    saveOpenRouterApiKey('  sk-or-v1-test123  ');
-    expect(getOpenRouterApiKey()).toBe('sk-or-v1-test123');
-    expect(hasAnyAiApiKey()).toBe(true);
-    expect(getSelectedAiProvider()).toBe('openrouter');
+    globalThis.localStorage.setItem('procurement_openrouter_api_key', 'sk-or-legacy');
+    globalThis.localStorage.setItem('procurement_gemini_api_key', 'AIza-legacy');
+    globalThis.localStorage.setItem('procurement_ai_provider', 'openrouter');
+
+    expect(getSelectedAiProvider()).toBe('alice');
 
     saveAliceConfig({ folderId: '  b1gFolder1  ', apiKey: '  AQVNkey1  ' });
     expect(hasAliceConfig()).toBe(true);
@@ -64,21 +59,21 @@ describe('aiEmailService', () => {
       apiKey: 'AQVNkey1',
     });
 
-    saveSelectedAiProvider('alice');
-    expect(getSelectedAiProvider()).toBe('alice');
-
     clearLocalAiSettings();
-    expect(getOpenRouterApiKey()).toBe('');
     expect(hasAliceConfig()).toBe(false);
-    expect(getSelectedAiProvider()).toBe('alice');
+    expect(globalThis.localStorage.getItem('procurement_openrouter_api_key')).toBeNull();
+    expect(globalThis.localStorage.getItem('procurement_gemini_api_key')).toBeNull();
+    expect(globalThis.localStorage.getItem('procurement_ai_provider')).toBeNull();
   });
 
-  it('автоматически мигрирует устаревшее значение gemini в localStorage', () => {
-    globalThis.localStorage.setItem('procurement_ai_provider', 'gemini');
-    expect(getSelectedAiProvider()).toBe('alice');
-
-    saveOpenRouterApiKey('sk-or-v1-only');
-    expect(getSelectedAiProvider()).toBe('openrouter');
+  it('запрещает вызов improveEmailDraft без собственных ключей пользователя', async () => {
+    await expect(
+      improveEmailDraft({
+        recipientType: 'director',
+        subject: 'Счёт № 1415',
+        body: 'Прошу согласовать счёт',
+      })
+    ).rejects.toThrow(/Folder ID и API-ключ Алисы AI/i);
   });
 
   it('формирует промпт с метаданными заявки и отдельной пользовательской задачей', () => {
@@ -110,58 +105,15 @@ describe('aiEmailService', () => {
     expect(promptCustom).toContain('Сделай короче и оформи списком');
   });
 
-  it('очищает служебные блоки рассуждений DeepSeek <think> и markdown-рамки', () => {
+  it('очищает блоки <think> и markdown-рамки', () => {
     const raw =
-      '<think>\nРазмышления модели на английском...\n</think>\n```\nДобрый день! Прошу согласовать счёт № УТ-1415.\n```';
+      '<think>\nРазмышления модели...\n</think>\n```\nДобрый день! Прошу согласовать счёт № УТ-1415.\n```';
     expect(stripThinkingBlocks(raw)).toBe(
       'Добрый день! Прошу согласовать счёт № УТ-1415.'
     );
   });
 
-  it('улучшает черновик через бесплатный OpenRouter (DeepSeek) и учитывает задачу пользователя', async () => {
-    const openRouterFetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content:
-                  '<think>checking rules</think>\nСергей Александрович, добрый день!\nПрошу согласовать оплату счёта № УТ-1415.',
-              },
-            },
-          ],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
-    vi.stubGlobal('fetch', openRouterFetch);
-
-    const improved = await improveEmailDraft({
-      provider: 'openrouter',
-      apiKey: 'sk-or-v1-demo',
-      recipientType: 'director',
-      subject: 'Счёт № УТ-1415',
-      body: 'Сергей Александрович, согласуйте счёт УТ-1415',
-      customInstruction: 'Сделай в 2 предложения',
-    });
-
-    expect(improved).toBe(
-      'Сергей Александрович, добрый день!\nПрошу согласовать оплату счёта № УТ-1415.'
-    );
-    expect(openRouterFetch).toHaveBeenCalledTimes(1);
-
-    const [calledUrl, init] = openRouterFetch.mock.calls[0] as [string, RequestInit];
-    expect(calledUrl).toBe('https://openrouter.ai/api/v1/chat/completions');
-    expect(init.method).toBe('POST');
-    const body = JSON.parse(String(init.body)) as {
-      model: string;
-      messages: Array<{ role: string; content: string }>;
-    };
-    expect(body.model).toBe(DEFAULT_OPENROUTER_MODEL);
-    expect(body.messages[0]?.content).toContain('Сделай в 2 предложения');
-  });
-
-  it('улучшает черновик через прокси Алисы AI в Supabase', async () => {
+  it('улучшает черновик через прокси Алисы AI в Supabase строго с ключом пользователя', async () => {
     const aliceFetch = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -173,12 +125,12 @@ describe('aiEmailService', () => {
     vi.stubGlobal('fetch', aliceFetch);
 
     const improved = await improveEmailDraft({
-      provider: 'alice',
-      aliceConfig: { folderId: 'b1gFolder', apiKey: 'AQVNkey' },
+      aliceConfig: { folderId: 'b1gUserFolder', apiKey: 'AQVNUserKey' },
       aliceProxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
       recipientType: 'supply',
       subject: 'Статус заявки № 003',
       body: 'Антон привет как дела по заявке 003',
+      customInstruction: 'Сделай в 2 предложения',
     });
 
     expect(improved).toBe('Антон, добрый день! Прошу уточнить статус заявки № 003.');
@@ -191,12 +143,12 @@ describe('aiEmailService', () => {
       folderId: string;
       prompt: string;
     };
-    expect(payload.apiKey).toBe('AQVNkey');
-    expect(payload.folderId).toBe('b1gFolder');
-    expect(payload.prompt).toContain('Антон привет как дела по заявке 003');
+    expect(payload.apiKey).toBe('AQVNUserKey');
+    expect(payload.folderId).toBe('b1gUserFolder');
+    expect(payload.prompt).toContain('Сделай в 2 предложения');
   });
 
-  it('проверяет ошибки и валидацию testAliceApiKey и testOpenRouterApiKey', async () => {
+  it('проверяет ошибки и валидацию testAliceApiKey', async () => {
     await expect(
       testAliceApiKey({
         apiKey: '',
@@ -213,20 +165,6 @@ describe('aiEmailService', () => {
       })
     ).rejects.toThrow(/Folder ID/i);
 
-    await expect(testOpenRouterApiKey('')).rejects.toThrow(/OpenRouter/i);
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: { message: 'Invalid key' } }), {
-          status: 401,
-        })
-      )
-    );
-    await expect(testOpenRouterApiKey('sk-or-bad')).rejects.toThrow(
-      /Неверный API-ключ OpenRouter/i
-    );
-
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -242,21 +180,14 @@ describe('aiEmailService', () => {
     ).rejects.toThrow(/Прокси-функция alice-ai-proxy не найдена в Supabase/i);
   });
 
-  it('классифицирует позиции каталога через ИИ и фильтрует некорректные значения', async () => {
-    saveOpenRouterApiKey('sk-or-v1-catalog');
+  it('классифицирует позиции каталога через Алису AI и фильтрует некорректные значения', async () => {
+    saveAliceConfig({ folderId: 'b1gCatalog', apiKey: 'AQVNCatalog' });
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
-            choices: [
-              {
-                message: {
-                  content:
-                    '<think>analyzing items...</think>\n```json\n{"id1":"Электрика и свет","id2":"НеизвестнаяКатегория","id3":"Датчики и автоматика"}\n```',
-                },
-              },
-            ],
+            text: '<think>analyzing items...</think>\n```json\n{"id1":"Электрика и свет","id2":"НеизвестнаяКатегория","id3":"Датчики и автоматика"}\n```',
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
@@ -269,10 +200,11 @@ describe('aiEmailService', () => {
         { id: 'id2', name: 'Что-то редкое' },
         { id: 'id3', name: 'Плата для клап. Узла', manufacturer: 'Ermaf' },
       ],
-      ['Кабели', 'Электрика и свет', 'Датчики и автоматика', 'Оборудование', 'Прочее']
+      ['Кабели', 'Электрика и свет', 'Датчики и автоматика', 'Оборудование', 'Прочее'],
+      { aliceProxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy' }
     );
 
-    expect(result.provider).toBe('openrouter');
+    expect(result.provider).toBe('alice');
     expect(result.categoriesById).toEqual({
       id1: 'Электрика и свет',
       id3: 'Датчики и автоматика',

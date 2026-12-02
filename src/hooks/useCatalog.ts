@@ -66,12 +66,7 @@ export function useCatalog({ onShowToast }: UseCatalogOptions) {
         usedAiProvider,
       } = await catalogService.autoCategorizeAll();
       setCatalogItems(nextItems);
-      const sourceLabel =
-        usedAiProvider === 'alice'
-          ? 'Алиса AI'
-          : usedAiProvider === 'openrouter'
-            ? 'Бесплатный ИИ'
-            : null;
+      const sourceLabel = usedAiProvider === 'alice' ? 'Алиса AI' : null;
       if (updatedCount > 0) {
         onShowToast(
           sourceLabel

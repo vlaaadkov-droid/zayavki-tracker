@@ -10,11 +10,7 @@ import {
 } from '../utils/workspacePrefs';
 import {
   getAliceConfig,
-  getOpenRouterApiKey,
-  getSelectedAiProvider,
   saveAliceConfig,
-  saveOpenRouterApiKey,
-  saveSelectedAiProvider,
   type AiProvider,
 } from './aiEmailService';
 import { supabaseClient } from './supabaseClient';
@@ -24,7 +20,6 @@ export interface UserCloudSettings extends WorkspacePreferences {
   aiProvider: AiProvider;
   aliceFolderId: string;
   aliceApiKey: string;
-  openRouterApiKey: string;
 }
 
 interface DbUserSettingsRow {
@@ -74,10 +69,9 @@ function fromDbRow(row: DbUserSettingsRow): UserCloudSettings {
 
   return {
     theme: row.theme === 'light' ? 'light' : 'dark',
-    aiProvider: row.ai_provider === 'openrouter' ? 'openrouter' : 'alice',
+    aiProvider: 'alice',
     aliceFolderId: row.alice_folder_id ?? '',
     aliceApiKey: row.alice_api_key ?? '',
-    openRouterApiKey: row.openrouter_api_key ?? '',
     ...prefs,
   };
 }
@@ -87,12 +81,10 @@ export function extractWorkspacePreferences(settings: WorkspacePreferences): Wor
 }
 
 export function applyCloudSettingsLocally(settings: UserCloudSettings): void {
-  saveOpenRouterApiKey(settings.openRouterApiKey);
   saveAliceConfig({
     folderId: settings.aliceFolderId,
     apiKey: settings.aliceApiKey,
   });
-  saveSelectedAiProvider(settings.aiProvider);
   saveWorkspacePreferences(settings);
 }
 
@@ -101,10 +93,9 @@ export function collectLocalSettings(localTheme: Theme): UserCloudSettings {
   const prefs = getWorkspacePreferences();
   return {
     theme: localTheme,
-    aiProvider: getSelectedAiProvider(),
+    aiProvider: 'alice',
     aliceFolderId: alice.folderId,
     aliceApiKey: alice.apiKey,
-    openRouterApiKey: getOpenRouterApiKey(),
     ...prefs,
   };
 }
@@ -149,11 +140,11 @@ export async function saveUserSettings(
     {
       user_id: userId,
       theme: merged.theme,
-      ai_provider: merged.aiProvider,
+      ai_provider: 'alice',
       gemini_api_key: '',
       alice_folder_id: merged.aliceFolderId,
       alice_api_key: merged.aliceApiKey,
-      openrouter_api_key: merged.openRouterApiKey,
+      openrouter_api_key: '',
       supply_name: merged.supplyName,
       supply_greeting: merged.supplyGreeting,
       director_name: merged.directorName,

@@ -7,7 +7,7 @@ export interface EmailPromptRequestContext {
   amountFormatted?: string;
 }
 
-export type AiProvider = 'alice' | 'openrouter';
+export type AiProvider = 'alice';
 
 const GEMINI_KEY_STORAGE = 'procurement_gemini_api_key';
 const OPENROUTER_KEY_STORAGE = 'procurement_openrouter_api_key';
@@ -16,9 +16,6 @@ const ALICE_FOLDER_STORAGE = 'procurement_alice_folder_id';
 const PROVIDER_STORAGE = 'procurement_ai_provider';
 
 export const DEFAULT_ALICE_MODEL = 'aliceai-llm/latest';
-export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
-
-const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 function getEnv(key: string): string {
   try {
@@ -39,27 +36,10 @@ function getStorage(): Storage | null {
   }
 }
 
-export function getOpenRouterApiKey(): string {
-  try {
-    const saved = getStorage()?.getItem(OPENROUTER_KEY_STORAGE)?.trim();
-    if (saved) return saved;
-  } catch {
-    // Игнорируем ошибку доступа к localStorage
-  }
-  return getEnv('VITE_OPENROUTER_API_KEY');
-}
-
-export function saveOpenRouterApiKey(apiKey: string): void {
-  const storage = getStorage();
-  if (!storage) return;
-  const trimmed = apiKey.trim();
-  if (trimmed) {
-    storage.setItem(OPENROUTER_KEY_STORAGE, trimmed);
-  } else {
-    storage.removeItem(OPENROUTER_KEY_STORAGE);
-  }
-}
-
+/**
+ * Читает Folder ID и API-ключ Алисы AI строго из локального профиля текущего пользователя
+ * (без fallback на переменные сборки VITE_*, чтобы чужие запросы никогда не списывали чужой баланс).
+ */
 export function getAliceConfig(): { apiKey: string; folderId: string } {
   let savedKey = '';
   let savedFolder = '';
@@ -71,8 +51,8 @@ export function getAliceConfig(): { apiKey: string; folderId: string } {
     // Игнорируем ошибку доступа к localStorage
   }
   return {
-    apiKey: savedKey || getEnv('VITE_ALICE_API_KEY'),
-    folderId: savedFolder || getEnv('VITE_ALICE_FOLDER_ID'),
+    apiKey: savedKey,
+    folderId: savedFolder,
   };
 }
 
@@ -100,41 +80,12 @@ export function hasAliceConfig(): boolean {
   return Boolean(apiKey && folderId);
 }
 
-export function hasAnyAiApiKey(): boolean {
-  return Boolean(hasAliceConfig() || getOpenRouterApiKey());
-}
-
+/** Единственный активный ИИ-ассистент — Алиса AI (Яндекс). */
 export function getSelectedAiProvider(): AiProvider {
-  let saved: string | null = null;
-  try {
-    saved = getStorage()?.getItem(PROVIDER_STORAGE) ?? null;
-  } catch {
-    saved = null;
-  }
-
-  const hasAlice = hasAliceConfig();
-  const hasOpenRouter = Boolean(getOpenRouterApiKey());
-
-  if (saved === 'openrouter') {
-    if (hasOpenRouter || !hasAlice) return 'openrouter';
-    return 'alice';
-  }
-  if (saved === 'alice') {
-    if (hasAlice || !hasOpenRouter) return 'alice';
-    return 'openrouter';
-  }
-
-  if (!hasAlice && hasOpenRouter) return 'openrouter';
   return 'alice';
 }
 
-export function saveSelectedAiProvider(provider: AiProvider): void {
-  const storage = getStorage();
-  if (!storage) return;
-  storage.setItem(PROVIDER_STORAGE, provider);
-}
-
-/** Очищает все локально кэшированные ключи и провайдер (например, при выходе из аккаунта). */
+/** Очищает все локально кэшированные ключи и устаревшие записи ИИ (например, при выходе из аккаунта). */
 export function clearLocalAiSettings(): void {
   const storage = getStorage();
   if (!storage) return;
@@ -234,7 +185,7 @@ function parseAliceError(status: number, rawMsg: string): string {
   if (status === 401 || status === 403) {
     return (
       rawMsg ||
-      'Неверный API-ключ Яндекса, Folder ID или у ключа нет роли ai.languageModels.user'
+      'Неверный API-ключ Яндекса, Folder ID, либо требуется повторный вход в аккаунт'
     );
   }
   if (status === 429) {
@@ -309,97 +260,6 @@ async function requestAliceContent(params: {
   return text;
 }
 
-interface OpenRouterPayload {
-  choices?: Array<{
-    message?: {
-      content?: string | Array<{ text?: string }>;
-    };
-  }>;
-  error?: {
-    message?: string;
-    code?: number | string;
-  };
-}
-
-function parseOpenRouterError(status: number, payload: OpenRouterPayload): string {
-  const rawMsg = payload.error?.message?.trim() ?? '';
-  if (status === 401 || status === 403) {
-    return 'Неверный API-ключ OpenRouter — проверьте ключ в Настройках';
-  }
-  if (status === 402) {
-    return 'Лимит аккаунта OpenRouter исчерпан — убедитесь, что используется бесплатный ключ';
-  }
-  if (status === 429) {
-    return 'Бесплатная модель OpenRouter временно перегружена — попробуйте через минуту или переключитесь на Алису AI';
-  }
-  if (status >= 500) {
-    return 'Бесплатные модели OpenRouter временно недоступны — повторите чуть позже или переключитесь на Алису AI';
-  }
-  return rawMsg ? `Ошибка OpenRouter: ${rawMsg}` : `Ошибка OpenRouter (${status})`;
-}
-
-async function requestOpenRouterContent(params: {
-  apiKey: string;
-  prompt: string;
-  model?: string;
-  temperature?: number;
-  maxTokens?: number;
-}): Promise<string> {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://vlaaadkov-droid.github.io';
-
-  let response: Response;
-  try {
-    response = await fetch(OPENROUTER_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${params.apiKey}`,
-        'HTTP-Referer': origin,
-        'X-Title': 'Zayavki Tracker',
-      },
-      body: JSON.stringify({
-        model: params.model ?? DEFAULT_OPENROUTER_MODEL,
-        messages: [{ role: 'user', content: params.prompt }],
-        temperature: params.temperature ?? 0.3,
-        ...(params.maxTokens ? { max_tokens: params.maxTokens } : {}),
-      }),
-    });
-  } catch {
-    throw new Error(
-      'Не удалось подключиться к OpenRouter (проверьте интернет-соединение)'
-    );
-  }
-
-  let payload: OpenRouterPayload = {};
-  try {
-    payload = (await response.json()) as OpenRouterPayload;
-  } catch {
-    payload = {};
-  }
-
-  if (!response.ok) {
-    throw new Error(parseOpenRouterError(response.status, payload));
-  }
-
-  const rawContent = payload.choices?.[0]?.message?.content;
-  const joined = Array.isArray(rawContent)
-    ? rawContent.map((part) => part.text ?? '').join('')
-    : typeof rawContent === 'string'
-      ? rawContent
-      : '';
-
-  const text = stripThinkingBlocks(joined);
-  if (!text) {
-    throw new Error(
-      'Бесплатный ИИ не вернул текст — попробуйте переформулировать задачу или переключиться на Алису AI'
-    );
-  }
-  return text;
-}
-
 export async function testAliceApiKey(config: {
   apiKey: string;
   folderId: string;
@@ -422,29 +282,9 @@ export async function testAliceApiKey(config: {
   });
 }
 
-export async function testOpenRouterApiKey(
-  apiKey: string,
-  model = DEFAULT_OPENROUTER_MODEL
-): Promise<void> {
-  const trimmed = apiKey.trim();
-  if (!trimmed) {
-    throw new Error('Введите API-ключ OpenRouter');
-  }
-  await requestOpenRouterContent({
-    apiKey: trimmed,
-    prompt: 'Ответь одним словом: ОК',
-    model,
-    temperature: 0,
-    maxTokens: 16,
-  });
-}
-
 export async function improveEmailDraft(params: {
-  provider?: AiProvider;
-  apiKey?: string;
   aliceConfig?: { apiKey: string; folderId: string };
   aliceProxyUrl?: string;
-  model?: string;
   recipientType: 'director' | 'supply';
   subject: string;
   body: string;
@@ -456,97 +296,23 @@ export async function improveEmailDraft(params: {
     throw new Error('Сначала введите текст письма');
   }
 
-  const prompt = buildEmailImprovePrompt(params);
-  const activeProvider = params.provider ?? getSelectedAiProvider();
-
-  if (activeProvider === 'alice') {
-    const resolvedAlice = params.aliceConfig ?? getAliceConfig();
-    const apiKey = resolvedAlice.apiKey.trim();
-    const folderId = resolvedAlice.folderId.trim();
-    if (!apiKey || !folderId) {
-      throw new Error(
-        'Сначала заполните Folder ID и API-ключ Алисы AI в Настройках (шестерёнка в правом верхнем углу)'
-      );
-    }
-    return requestAliceContent({
-      apiKey,
-      folderId,
-      prompt,
-      temperature: 0.3,
-      proxyUrl: params.aliceProxyUrl,
-    });
-  }
-
-  const openRouterKey = (params.apiKey ?? getOpenRouterApiKey()).trim();
-  if (!openRouterKey) {
+  const resolvedAlice = params.aliceConfig ?? getAliceConfig();
+  const apiKey = resolvedAlice.apiKey.trim();
+  const folderId = resolvedAlice.folderId.trim();
+  if (!apiKey || !folderId) {
     throw new Error(
-      'Сначала укажите бесплатный API-ключ OpenRouter (DeepSeek) в Настройках (шестерёнка в правом верхнем углу)'
+      'Сначала укажите собственные Folder ID и API-ключ Алисы AI в Настройках (шестерёнка в правом верхнем углу)'
     );
   }
 
-  return requestOpenRouterContent({
-    apiKey: openRouterKey,
+  const prompt = buildEmailImprovePrompt(params);
+  return requestAliceContent({
+    apiKey,
+    folderId,
     prompt,
-    model: params.model ?? DEFAULT_OPENROUTER_MODEL,
     temperature: 0.3,
+    proxyUrl: params.aliceProxyUrl,
   });
-}
-
-async function requestConfiguredAiText(
-  prompt: string,
-  options?: {
-    temperature?: number;
-    maxTokens?: number;
-    provider?: AiProvider;
-    aliceProxyUrl?: string;
-    model?: string;
-  }
-): Promise<{ text: string; provider: AiProvider }> {
-  const preferred = options?.provider ?? getSelectedAiProvider();
-  const candidates: AiProvider[] =
-    preferred === 'alice' ? ['alice', 'openrouter'] : ['openrouter', 'alice'];
-
-  const alice = getAliceConfig();
-  const openRouterKey = getOpenRouterApiKey();
-
-  const available = candidates.filter((p) =>
-    p === 'alice' ? Boolean(alice.apiKey && alice.folderId) : Boolean(openRouterKey)
-  );
-
-  if (available.length === 0) {
-    throw new Error('Не настроен ни один ИИ-ассистент в Настройках');
-  }
-
-  let lastError: unknown = null;
-  for (const provider of available) {
-    try {
-      if (provider === 'alice') {
-        const text = await requestAliceContent({
-          apiKey: alice.apiKey,
-          folderId: alice.folderId,
-          prompt,
-          temperature: options?.temperature ?? 0,
-          proxyUrl: options?.aliceProxyUrl,
-        });
-        return { text, provider };
-      }
-
-      const text = await requestOpenRouterContent({
-        apiKey: openRouterKey,
-        prompt,
-        model: options?.model ?? DEFAULT_OPENROUTER_MODEL,
-        temperature: options?.temperature ?? 0,
-        maxTokens: options?.maxTokens,
-      });
-      return { text, provider };
-    } catch (err) {
-      lastError = err;
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error('Не удалось выполнить запрос к ИИ');
 }
 
 export async function classifyCatalogItemsWithAi(
@@ -559,13 +325,19 @@ export async function classifyCatalogItemsWithAi(
   }>,
   allowedCategories: readonly string[],
   options?: {
-    provider?: AiProvider;
+    aliceConfig?: { apiKey: string; folderId: string };
     aliceProxyUrl?: string;
-    model?: string;
   }
 ): Promise<{ categoriesById: Record<string, string>; provider: AiProvider }> {
   if (items.length === 0) {
-    return { categoriesById: {}, provider: options?.provider ?? getSelectedAiProvider() };
+    return { categoriesById: {}, provider: 'alice' };
+  }
+
+  const resolvedAlice = options?.aliceConfig ?? getAliceConfig();
+  const apiKey = resolvedAlice.apiKey.trim();
+  const folderId = resolvedAlice.folderId.trim();
+  if (!apiKey || !folderId) {
+    throw new Error('Алиса AI не настроена в профиле пользователя');
   }
 
   const compactItems = items.map((item) => ({
@@ -598,30 +370,30 @@ export async function classifyCatalogItemsWithAi(
     JSON.stringify(compactItems),
   ].join('\n');
 
-  const { text, provider } = await requestConfiguredAiText(prompt, {
+  const rawText = await requestAliceContent({
+    apiKey,
+    folderId,
+    prompt,
     temperature: 0,
-    maxTokens: 1000,
-    provider: options?.provider,
-    aliceProxyUrl: options?.aliceProxyUrl,
-    model: options?.model,
+    proxyUrl: options?.aliceProxyUrl,
   });
 
-  const cleaned = stripThinkingBlocks(text);
+  const cleaned = stripThinkingBlocks(rawText);
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start < 0 || end <= start) {
-    throw new Error('ИИ вернул некорректный ответ при классификации каталога');
+    throw new Error('Алиса AI вернула некорректный ответ при классификации каталога');
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(cleaned.slice(start, end + 1));
   } catch {
-    throw new Error('Не удалось разобрать JSON-ответ ИИ для каталога');
+    throw new Error('Не удалось разобрать JSON-ответ Алисы AI для каталога');
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { categoriesById: {}, provider };
+    return { categoriesById: {}, provider: 'alice' };
   }
 
   const allowedSet = new Set(allowedCategories);
@@ -635,5 +407,5 @@ export async function classifyCatalogItemsWithAi(
     }
   }
 
-  return { categoriesById, provider };
+  return { categoriesById, provider: 'alice' };
 }
