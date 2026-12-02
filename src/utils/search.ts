@@ -15,11 +15,17 @@ export function searchRequests(requests: ProcurementRequest[], rawQuery: string)
   const matches: SearchMatch[] = [];
 
   for (const request of requests) {
+    const invoicesText = (request.invoices ?? []).flatMap((inv) => [
+      inv.number,
+      inv.supplier,
+      inv.fileName ?? '',
+    ]);
     const headerText = [
       request.id,
       request.title,
       request.invoiceNumber ?? '',
       request.notes,
+      ...invoicesText,
     ]
       .join(' ')
       .toLowerCase();

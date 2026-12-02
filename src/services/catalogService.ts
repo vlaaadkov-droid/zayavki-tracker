@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogItem, ProcurementRequest, RequestItem } from '../types/procurement';
 import { createUuid, roundMoney } from '../utils/formatters';
 import { classifyCatalogItemsWithAi, hasAnyAiApiKey, type AiProvider } from './aiEmailService';
+import { readOfflineCatalogCache, saveOfflineCatalogCache } from './offlineCache';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export const CATALOG_STORAGE_KEY = 'procurement_catalog_v1';
@@ -99,6 +100,15 @@ export function inferCatalogCategory(
 }
 
 function normalizeCatalogItem(raw: Partial<CatalogItem>): CatalogItem {
+  const prevPriceRaw = Number(raw.previousPrice);
+  const previousPrice =
+    raw.previousPrice !== undefined &&
+    raw.previousPrice !== null &&
+    Number.isFinite(prevPriceRaw) &&
+    prevPriceRaw > 0
+      ? roundMoney(prevPriceRaw)
+      : undefined;
+
   return {
     id: raw.id || createUuid(),
     dedupeKey: raw.dedupeKey || `name:${normalizeTextKey(raw.name ?? '')}`,
@@ -111,6 +121,7 @@ function normalizeCatalogItem(raw: Partial<CatalogItem>): CatalogItem {
     article: raw.article ? String(raw.article) : '',
     link: raw.link ?? '',
     lastPrice: Number.isFinite(Number(raw.lastPrice)) ? roundMoney(Number(raw.lastPrice)) : 0,
+    previousPrice,
     priority: raw.priority || 'Обычный',
     usageCount: Math.max(1, Number(raw.usageCount) || 1),
     totalQuantityOrdered: Number.isFinite(Number(raw.totalQuantityOrdered))
@@ -151,6 +162,13 @@ function mergeIntoCatalogList(
       const isNewer = Date.parse(orderedAt) >= Date.parse(prev.lastOrderedAt);
       const nextCategory =
         !prev.category || prev.category === 'Прочее' ? inferredCategory : prev.category;
+      const shouldUpdatePrice = price > 0 && isNewer;
+      const nextLastPrice = shouldUpdatePrice ? price : prev.lastPrice || price;
+      const nextPreviousPrice =
+        shouldUpdatePrice && prev.lastPrice > 0 && price !== prev.lastPrice
+          ? prev.lastPrice
+          : prev.previousPrice;
+
       byKey.set(key, {
         ...prev,
         category: nextCategory,
@@ -160,8 +178,9 @@ function mergeIntoCatalogList(
         manufacturer: prev.manufacturer || item.manufacturer,
         unit: prev.unit || item.unit || 'шт',
         article: prev.article || item.article,
-        link: (isNewer && item.link) ? item.link : prev.link || item.link,
-        lastPrice: price > 0 && isNewer ? price : prev.lastPrice || price,
+        link: isNewer && item.link ? item.link : prev.link || item.link,
+        lastPrice: nextLastPrice,
+        previousPrice: nextPreviousPrice,
         priority: prev.priority || item.priority || 'Обычный',
         usageCount: prev.usageCount + 1,
         totalQuantityOrdered: roundMoney(prev.totalQuantityOrdered + qty),
@@ -180,6 +199,7 @@ function mergeIntoCatalogList(
         article: item.article,
         link: item.link,
         lastPrice: price,
+        previousPrice: undefined,
         priority: item.priority || 'Обычный',
         usageCount: 1,
         totalQuantityOrdered: roundMoney(qty),
@@ -198,13 +218,106 @@ export interface AutoCategorizeResult {
   usedAiProvider?: AiProvider;
 }
 
+export interface MergeDuplicatesResult {
+  items: CatalogItem[];
+  mergedCount: number;
+  groupsMerged: number;
+}
+
+export interface LoadCatalogResult {
+  items: CatalogItem[];
+  fromOfflineCache: boolean;
+  cachedAt?: string;
+}
+
+function getFuzzyCatalogGroupKey(item: CatalogItem): string {
+  const cleanArticle = item.article.trim().toLowerCase().replace(/[^a-zа-яё0-9]/gi, '');
+  if (cleanArticle.length >= 4) {
+    return `art:${cleanArticle}`;
+  }
+  const cleanName = normalizeTextKey(item.name)
+    .replace(/[,.;:()"'«»/\\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const cleanModel = normalizeTextKey(item.model).replace(/\s+/g, '');
+  if (cleanModel) {
+    return `nm:${cleanName}|${cleanModel}`;
+  }
+  return `nm:${cleanName}`;
+}
+
+export function findCatalogDuplicateGroups(items: CatalogItem[]): CatalogItem[][] {
+  const buckets = new Map<string, CatalogItem[]>();
+  for (const item of items) {
+    const key = getFuzzyCatalogGroupKey(item);
+    const list = buckets.get(key);
+    if (list) {
+      list.push(item);
+    } else {
+      buckets.set(key, [item]);
+    }
+  }
+  return Array.from(buckets.values()).filter((group) => group.length > 1);
+}
+
+export function countCatalogDuplicates(items: CatalogItem[]): number {
+  return findCatalogDuplicateGroups(items).reduce((sum, group) => sum + (group.length - 1), 0);
+}
+
+function mergeCatalogDuplicateGroup(group: CatalogItem[]): {
+  keeper: CatalogItem;
+  removedIds: string[];
+} {
+  const sortedByUsage = group
+    .slice()
+    .sort((a, b) => b.usageCount - a.usageCount || Date.parse(b.lastOrderedAt) - Date.parse(a.lastOrderedAt));
+  const sortedByRecency = group
+    .slice()
+    .sort((a, b) => Date.parse(b.lastOrderedAt) - Date.parse(a.lastOrderedAt));
+
+  const primary = sortedByUsage[0];
+  const latest = sortedByRecency[0];
+  const olderWithPrice = sortedByRecency.find(
+    (entry) => entry.lastPrice > 0 && entry.lastPrice !== latest.lastPrice
+  );
+
+  const nonOtherCategory =
+    group.find((g) => g.category && g.category !== 'Прочее')?.category || primary.category;
+
+  const keeper: CatalogItem = {
+    ...primary,
+    category: nonOtherCategory,
+    name: group.reduce((best, cur) => (cur.name.length > best.length ? cur.name : best), primary.name),
+    specs: group.find((g) => Boolean(g.specs))?.specs ?? primary.specs,
+    model: group.find((g) => Boolean(g.model))?.model ?? primary.model,
+    manufacturer: group.find((g) => Boolean(g.manufacturer))?.manufacturer ?? primary.manufacturer,
+    article: group.find((g) => Boolean(g.article))?.article ?? primary.article,
+    link: latest.link || group.find((g) => Boolean(g.link))?.link || '',
+    lastPrice: latest.lastPrice > 0 ? latest.lastPrice : primary.lastPrice,
+    previousPrice:
+      olderWithPrice?.lastPrice ??
+      group.find((g) => (g.previousPrice ?? 0) > 0)?.previousPrice,
+    usageCount: group.reduce((sum, g) => sum + g.usageCount, 0),
+    totalQuantityOrdered: roundMoney(group.reduce((sum, g) => sum + g.totalQuantityOrdered, 0)),
+    lastOrderedAt: latest.lastOrderedAt,
+    favorite: group.some((g) => g.favorite),
+  };
+
+  return {
+    keeper,
+    removedIds: group.filter((g) => g.id !== keeper.id).map((g) => g.id),
+  };
+}
+
 export interface CatalogAdapter {
   getAll(): Promise<CatalogItem[]>;
+  getAllWithMeta(): Promise<LoadCatalogResult>;
   upsertFromItems(items: RequestItem[], orderedAt?: string): Promise<CatalogItem[]>;
   update(item: CatalogItem): Promise<CatalogItem>;
   delete(id: string): Promise<void>;
   syncFromRequests(requests: ProcurementRequest[]): Promise<CatalogItem[]>;
   autoCategorizeAll(options?: { useAi?: boolean }): Promise<AutoCategorizeResult>;
+  mergeDuplicates(): Promise<MergeDuplicatesResult>;
 }
 
 async function buildAutoCategorizedCatalog(
@@ -270,6 +383,11 @@ function writeLocalCatalog(items: CatalogItem[]): void {
 export class LocalCatalogAdapter implements CatalogAdapter {
   async getAll(): Promise<CatalogItem[]> {
     return readLocalCatalog().sort((a, b) => b.usageCount - a.usageCount);
+  }
+
+  async getAllWithMeta(): Promise<LoadCatalogResult> {
+    const items = await this.getAll();
+    return { items, fromOfflineCache: false };
   }
 
   async upsertFromItems(
@@ -339,6 +457,30 @@ export class LocalCatalogAdapter implements CatalogAdapter {
     }
     return { items: next, updatedCount: changed.length, usedAiProvider };
   }
+
+  async mergeDuplicates(): Promise<MergeDuplicatesResult> {
+    const list = readLocalCatalog().sort((a, b) => b.usageCount - a.usageCount);
+    const groups = findCatalogDuplicateGroups(list);
+    if (groups.length === 0) {
+      return { items: list, mergedCount: 0, groupsMerged: 0 };
+    }
+
+    const replacements = new Map<string, CatalogItem>();
+    const toRemove = new Set<string>();
+    for (const group of groups) {
+      const { keeper, removedIds } = mergeCatalogDuplicateGroup(group);
+      replacements.set(keeper.id, keeper);
+      for (const id of removedIds) toRemove.add(id);
+    }
+
+    const next = list
+      .filter((item) => !toRemove.has(item.id))
+      .map((item) => replacements.get(item.id) ?? item)
+      .sort((a, b) => b.usageCount - a.usageCount);
+
+    writeLocalCatalog(next);
+    return { items: next, mergedCount: toRemove.size, groupsMerged: groups.length };
+  }
 }
 
 interface DbCatalogRow {
@@ -354,11 +496,26 @@ interface DbCatalogRow {
   article: string;
   link: string;
   last_price: number | string;
+  previous_price?: number | string | null;
   priority: string;
   usage_count: number;
   total_quantity_ordered: number | string;
   last_ordered_at: string;
   favorite: boolean;
+}
+
+function isCatalogNetworkError(message: string): boolean {
+  const lower = message.toLowerCase();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  return (
+    lower.includes('failed to fetch') ||
+    lower.includes('network') ||
+    lower.includes('fetch') ||
+    lower.includes('offline') ||
+    lower.includes('load failed')
+  );
 }
 
 export class SupabaseCatalogAdapter implements CatalogAdapter {
@@ -389,6 +546,10 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
       article: row.article,
       link: row.link,
       lastPrice: Number(row.last_price),
+      previousPrice:
+        row.previous_price !== undefined && row.previous_price !== null
+          ? Number(row.previous_price)
+          : undefined,
       priority: row.priority,
       usageCount: row.usage_count,
       totalQuantityOrdered: Number(row.total_quantity_ordered),
@@ -411,6 +572,7 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
       article: item.article,
       link: item.link,
       last_price: item.lastPrice,
+      previous_price: item.previousPrice ?? null,
       priority: item.priority,
       usage_count: item.usageCount,
       total_quantity_ordered: item.totalQuantityOrdered,
@@ -419,14 +581,39 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     };
   }
 
-  async getAll(): Promise<CatalogItem[]> {
-    const { data, error } = await this.client
-      .from('catalog_items')
-      .select('*')
-      .order('usage_count', { ascending: false });
+  async getAllWithMeta(): Promise<LoadCatalogResult> {
+    const userId = await getCurrentUserId();
+    try {
+      const { data, error } = await this.client
+        .from('catalog_items')
+        .select('*')
+        .order('usage_count', { ascending: false });
 
-    if (error) throw new Error(`Supabase catalog: ${error.message}`);
-    return ((data ?? []) as DbCatalogRow[]).map((row) => this.mapFromDb(row));
+      if (error) throw new Error(error.message);
+      const items = ((data ?? []) as DbCatalogRow[]).map((row) => this.mapFromDb(row));
+      if (userId) {
+        saveOfflineCatalogCache(userId, items);
+      }
+      return { items, fromOfflineCache: false };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (userId && isCatalogNetworkError(msg)) {
+        const cached = readOfflineCatalogCache(userId);
+        if (cached) {
+          return {
+            items: cached.data.map((c) => normalizeCatalogItem(c)),
+            fromOfflineCache: true,
+            cachedAt: cached.cachedAt,
+          };
+        }
+      }
+      throw new Error(`Supabase catalog: ${msg}`);
+    }
+  }
+
+  async getAll(): Promise<CatalogItem[]> {
+    const res = await this.getAllWithMeta();
+    return res.items;
   }
 
   async upsertFromItems(
@@ -518,6 +705,52 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
       if (error) throw new Error(`Supabase catalog: ${error.message}`);
     }
     return { items: next, updatedCount: changed.length, usedAiProvider };
+  }
+
+  async mergeDuplicates(): Promise<MergeDuplicatesResult> {
+    const userId = await this.requireUserId();
+    const list = await this.getAll();
+    const groups = findCatalogDuplicateGroups(list);
+    if (groups.length === 0) {
+      return { items: list, mergedCount: 0, groupsMerged: 0 };
+    }
+
+    const keepers: CatalogItem[] = [];
+    const removedIds: string[] = [];
+    const replacementMap = new Map<string, CatalogItem>();
+
+    for (const group of groups) {
+      const { keeper, removedIds: ids } = mergeCatalogDuplicateGroup(group);
+      keepers.push(keeper);
+      replacementMap.set(keeper.id, keeper);
+      removedIds.push(...ids);
+    }
+
+    if (removedIds.length > 0) {
+      const { error: delErr } = await this.client
+        .from('catalog_items')
+        .delete()
+        .in('id', removedIds)
+        .eq('user_id', userId);
+      if (delErr) throw new Error(`Supabase catalog: ${delErr.message}`);
+    }
+
+    if (keepers.length > 0) {
+      const { error: upErr } = await this.client
+        .from('catalog_items')
+        .upsert(keepers.map((k) => this.mapToDb(k, userId)), {
+          onConflict: 'user_id,dedupe_key',
+        });
+      if (upErr) throw new Error(`Supabase catalog: ${upErr.message}`);
+    }
+
+    const removeSet = new Set(removedIds);
+    const next = list
+      .filter((item) => !removeSet.has(item.id))
+      .map((item) => replacementMap.get(item.id) ?? item)
+      .sort((a, b) => b.usageCount - a.usageCount);
+
+    return { items: next, mergedCount: removedIds.length, groupsMerged: groups.length };
   }
 }
 

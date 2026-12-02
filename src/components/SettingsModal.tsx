@@ -10,8 +10,10 @@ import {
   HardDrive,
   Loader2,
   LogOut,
+  Send,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -29,9 +31,14 @@ import {
   testOpenRouterApiKey,
 } from '../services/aiEmailService';
 import type { UserCloudSettings } from '../services/userSettingsService';
-import type { StorageMode } from '../types/procurement';
+import type { StorageMode, WorkspacePreferences } from '../types/procurement';
+import {
+  DEFAULT_WORKSPACE_PREFERENCES,
+  getWorkspacePreferences,
+  normalizeWorkspacePreferences,
+} from '../utils/workspacePrefs';
 
-export type SettingsTab = 'ai' | 'storage';
+export type SettingsTab = 'ai' | 'profile' | 'storage';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -41,6 +48,7 @@ interface SettingsModalProps {
   requestsCount: number;
   localBackupCount: number;
   userEmail?: string | null;
+  workspacePrefs?: WorkspacePreferences;
   onSignOut?: () => Promise<void>;
   onCloudSettingsChange?: (patch: Partial<UserCloudSettings>) => void;
   onExportJson: () => void;
@@ -59,6 +67,7 @@ export function SettingsModal({
   requestsCount,
   localBackupCount,
   userEmail,
+  workspacePrefs,
   onSignOut,
   onCloudSettingsChange,
   onExportJson,
@@ -91,6 +100,10 @@ export function SettingsModal({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
 
+  const [prefsDraft, setPrefsDraft] = useState<WorkspacePreferences>(
+    DEFAULT_WORKSPACE_PREFERENCES
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const savedOpenRouter = getOpenRouterApiKey();
@@ -105,7 +118,10 @@ export function SettingsModal({
     setHasSavedAlice(hasAliceConfig());
     setShowAliceKey(false);
     setAliceTestResult(null);
-  }, [isOpen, initialTab]);
+    setPrefsDraft(
+      normalizeWorkspacePreferences(workspacePrefs ?? getWorkspacePreferences())
+    );
+  }, [isOpen, initialTab, workspacePrefs]);
 
   if (!isOpen) return null;
 
@@ -233,6 +249,18 @@ export function SettingsModal({
     }
   };
 
+  const handleSaveWorkspacePrefs = () => {
+    const clean = normalizeWorkspacePreferences(prefsDraft);
+    setPrefsDraft(clean);
+    onCloudSettingsChange?.(clean);
+    onNotify?.(
+      userEmail
+        ? 'Настройки профиля, SLA и Telegram сохранены и синхронизированы'
+        : 'Настройки профиля и SLA сохранены в этом браузере',
+      'success'
+    );
+  };
+
   return (
     <div
       onClick={(e) => {
@@ -259,11 +287,11 @@ export function SettingsModal({
         </div>
 
         <div className="shrink-0 px-5 pt-3.5 pb-2">
-          <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+          <div className="grid grid-cols-3 gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
               onClick={() => setActiveTab('ai')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
                 activeTab === 'ai'
                   ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                   : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -274,15 +302,28 @@ export function SettingsModal({
               {(hasSavedOpenRouter || hasSavedAlice) && (
                 <span
                   title="Ключ сохранён"
-                  className="h-2 w-2 rounded-full bg-[#34C759] dark:bg-[#30D158]"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
                 />
               )}
             </button>
 
             <button
               type="button"
+              onClick={() => setActiveTab('profile')}
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
+                activeTab === 'profile'
+                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <span>Профиль и SLA</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('storage')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-none transition ${
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
                 activeTab === 'storage'
                   ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                   : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -293,11 +334,11 @@ export function SettingsModal({
               ) : (
                 <HardDrive className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>Хранилище и бэкап</span>
+              <span>Бэкап</span>
               {storageMode === 'supabase' && localBackupCount > 0 && (
                 <span
                   title={`Есть ${localBackupCount} локальных заявок для переноса`}
-                  className="h-2 w-2 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]"
                 />
               )}
             </button>
@@ -589,6 +630,232 @@ export function SettingsModal({
                   </a>
                 </div>
               </div>
+            </>
+          ) : activeTab === 'profile' ? (
+            <>
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div>
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Имена в статусах и обращениях писем
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    Подставляются в карточки статусов, напоминания и шаблоны писем вместо шаблонных имён.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Снабженец (в статусе)
+                    </label>
+                    <input
+                      type="text"
+                      value={prefsDraft.supplyName}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({ ...p, supplyName: e.target.value }))
+                      }
+                      placeholder="Антон"
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Обращение к снабженцу в письме
+                    </label>
+                    <input
+                      type="text"
+                      value={prefsDraft.supplyGreeting}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({ ...p, supplyGreeting: e.target.value }))
+                      }
+                      placeholder="Антон"
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Согласующий (в статусе)
+                    </label>
+                    <input
+                      type="text"
+                      value={prefsDraft.directorName}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({ ...p, directorName: e.target.value }))
+                      }
+                      placeholder="Руководитель"
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Обращение к руководителю в письме
+                    </label>
+                    <input
+                      type="text"
+                      value={prefsDraft.directorGreeting}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({ ...p, directorGreeting: e.target.value }))
+                      }
+                      placeholder="Сергей Александрович"
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Пороги просрочки (SLA, дней)
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  <span>Этап</span>
+                  <span>Жёлтый (&gt; дн.)</span>
+                  <span>Красный (&gt; дн.)</span>
+                </div>
+
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Ждёт счёт</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaWaitingInvoiceWarn}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaWaitingInvoiceWarn: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaWaitingInvoiceDanger}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaWaitingInvoiceDanger: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Согласование</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaWaitingApprovalWarn}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaWaitingApprovalWarn: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaWaitingApprovalDanger}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaWaitingApprovalDanger: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">В пути (без даты)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaInDeliveryWarn}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaInDeliveryWarn: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={prefsDraft.slaInDeliveryDanger}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({
+                        ...p,
+                        slaInDeliveryDanger: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="rounded-xl border border-slate-900/[0.14] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    <Send className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                    <span>Утренний дайджест в Telegram (08:30 пн–пт)</span>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    <input
+                      type="checkbox"
+                      checked={prefsDraft.telegramDigestEnabled}
+                      onChange={(e) =>
+                        setPrefsDraft((p) => ({
+                          ...p,
+                          telegramDigestEnabled: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-[#0062CC]"
+                    />
+                    <span>Включён</span>
+                  </label>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    Telegram Chat ID (можно узнать у @userinfobot)
+                  </label>
+                  <input
+                    type="text"
+                    value={prefsDraft.telegramChatId}
+                    onChange={(e) =>
+                      setPrefsDraft((p) => ({ ...p, telegramChatId: e.target.value }))
+                    }
+                    placeholder="Напр. 123456789"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  Для автоотправки через GitHub Actions добавьте секреты{' '}
+                  <code className="font-mono">TELEGRAM_BOT_TOKEN</code> и{' '}
+                  <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> в настройках репозитория.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveWorkspacePrefs}
+                className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-4 text-xs"
+              >
+                <span>Сохранить настройки профиля и SLA</span>
+              </button>
             </>
           ) : (
             <>

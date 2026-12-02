@@ -14,16 +14,22 @@ export interface StoredInvoiceRecord {
   blob: Blob;
 }
 
-function sanitizeRequestId(requestId: string): string {
-  return requestId.replace(/[^A-Za-z0-9._-]/g, '_');
+function sanitizeSegment(segment: string): string {
+  return segment.replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-function getUserObjectPath(userId: string, requestId: string): string {
-  return `${userId}/${sanitizeRequestId(requestId)}/invoice.pdf`;
+function getIndexedDbKey(requestId: string, invoiceId?: string): string {
+  const reqKey = sanitizeSegment(requestId);
+  return invoiceId ? `${reqKey}:${sanitizeSegment(invoiceId)}` : reqKey;
 }
 
-function getLegacyObjectPath(requestId: string): string {
-  return `${sanitizeRequestId(requestId)}/invoice.pdf`;
+export function buildUserInvoiceStoragePath(
+  userId: string,
+  requestId: string,
+  invoiceId?: string
+): string {
+  const filePart = invoiceId ? sanitizeSegment(invoiceId) : 'invoice';
+  return `${userId}/${sanitizeSegment(requestId)}/${filePart}.pdf`;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -45,11 +51,14 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function saveLocalInvoiceFile(requestId: string, file: File): Promise<void> {
+async function saveLocalInvoiceFile(
+  storageKey: string,
+  file: File
+): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const db = await openDatabase();
   const record: StoredInvoiceRecord = {
-    requestId,
+    requestId: storageKey,
     fileName: file.name,
     mimeType: file.type || 'application/pdf',
     size: file.size,
@@ -66,8 +75,12 @@ async function saveLocalInvoiceFile(requestId: string, file: File): Promise<void
   db.close();
 }
 
-export async function saveInvoiceFile(requestId: string, file: File): Promise<void> {
-  await saveLocalInvoiceFile(requestId, file);
+export async function saveInvoiceFile(
+  requestId: string,
+  file: File,
+  invoiceId?: string
+): Promise<string | undefined> {
+  await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId), file);
 
   if (supabaseClient) {
     const userId = await getCurrentUserId();
@@ -75,9 +88,10 @@ export async function saveInvoiceFile(requestId: string, file: File): Promise<vo
       throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');
     }
 
+    const objectPath = buildUserInvoiceStoragePath(userId, requestId, invoiceId);
     const { error } = await supabaseClient.storage
       .from(SUPABASE_BUCKET)
-      .upload(getUserObjectPath(userId, requestId), file, {
+      .upload(objectPath, file, {
         upsert: true,
         contentType: file.type || 'application/pdf',
       });
@@ -87,29 +101,52 @@ export async function saveInvoiceFile(requestId: string, file: File): Promise<vo
         `Файл сохранён локально, но облако Supabase Storage вернуло ошибку: ${error.message}`
       );
     }
+    return objectPath;
   }
+  return undefined;
 }
 
-export async function getInvoiceFile(requestId: string): Promise<StoredInvoiceRecord | null> {
+export async function getInvoiceFile(
+  requestId: string,
+  invoiceId?: string
+): Promise<StoredInvoiceRecord | null> {
   if (typeof indexedDB === 'undefined') return null;
   const db = await openDatabase();
 
-  const record = await new Promise<StoredInvoiceRecord | null>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const req = tx.objectStore(STORE_NAME).get(requestId);
-    req.onsuccess = () => resolve((req.result as StoredInvoiceRecord | undefined) ?? null);
-    req.onerror = () => reject(req.error ?? new Error('Ошибка чтения файла счёта'));
-  });
+  const keys = invoiceId
+    ? [getIndexedDbKey(requestId, invoiceId), getIndexedDbKey(requestId)]
+    : [getIndexedDbKey(requestId)];
+
+  let found: StoredInvoiceRecord | null = null;
+  for (const key of keys) {
+    const record = await new Promise<StoredInvoiceRecord | null>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve((req.result as StoredInvoiceRecord | undefined) ?? null);
+      req.onerror = () => reject(req.error ?? new Error('Ошибка чтения файла счёта'));
+    });
+    if (record) {
+      found = record;
+      break;
+    }
+  }
   db.close();
-  return record;
+  return found;
 }
 
-export async function deleteInvoiceFile(requestId: string): Promise<void> {
+export async function deleteInvoiceFile(
+  requestId: string,
+  invoiceId?: string,
+  explicitStoragePath?: string
+): Promise<void> {
   if (typeof indexedDB !== 'undefined') {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(requestId);
+      tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId, invoiceId));
+      if (!invoiceId) {
+        tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId));
+      }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Ошибка удаления файла счёта'));
     });
@@ -118,11 +155,14 @@ export async function deleteInvoiceFile(requestId: string): Promise<void> {
 
   if (supabaseClient) {
     const userId = await getCurrentUserId();
-    const paths = [getLegacyObjectPath(requestId)];
-    if (userId) {
-      paths.unshift(getUserObjectPath(userId, requestId));
+    if (!userId) return;
+
+    const paths = new Set<string>();
+    if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
+      paths.add(explicitStoragePath);
     }
-    await supabaseClient.storage.from(SUPABASE_BUCKET).remove(paths);
+    paths.add(buildUserInvoiceStoragePath(userId, requestId, invoiceId));
+    await supabaseClient.storage.from(SUPABASE_BUCKET).remove(Array.from(paths));
   }
 }
 
@@ -137,7 +177,11 @@ function navigateOpenedTab(previewTab: Window | null, targetUrl: string): void {
   }
 }
 
-export async function openInvoiceFileInNewTab(requestId: string): Promise<boolean> {
+export async function openInvoiceFileInNewTab(
+  requestId: string,
+  invoiceId?: string,
+  explicitStoragePath?: string
+): Promise<boolean> {
   // Синхронное открытие пустой вкладки до await: защита от блокировки popup в Safari на iPhone и Chrome на Android
   const previewTab =
     typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
@@ -148,23 +192,30 @@ export async function openInvoiceFileInNewTab(requestId: string): Promise<boolea
   try {
     if (supabaseClient) {
       const userId = await getCurrentUserId();
-      const candidates = userId
-        ? [getUserObjectPath(userId, requestId), getLegacyObjectPath(requestId)]
-        : [getLegacyObjectPath(requestId)];
+      if (userId) {
+        const candidates = new Set<string>();
+        if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
+          candidates.add(explicitStoragePath);
+        }
+        if (invoiceId) {
+          candidates.add(buildUserInvoiceStoragePath(userId, requestId, invoiceId));
+        }
+        candidates.add(buildUserInvoiceStoragePath(userId, requestId));
 
-      for (const objectPath of candidates) {
-        const { data, error } = await supabaseClient.storage
-          .from(SUPABASE_BUCKET)
-          .createSignedUrl(objectPath, 300);
+        for (const objectPath of candidates) {
+          const { data, error } = await supabaseClient.storage
+            .from(SUPABASE_BUCKET)
+            .createSignedUrl(objectPath, 300);
 
-        if (!error && data?.signedUrl) {
-          navigateOpenedTab(previewTab, data.signedUrl);
-          return true;
+          if (!error && data?.signedUrl) {
+            navigateOpenedTab(previewTab, data.signedUrl);
+            return true;
+          }
         }
       }
     }
 
-    const record = await getInvoiceFile(requestId);
+    const record = await getInvoiceFile(requestId, invoiceId);
     if (record) {
       const url = URL.createObjectURL(record.blob);
       navigateOpenedTab(previewTab, url);

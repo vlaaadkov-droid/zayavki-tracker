@@ -1,0 +1,638 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { InspectedWorkbook } from '../services/excelParser';
+import {
+  deleteInvoiceFile,
+  openInvoiceFileInNewTab,
+  saveInvoiceFile,
+} from '../services/invoiceFileStore';
+import {
+  applyItemReceiptToggle,
+  applyItemReceivedQuantity,
+  applyToggleAllItemsReceived,
+  changeRequestStatus,
+  exportRequestsJson,
+  getLocalStorageRequestsCount,
+  migrateLocalStorageToSupabase,
+  normalizeRequest,
+  parseRequestsJson,
+  storageService,
+} from '../services/storageService';
+import type {
+  ProcurementRequest,
+  RequestInvoice,
+  RequestItem,
+  RequestStatus,
+} from '../types/procurement';
+import { buildDemoRequests } from '../utils/demoData';
+import { computeItemsTotal, createUuid, formatCurrency } from '../utils/formatters';
+
+interface UseRequestsOptions {
+  onShowToast: (
+    message: string,
+    tone?: 'info' | 'success' | 'error',
+    action?: { label: string; onClick: () => void },
+    durationMs?: number
+  ) => void;
+  onUpsertCatalogFromItems: (items: RequestItem[], createdAt?: string) => Promise<void>;
+  onSyncCatalogFromRequests: (requests: ProcurementRequest[]) => Promise<void>;
+  onAfterExcelImport?: () => void;
+  onReloadAll: () => Promise<void>;
+}
+
+export function useRequests({
+  onShowToast,
+  onUpsertCatalogFromItems,
+  onSyncCatalogFromRequests,
+  onAfterExcelImport,
+  onReloadAll,
+}: UseRequestsOptions) {
+  const [requests, setRequests] = useState<ProcurementRequest[]>([]);
+  const [isLoadingRequests, setIsLoadingRequests] = useState(true);
+  const [offlineRequestsInfo, setOfflineRequestsInfo] = useState<{
+    active: boolean;
+    cachedAt?: string;
+  }>({ active: false });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [isParsingExcel, setIsParsingExcel] = useState(false);
+  const [isParsingInvoice, setIsParsingInvoice] = useState(false);
+  const [invoicePromptRequestId, setInvoicePromptRequestId] = useState<string | null>(null);
+  const [invoiceParseWarning, setInvoiceParseWarning] = useState<{
+    requestId: string;
+    text: string;
+  } | null>(null);
+  const [inspectedWorkbook, setInspectedWorkbook] = useState<InspectedWorkbook | null>(null);
+
+  // Ревизии для защиты от race condition при быстром наборе текста в полях заявки
+  const metaRevisionRef = useRef<Map<string, number>>(new Map());
+
+  const selectedRequest = useMemo(
+    () => requests.find((r) => r.id === selectedId) ?? null,
+    [requests, selectedId]
+  );
+
+  const loadRequests = useCallback(async () => {
+    setIsLoadingRequests(true);
+    try {
+      const result = await storageService.getAllWithMeta();
+      setRequests(result.requests);
+      setOfflineRequestsInfo({
+        active: result.fromOfflineCache,
+        cachedAt: result.cachedAt,
+      });
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Ошибка загрузки заявок',
+        'error'
+      );
+    } finally {
+      setIsLoadingRequests(false);
+    }
+  }, [onShowToast]);
+
+  const resetRequestsState = useCallback(() => {
+    setRequests([]);
+    setSelectedId(null);
+    setOfflineRequestsInfo({ active: false });
+    setIsLoadingRequests(false);
+  }, []);
+
+  const handleUpdateRequestMeta = useCallback(
+    async (updated: ProcurementRequest) => {
+      const rev = (metaRevisionRef.current.get(updated.id) ?? 0) + 1;
+      metaRevisionRef.current.set(updated.id, rev);
+
+      const normalizedLocal = normalizeRequest(updated);
+      setRequests((prev) => prev.map((r) => (r.id === updated.id ? normalizedLocal : r)));
+
+      try {
+        const saved = await storageService.updateMeta(normalizedLocal);
+        if (metaRevisionRef.current.get(updated.id) === rev) {
+          setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+        }
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка сохранения', 'error');
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleUpdateRequest = useCallback(
+    async (updated: ProcurementRequest) => {
+      const rev = (metaRevisionRef.current.get(updated.id) ?? 0) + 1;
+      metaRevisionRef.current.set(updated.id, rev);
+
+      const normalizedLocal = normalizeRequest(updated);
+      setRequests((prev) => prev.map((r) => (r.id === updated.id ? normalizedLocal : r)));
+      try {
+        const saved = await storageService.update(normalizedLocal);
+        if (metaRevisionRef.current.get(updated.id) === rev) {
+          setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+        }
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка сохранения', 'error');
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleSyncRequestInvoices = useCallback(
+    async (request: ProcurementRequest, nextInvoices: RequestInvoice[]) => {
+      const rev = (metaRevisionRef.current.get(request.id) ?? 0) + 1;
+      metaRevisionRef.current.set(request.id, rev);
+
+      const draft = normalizeRequest({
+        ...request,
+        invoices: nextInvoices,
+      });
+      setRequests((prev) => prev.map((r) => (r.id === request.id ? draft : r)));
+
+      try {
+        const saved = await storageService.syncInvoices(draft);
+        if (metaRevisionRef.current.get(request.id) === rev) {
+          setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+        }
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Ошибка сохранения счёта',
+          'error'
+        );
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleAttachInvoiceFile = useCallback(
+    async (request: ProcurementRequest, file: File, targetInvoiceId?: string) => {
+      setIsParsingInvoice(true);
+      setInvoiceParseWarning(null);
+      try {
+        const { parseInvoiceFile } = await import('../services/invoiceParser');
+        const parsed = await parseInvoiceFile(file);
+
+        const existingInvoices = request.invoices ?? [];
+        const existingTarget = targetInvoiceId
+          ? existingInvoices.find((inv) => inv.id === targetInvoiceId)
+          : undefined;
+        const invoiceId = existingTarget?.id ?? targetInvoiceId ?? createUuid();
+
+        const storagePath = await saveInvoiceFile(request.id, file, invoiceId);
+
+        const nextInvoice: RequestInvoice = {
+          id: invoiceId,
+          number: parsed.invoiceNumber ?? existingTarget?.number ?? '',
+          supplier: existingTarget?.supplier ?? '',
+          amount: parsed.invoiceAmount ?? existingTarget?.amount,
+          fileName: file.name,
+          storagePath: storagePath ?? existingTarget?.storagePath,
+          paymentStatus: existingTarget?.paymentStatus ?? 'unpaid',
+          createdAt: existingTarget?.createdAt ?? new Date().toISOString(),
+        };
+
+        const nextInvoices = existingTarget
+          ? existingInvoices.map((inv) => (inv.id === invoiceId ? nextInvoice : inv))
+          : [...existingInvoices, nextInvoice];
+
+        await handleSyncRequestInvoices(request, nextInvoices);
+        setSelectedId(request.id);
+
+        if (request.status === 'waiting_invoice' || request.status === 'draft') {
+          setInvoicePromptRequestId(request.id);
+        }
+
+        if (!parsed.hasTextLayer) {
+          setInvoiceParseWarning({
+            requestId: request.id,
+            text: 'PDF похож на скан без текстового слоя — файл прикреплён, заполните номер и сумму вручную.',
+          });
+        } else if (parsed.invoiceNumber === undefined || parsed.invoiceAmount === undefined) {
+          setInvoiceParseWarning({
+            requestId: request.id,
+            text: 'Не все реквизиты удалось распознать автоматически — проверьте номер и сумму счёта.',
+          });
+        }
+
+        if (parsed.invoiceNumber && parsed.invoiceAmount !== undefined) {
+          onShowToast(
+            `Счёт № ${parsed.invoiceNumber} на ${formatCurrency(parsed.invoiceAmount)} распознан и прикреплён`
+          );
+        } else if (parsed.invoiceNumber) {
+          onShowToast(`Распознан счёт № ${parsed.invoiceNumber} (проверьте сумму)`);
+        } else if (parsed.invoiceAmount !== undefined) {
+          onShowToast(
+            `Распознана сумма счёта ${formatCurrency(parsed.invoiceAmount)} (проверьте номер)`
+          );
+        } else {
+          onShowToast('Файл счёта прикреплён — заполните номер и сумму', 'info');
+        }
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось обработать файл счёта',
+          'error'
+        );
+      } finally {
+        setIsParsingInvoice(false);
+      }
+    },
+    [handleSyncRequestInvoices, onShowToast]
+  );
+
+  const handleAddManualInvoice = useCallback(
+    async (request: ProcurementRequest) => {
+      const nextInvoice: RequestInvoice = {
+        id: createUuid(),
+        number: '',
+        supplier: '',
+        amount: undefined,
+        paymentStatus: 'unpaid',
+        createdAt: new Date().toISOString(),
+      };
+      const nextInvoices = [...(request.invoices ?? []), nextInvoice];
+      await handleSyncRequestInvoices(request, nextInvoices);
+    },
+    [handleSyncRequestInvoices]
+  );
+
+  const handleUpdateInvoice = useCallback(
+    async (
+      request: ProcurementRequest,
+      invoiceId: string,
+      patch: Partial<RequestInvoice>
+    ) => {
+      const current = request.invoices ?? [];
+      const nextInvoices = current.map((inv) =>
+        inv.id === invoiceId ? { ...inv, ...patch } : inv
+      );
+      await handleSyncRequestInvoices(request, nextInvoices);
+    },
+    [handleSyncRequestInvoices]
+  );
+
+  const handleDeleteInvoice = useCallback(
+    async (request: ProcurementRequest, invoiceId: string) => {
+      const current = request.invoices ?? [];
+      const target = current.find((inv) => inv.id === invoiceId);
+      if (target) {
+        await deleteInvoiceFile(request.id, target.id, target.storagePath).catch(() => {});
+      }
+      const nextInvoices = current.filter((inv) => inv.id !== invoiceId);
+      await handleSyncRequestInvoices(request, nextInvoices);
+      setInvoiceParseWarning(null);
+      onShowToast('Счёт удалён из заявки', 'info');
+    },
+    [handleSyncRequestInvoices, onShowToast]
+  );
+
+  const handleOpenInvoiceFile = useCallback(
+    async (requestId: string, invoiceId?: string, storagePath?: string) => {
+      const opened = await openInvoiceFileInNewTab(requestId, invoiceId, storagePath);
+      if (!opened) {
+        onShowToast(
+          'PDF не найден (возможно, был загружен в другом браузере без облака) — прикрепите файл заново',
+          'info'
+        );
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleChangeStatus = useCallback(
+    async (request: ProcurementRequest, nextStatus: RequestStatus) => {
+      const updated = changeRequestStatus(request, nextStatus);
+      await handleUpdateRequestMeta(updated);
+      if (invoicePromptRequestId === request.id && nextStatus !== 'waiting_invoice') {
+        setInvoicePromptRequestId(null);
+      }
+    },
+    [handleUpdateRequestMeta, invoicePromptRequestId]
+  );
+
+  const handleUpdateItemReceivedQuantity = useCallback(
+    async (request: ProcurementRequest, itemId: string, receivedQuantity: number) => {
+      const prevStatus = request.status;
+      const { updatedRequest } = applyItemReceivedQuantity(
+        request,
+        itemId,
+        receivedQuantity
+      );
+      await handleUpdateRequest(updatedRequest);
+      if (prevStatus !== 'partial' && updatedRequest.status === 'partial') {
+        onShowToast('Статус автоматически обновлён: «Частично получено»', 'info');
+      }
+    },
+    [handleUpdateRequest, onShowToast]
+  );
+
+  const handleToggleItemReceived = useCallback(
+    async (request: ProcurementRequest, itemId: string, received: boolean) => {
+      const prevStatus = request.status;
+      const { updatedRequest } = applyItemReceiptToggle(request, itemId, received);
+      await handleUpdateRequest(updatedRequest);
+      if (prevStatus !== 'partial' && updatedRequest.status === 'partial') {
+        onShowToast('Статус автоматически обновлён: «Частично получено»', 'info');
+      }
+    },
+    [handleUpdateRequest, onShowToast]
+  );
+
+  const handleToggleAllItemsReceived = useCallback(
+    async (request: ProcurementRequest, received: boolean) => {
+      const snapshot = request;
+      const updated = applyToggleAllItemsReceived(request, received);
+      await handleUpdateRequest(updated);
+      onShowToast(
+        received
+          ? `Отмечены все позиции (${updated.items.length})`
+          : 'Отметки прихода сняты со всех позиций',
+        'info',
+        {
+          label: 'Отменить',
+          onClick: () => {
+            void handleUpdateRequest(snapshot);
+          },
+        },
+        5000
+      );
+    },
+    [handleUpdateRequest, onShowToast]
+  );
+
+  const handleDeleteRequest = useCallback(
+    async (id: string) => {
+      try {
+        const target = requests.find((r) => r.id === id);
+        await storageService.delete(id);
+        await deleteInvoiceFile(id);
+        if (target?.invoices) {
+          for (const inv of target.invoices) {
+            await deleteInvoiceFile(id, inv.id, inv.storagePath).catch(() => {});
+          }
+        }
+        setRequests((prev) => prev.filter((r) => r.id !== id));
+        if (selectedId === id) setSelectedId(null);
+        onShowToast(`Заявка ${id} удалена`, 'info');
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка удаления заявки', 'error');
+      }
+    },
+    [onShowToast, requests, selectedId]
+  );
+
+  const finalizeExcelSheet = useCallback(
+    async (inspected: InspectedWorkbook, sheetName: string) => {
+      try {
+        const { parseExcelSheet } = await import('../services/excelParser');
+        const parsed = parseExcelSheet(inspected.workbook, sheetName, inspected.fileName);
+        const created = await storageService.create({
+          title: parsed.title,
+          status: 'waiting_invoice',
+          totalAmount: parsed.totalAmount,
+          notes: '',
+          items: parsed.items,
+        });
+        await onUpsertCatalogFromItems(parsed.items, created.createdAt);
+        setRequests((prev) => [created, ...prev]);
+        setSelectedId(created.id);
+        setInspectedWorkbook(null);
+        onAfterExcelImport?.();
+        onShowToast(
+          `Импортирована заявка ${created.id} (${created.items.length} поз., база пополнена)`
+        );
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось разобрать Excel-файл',
+          'error'
+        );
+      }
+    },
+    [onAfterExcelImport, onShowToast, onUpsertCatalogFromItems]
+  );
+
+  const handleExcelFile = useCallback(
+    async (file: File) => {
+      if (!/\.(xlsx|xls)$/i.test(file.name)) {
+        onShowToast('Выберите файл формата .xlsx или .xls', 'error');
+        return;
+      }
+      setIsParsingExcel(true);
+      try {
+        const { inspectExcelWorkbook } = await import('../services/excelParser');
+        const buffer = await file.arrayBuffer();
+        const inspected = inspectExcelWorkbook(buffer, file.name);
+        if (inspected.sheets.length === 0) {
+          throw new Error('В Excel-файле не найдено ни одного листа');
+        }
+        if (inspected.sheets.length === 1) {
+          await finalizeExcelSheet(inspected, inspected.sheets[0].name);
+        } else {
+          setInspectedWorkbook(inspected);
+        }
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Ошибка чтения Excel-файла',
+          'error'
+        );
+      } finally {
+        setIsParsingExcel(false);
+      }
+    },
+    [finalizeExcelSheet, onShowToast]
+  );
+
+  const handleCreateQuickDraft = useCallback(
+    async (payload: {
+      title: string;
+      status: RequestStatus;
+      notes: string;
+      items: RequestItem[];
+    }) => {
+      try {
+        const created = await storageService.create({
+          title: payload.title,
+          status: payload.status,
+          notes: payload.notes,
+          items: payload.items,
+        });
+        setRequests((prev) => [created, ...prev]);
+        setSelectedId(created.id);
+        onShowToast(`Создана заявка ${created.id}`);
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка создания заявки', 'error');
+        throw err;
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleCreateRequestFromCatalog = useCallback(
+    async (payload: { title: string; items: RequestItem[] }) => {
+      try {
+        const created = await storageService.create({
+          title: payload.title,
+          status: 'draft',
+          notes: 'Сформировано из каталога позиций',
+          items: payload.items,
+        });
+        setRequests((prev) => [created, ...prev]);
+        setSelectedId(created.id);
+        onAfterExcelImport?.();
+        onShowToast(`Заявка ${created.id} создана из каталога (${created.items.length} поз.)`);
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка сборки заявки', 'error');
+      }
+    },
+    [onAfterExcelImport, onShowToast]
+  );
+
+  const handleSaveItemFromModal = useCallback(
+    async (item: RequestItem, saveToCatalog: boolean) => {
+      if (!selectedRequest) return;
+      const exists = selectedRequest.items.some((i) => i.id === item.id);
+      const nextItems = exists
+        ? selectedRequest.items.map((i) => (i.id === item.id ? item : i))
+        : [...selectedRequest.items, item];
+      const nextTotal = computeItemsTotal(nextItems);
+      await handleUpdateRequest({
+        ...selectedRequest,
+        items: nextItems,
+        totalAmount: nextTotal,
+      });
+      if (saveToCatalog) {
+        try {
+          await onUpsertCatalogFromItems([item]);
+          onShowToast(
+            exists
+              ? 'Позиция обновлена и сохранена в каталог'
+              : 'Позиция добавлена и сохранена в каталог'
+          );
+        } catch (err) {
+          onShowToast(
+            err instanceof Error ? err.message : 'Ошибка сохранения в каталог',
+            'error'
+          );
+        }
+      } else {
+        onShowToast(exists ? 'Позиция обновлена' : 'Позиция добавлена');
+      }
+    },
+    [handleUpdateRequest, onShowToast, onUpsertCatalogFromItems, selectedRequest]
+  );
+
+  const handleExportExcel = useCallback(
+    async (request: ProcurementRequest) => {
+      try {
+        const { exportRequestToExcel } = await import('../services/excelExporter');
+        const fileName = exportRequestToExcel(request);
+        onShowToast(`Скачан файл ${fileName}`);
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка выгрузки Excel', 'error');
+      }
+    },
+    [onShowToast]
+  );
+
+  const handleExportJson = useCallback(() => {
+    const json = exportRequestsJson(requests);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `procurement-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onShowToast('JSON-бэкап скачан');
+  }, [onShowToast, requests]);
+
+  const handleImportJson = useCallback(
+    async (file: File) => {
+      try {
+        const text = await file.text();
+        const imported = parseRequestsJson(text);
+        for (const req of imported) {
+          await storageService.create(req);
+        }
+        await onReloadAll();
+        onShowToast(`Импортировано заявок из JSON: ${imported.length}`);
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Ошибка импорта JSON', 'error');
+      }
+    },
+    [onReloadAll, onShowToast]
+  );
+
+  const handleMigrateLocalToSupabase = useCallback(async () => {
+    try {
+      const count = await migrateLocalStorageToSupabase(storageService);
+      await onReloadAll();
+      onShowToast(`Перенесено в Supabase: ${count} заявок`);
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Ошибка переноса в Supabase',
+        'error'
+      );
+    }
+  }, [onReloadAll, onShowToast]);
+
+  const handleLoadDemoData = useCallback(async () => {
+    try {
+      const demos = buildDemoRequests();
+      for (const demo of demos) {
+        await storageService.create(demo);
+      }
+      const all = await storageService.getAll();
+      await onSyncCatalogFromRequests(all);
+      await onReloadAll();
+      onShowToast('Добавлены 4 демо-заявки и обновлён каталог');
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Ошибка загрузки демо-данных',
+        'error'
+      );
+    }
+  }, [onReloadAll, onShowToast, onSyncCatalogFromRequests]);
+
+  const localBackupCount =
+    storageService.mode === 'supabase' ? getLocalStorageRequestsCount() : 0;
+
+  return {
+    requests,
+    selectedId,
+    setSelectedId,
+    selectedRequest,
+    isLoadingRequests,
+    offlineRequestsInfo,
+    isParsingExcel,
+    isParsingInvoice,
+    invoicePromptRequestId,
+    setInvoicePromptRequestId,
+    invoiceParseWarning,
+    setInvoiceParseWarning,
+    inspectedWorkbook,
+    setInspectedWorkbook,
+    localBackupCount,
+    loadRequests,
+    resetRequestsState,
+    handleUpdateRequestMeta,
+    handleUpdateRequest,
+    handleAttachInvoiceFile,
+    handleAddManualInvoice,
+    handleUpdateInvoice,
+    handleDeleteInvoice,
+    handleOpenInvoiceFile,
+    handleChangeStatus,
+    handleUpdateItemReceivedQuantity,
+    handleToggleItemReceived,
+    handleToggleAllItemsReceived,
+    handleDeleteRequest,
+    finalizeExcelSheet,
+    handleExcelFile,
+    handleCreateQuickDraft,
+    handleCreateRequestFromCatalog,
+    handleSaveItemFromModal,
+    handleExportExcel,
+    handleExportJson,
+    handleImportJson,
+    handleMigrateLocalToSupabase,
+    handleLoadDemoData,
+  };
+}

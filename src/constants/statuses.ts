@@ -1,4 +1,5 @@
-import type { RequestStatus } from '../types/procurement';
+import type { RequestStatus, WorkspacePreferences } from '../types/procurement';
+import { DEFAULT_WORKSPACE_PREFERENCES } from '../utils/workspacePrefs';
 
 export const STATUS_ORDER: readonly RequestStatus[] = [
   'draft',
@@ -34,52 +35,70 @@ export interface StatusMeta {
 const NEUTRAL_PILL =
   'bg-slate-900/[0.06] text-[#1C1C1E] border-slate-900/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
 
-export const STATUS_META: Record<RequestStatus, StatusMeta> = {
-  draft: {
-    label: 'Черновик',
-    shortLabel: 'Черновик',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-zinc-400 dark:bg-zinc-500',
-  },
-  waiting_invoice: {
-    label: 'Ждёт счёт (Антон)',
-    shortLabel: 'Ждёт счёт',
-    responsible: 'Антон',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#FF9500] dark:bg-[#FF9F0A]',
-  },
-  waiting_approval: {
-    label: 'На согласовании (Руководитель)',
-    shortLabel: 'Согласование',
-    responsible: 'Руководитель',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
-  },
-  in_delivery: {
-    label: 'Согласовано / В пути',
-    shortLabel: 'В пути',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
-  },
-  partial: {
-    label: 'Частично получено',
-    shortLabel: 'Частично',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
-  },
-  completed: {
-    label: 'Закрыто',
-    shortLabel: 'Закрыто',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#34C759] dark:bg-[#30D158]',
-  },
-  rejected: {
-    label: 'Отклонено',
-    shortLabel: 'Отклонено',
-    badgeClass: NEUTRAL_PILL,
-    dotClass: 'bg-[#FF3B30] dark:bg-[#FF453A]',
-  },
-};
+export function buildStatusMetaMap(
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+): Record<RequestStatus, StatusMeta> {
+  const supplyName = prefs.supplyName.trim() || DEFAULT_WORKSPACE_PREFERENCES.supplyName;
+  const directorName = prefs.directorName.trim() || DEFAULT_WORKSPACE_PREFERENCES.directorName;
+
+  return {
+    draft: {
+      label: 'Черновик',
+      shortLabel: 'Черновик',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+    },
+    waiting_invoice: {
+      label: `Ждёт счёт (${supplyName})`,
+      shortLabel: 'Ждёт счёт',
+      responsible: supplyName,
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#FF9500] dark:bg-[#FF9F0A]',
+    },
+    waiting_approval: {
+      label: `На согласовании (${directorName})`,
+      shortLabel: 'Согласование',
+      responsible: directorName,
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
+    },
+    in_delivery: {
+      label: 'Согласовано / В пути',
+      shortLabel: 'В пути',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
+    },
+    partial: {
+      label: 'Частично получено',
+      shortLabel: 'Частично',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
+    },
+    completed: {
+      label: 'Закрыто',
+      shortLabel: 'Закрыто',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#34C759] dark:bg-[#30D158]',
+    },
+    rejected: {
+      label: 'Отклонено',
+      shortLabel: 'Отклонено',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#FF3B30] dark:bg-[#FF453A]',
+    },
+  };
+}
+
+export function getStatusMeta(
+  status: RequestStatus,
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+): StatusMeta {
+  return buildStatusMetaMap(prefs)[status];
+}
+
+export const STATUS_META: Record<RequestStatus, StatusMeta> = buildStatusMetaMap(
+  DEFAULT_WORKSPACE_PREFERENCES
+);
 
 export interface SlaRule {
   warningAfterDays: number;
@@ -88,23 +107,36 @@ export interface SlaRule {
   dangerHint: string;
 }
 
-export const SLA_RULES: Partial<Record<RequestStatus, SlaRule>> = {
-  waiting_invoice: {
-    warningAfterDays: 2,
-    dangerAfterDays: 4,
-    warningHint: 'Счёт задерживается (> 2 дн.)',
-    dangerHint: 'Пнуть Антона по счёту',
-  },
-  waiting_approval: {
-    warningAfterDays: 1,
-    dangerAfterDays: 3,
-    warningHint: 'Согласование затягивается (> 1 дн.)',
-    dangerHint: 'Пнуть руководителя',
-  },
-  in_delivery: {
-    warningAfterDays: 7,
-    dangerAfterDays: 14,
-    warningHint: 'Доставка затягивается (> 7 дн.)',
-    dangerHint: 'Уточнить доставку',
-  },
-};
+export function getSlaRules(
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+): Partial<Record<RequestStatus, SlaRule>> {
+  const supplyName = prefs.supplyName.trim() || DEFAULT_WORKSPACE_PREFERENCES.supplyName;
+  const directorName = (
+    prefs.directorName.trim() || DEFAULT_WORKSPACE_PREFERENCES.directorName
+  ).toLowerCase();
+
+  return {
+    waiting_invoice: {
+      warningAfterDays: prefs.slaWaitingInvoiceWarn,
+      dangerAfterDays: prefs.slaWaitingInvoiceDanger,
+      warningHint: `Счёт задерживается (> ${prefs.slaWaitingInvoiceWarn} дн.)`,
+      dangerHint: `Напомнить: ${supplyName} (счёт)`,
+    },
+    waiting_approval: {
+      warningAfterDays: prefs.slaWaitingApprovalWarn,
+      dangerAfterDays: prefs.slaWaitingApprovalDanger,
+      warningHint: `Согласование затягивается (> ${prefs.slaWaitingApprovalWarn} дн.)`,
+      dangerHint: `Напомнить (${directorName})`,
+    },
+    in_delivery: {
+      warningAfterDays: prefs.slaInDeliveryWarn,
+      dangerAfterDays: prefs.slaInDeliveryDanger,
+      warningHint: `Доставка затягивается (> ${prefs.slaInDeliveryWarn} дн.)`,
+      dangerHint: 'Уточнить доставку',
+    },
+  };
+}
+
+export const SLA_RULES: Partial<Record<RequestStatus, SlaRule>> = getSlaRules(
+  DEFAULT_WORKSPACE_PREFERENCES
+);

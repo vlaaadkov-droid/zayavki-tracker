@@ -6,6 +6,8 @@ import {
   getDefaultRecipientForStatus,
   getDefaultTemplateIdForRequest,
 } from '../utils/templates';
+import { buildTelegramDigestMessage } from '../utils/telegramDigest';
+import { DEFAULT_WORKSPACE_PREFERENCES } from '../utils/workspacePrefs';
 
 const BASE_REQUEST: ProcurementRequest = {
   id: 'REQ-2026-007',
@@ -98,5 +100,75 @@ describe('applyToggleAllItemsReceived & email templates', () => {
     expect(text).toContain('Сергей Александрович, добрый день!');
     expect(text).toContain('УТ-004812');
     expect(text.replace(/\u00a0/g, ' ')).toContain('45 900 ₽');
+  });
+
+  it('включает детальный список недопоставленных позиций с остатками в anton_partial и использует кастомные имена', () => {
+    const partialWithQty: ProcurementRequest = {
+      ...BASE_REQUEST,
+      status: 'partial',
+      items: [
+        ...BASE_REQUEST.items,
+        {
+          id: 'i3',
+          section: 'Кабели',
+          name: 'Кабель ВВГнг 3x2.5',
+          specs: '',
+          model: 'ККЗ-LS',
+          manufacturer: 'ККЗ',
+          unit: 'м',
+          quantity: 200,
+          receivedQuantity: 100,
+          article: 'A-325',
+          link: '',
+          price: 90,
+          sum: 18000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+      invoices: [
+        {
+          id: 'inv-a',
+          number: 'СЧ-10',
+          supplier: 'ЭТМ',
+          amount: 12000,
+          paymentStatus: 'paid',
+          createdAt: '2026-12-01T00:00:00Z',
+        },
+        {
+          id: 'inv-b',
+          number: 'СЧ-11',
+          supplier: 'РС',
+          amount: 18000,
+          paymentStatus: 'unpaid',
+          createdAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    };
+
+    const customPrefs = {
+      ...DEFAULT_WORKSPACE_PREFERENCES,
+      supplyName: 'Максим',
+      supplyGreeting: 'Максим',
+      directorName: 'Елена Викторовна',
+      directorGreeting: 'Елена Викторовна',
+    };
+
+    const partialTpl = EMAIL_TEMPLATES.find((t) => t.id === 'anton_partial')!;
+    const body = partialTpl.buildBody(partialWithQty, Date.now(), customPrefs);
+    expect(body).toContain('Максим, добрый день!');
+    expect(body).toContain('счета № СЧ-10, № СЧ-11');
+    expect(body).toContain('• Клемма PT 4 — 20 шт');
+    expect(body).toContain('• Кабель ВВГнг 3x2.5 (ККЗ-LS, арт. A-325) — осталось 100 из 200 м');
+    expect(body).not.toContain('Автомат 3P 25A');
+  });
+
+  it('формирует HTML-дайджест просроченных заявок для Telegram или null без просрочек', () => {
+    expect(buildTelegramDigestMessage([{ ...BASE_REQUEST, status: 'completed' }])).toBeNull();
+
+    const digest = buildTelegramDigestMessage([BASE_REQUEST]);
+    expect(digest).not.toBeNull();
+    expect(digest).toContain('Утренний дайджест закупок');
+    expect(digest).toContain('REQ-2026-007');
   });
 });

@@ -1,4 +1,6 @@
 import { AlertTriangle, FileText, ShieldCheck, Truck } from 'lucide-react';
+import { getStatusMeta } from '../constants/statuses';
+import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type { DashboardFilter, ProcurementRequest } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
 import { isRequestOverdue } from '../utils/sla';
@@ -14,12 +16,13 @@ export function DashboardCards({
   activeFilter,
   onSelectFilter,
 }: DashboardCardsProps) {
+  const prefs = useWorkspacePrefs();
   const waitingInvoice = requests.filter((r) => r.status === 'waiting_invoice');
   const waitingApproval = requests.filter((r) => r.status === 'waiting_approval');
   const inDeliveryOrPartial = requests.filter(
     (r) => r.status === 'in_delivery' || r.status === 'partial'
   );
-  const overdue = requests.filter((r) => isRequestOverdue(r));
+  const overdue = requests.filter((r) => isRequestOverdue(r, Date.now(), prefs));
 
   const sumAmount = (list: ProcurementRequest[]) =>
     list.reduce((acc, r) => acc + (r.invoiceAmount ?? r.totalAmount ?? 0), 0);
@@ -35,8 +38,8 @@ export function DashboardCards({
   }[] = [
     {
       id: 'waiting_invoice',
-      title: 'Ждут счёт (Антон)',
-      subtitle: 'Порог > 2 / > 4 дн.',
+      title: getStatusMeta('waiting_invoice', prefs).label,
+      subtitle: `Порог > ${prefs.slaWaitingInvoiceWarn} / > ${prefs.slaWaitingInvoiceDanger} дн.`,
       count: waitingInvoice.length,
       amount: sumAmount(waitingInvoice),
       icon: FileText,
@@ -44,8 +47,8 @@ export function DashboardCards({
     },
     {
       id: 'waiting_approval',
-      title: 'На согласовании (Руководитель)',
-      subtitle: 'Порог > 1 / > 3 дн.',
+      title: getStatusMeta('waiting_approval', prefs).label,
+      subtitle: `Порог > ${prefs.slaWaitingApprovalWarn} / > ${prefs.slaWaitingApprovalDanger} дн.`,
       count: waitingApproval.length,
       amount: sumAmount(waitingApproval),
       icon: ShieldCheck,

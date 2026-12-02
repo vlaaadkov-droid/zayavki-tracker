@@ -1,12 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
+  InvoicePaymentStatus,
   ProcurementRequest,
+  RequestInvoice,
   RequestItem,
   RequestStatus,
   StatusHistoryEntry,
   StorageMode,
 } from '../types/procurement';
-import { computeItemsTotal, createUuid, generateNextRequestId } from '../utils/formatters';
+import { computeItemsTotal, createUuid, generateNextRequestId, roundMoney } from '../utils/formatters';
+import { readOfflineRequestsCache, saveOfflineRequestsCache } from './offlineCache';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export const LOCAL_STORAGE_KEY = 'procurement_requests_v1';
@@ -22,19 +25,107 @@ export type CreateRequestInput = Omit<
   totalAmount?: number;
 };
 
+export interface LoadRequestsResult {
+  requests: ProcurementRequest[];
+  fromOfflineCache: boolean;
+  cachedAt?: string;
+}
+
 export interface StorageAdapter {
   mode: StorageMode;
   getAll(): Promise<ProcurementRequest[]>;
+  getAllWithMeta(): Promise<LoadRequestsResult>;
   create(input: CreateRequestInput): Promise<ProcurementRequest>;
   update(request: ProcurementRequest): Promise<ProcurementRequest>;
+  updateMeta(request: ProcurementRequest): Promise<ProcurementRequest>;
+  syncInvoices(request: ProcurementRequest): Promise<ProcurementRequest>;
   delete(id: string): Promise<void>;
   generateNextId(): Promise<string>;
 }
 
+function roundQty(val: number): number {
+  return Math.round(val * 1000) / 1000;
+}
+
+export function getItemReceivedQuantity(item: RequestItem): number {
+  if (typeof item.receivedQuantity === 'number' && Number.isFinite(item.receivedQuantity)) {
+    return Math.max(0, Math.min(item.quantity, roundQty(item.receivedQuantity)));
+  }
+  return item.received ? item.quantity : 0;
+}
+
+export function getItemRemainingQuantity(item: RequestItem): number {
+  return Math.max(0, roundQty(item.quantity - getItemReceivedQuantity(item)));
+}
+
+function normalizeInvoice(raw: Partial<RequestInvoice>): RequestInvoice {
+  const rawStatus = raw.paymentStatus;
+  const paymentStatus: InvoicePaymentStatus =
+    rawStatus === 'approved' || rawStatus === 'paid' ? rawStatus : 'unpaid';
+  const amount =
+    raw.amount !== undefined && raw.amount !== null && Number.isFinite(Number(raw.amount))
+      ? roundMoney(Number(raw.amount))
+      : undefined;
+
+  return {
+    id: raw.id || createUuid(),
+    number: (raw.number ?? '').trim(),
+    supplier: (raw.supplier ?? '').trim(),
+    amount,
+    fileName: raw.fileName || undefined,
+    storagePath: raw.storagePath || undefined,
+    paymentStatus,
+    createdAt: raw.createdAt || new Date().toISOString(),
+  };
+}
+
+export function summarizeRequestInvoices(invoices?: RequestInvoice[]): {
+  invoiceNumber?: string;
+  invoiceAmount?: number;
+  invoiceFileName?: string;
+} {
+  if (!invoices || invoices.length === 0) {
+    return {
+      invoiceNumber: undefined,
+      invoiceAmount: undefined,
+      invoiceFileName: undefined,
+    };
+  }
+
+  const uniqueNumbers = Array.from(
+    new Set(invoices.map((inv) => inv.number.trim()).filter(Boolean))
+  );
+  const withAmounts = invoices.filter(
+    (inv) => typeof inv.amount === 'number' && Number.isFinite(inv.amount)
+  );
+  const totalAmount =
+    withAmounts.length > 0
+      ? roundMoney(withAmounts.reduce((sum, inv) => sum + (inv.amount ?? 0), 0))
+      : undefined;
+  const firstFile = invoices.find((inv) => Boolean(inv.fileName))?.fileName;
+
+  return {
+    invoiceNumber: uniqueNumbers.length > 0 ? uniqueNumbers.join(', ') : undefined,
+    invoiceAmount: totalAmount,
+    invoiceFileName: firstFile || undefined,
+  };
+}
+
 function normalizeItem(raw: Partial<RequestItem>): RequestItem {
-  const quantity = Number.isFinite(Number(raw.quantity)) ? Number(raw.quantity) : 1;
+  const quantity = Number.isFinite(Number(raw.quantity)) ? Math.max(0, Number(raw.quantity)) : 1;
   const price = Number.isFinite(Number(raw.price)) ? Number(raw.price) : 0;
   const sum = Number.isFinite(Number(raw.sum)) ? Number(raw.sum) : quantity * price;
+  const hasExplicitRecQty =
+    raw.receivedQuantity !== undefined &&
+    raw.receivedQuantity !== null &&
+    Number.isFinite(Number(raw.receivedQuantity));
+  const receivedQuantity = hasExplicitRecQty
+    ? Math.max(0, Math.min(quantity, roundQty(Number(raw.receivedQuantity))))
+    : raw.received
+      ? quantity
+      : 0;
+  const received = quantity > 0 ? receivedQuantity >= quantity : Boolean(raw.received);
+
   return {
     id: raw.id || createUuid(),
     section: raw.section ?? '',
@@ -44,12 +135,13 @@ function normalizeItem(raw: Partial<RequestItem>): RequestItem {
     manufacturer: raw.manufacturer ?? '',
     unit: raw.unit || 'шт',
     quantity,
+    receivedQuantity,
     article: raw.article !== undefined && raw.article !== null ? String(raw.article) : '',
     link: raw.link ?? '',
     price,
     sum,
     priority: raw.priority || 'Обычный',
-    received: Boolean(raw.received),
+    received,
   };
 }
 
@@ -70,19 +162,51 @@ export function normalizeRequest(raw: Partial<ProcurementRequest>): ProcurementR
       ? raw.statusHistory
       : [{ status, changedAt: statusUpdatedAt }];
 
+  const rawInvoiceNumber = raw.invoiceNumber || undefined;
+  const rawInvoiceAmount =
+    raw.invoiceAmount !== undefined &&
+    raw.invoiceAmount !== null &&
+    Number.isFinite(Number(raw.invoiceAmount))
+      ? Number(raw.invoiceAmount)
+      : undefined;
+  const rawInvoiceFileName = raw.invoiceFileName || undefined;
+
+  let invoices: RequestInvoice[];
+  if (Array.isArray(raw.invoices)) {
+    invoices = raw.invoices.map(normalizeInvoice);
+  } else if (rawInvoiceNumber || rawInvoiceAmount !== undefined || rawInvoiceFileName) {
+    invoices = [
+      normalizeInvoice({
+        id: raw.id ? `legacy-${raw.id}` : createUuid(),
+        number: rawInvoiceNumber ?? '',
+        supplier: '',
+        amount: rawInvoiceAmount,
+        fileName: rawInvoiceFileName,
+        paymentStatus:
+          status === 'in_delivery' || status === 'partial' || status === 'completed'
+            ? 'approved'
+            : 'unpaid',
+        createdAt,
+      }),
+    ];
+  } else {
+    invoices = [];
+  }
+
+  const summary = summarizeRequestInvoices(invoices);
+
   return {
     id: raw.id || generateNextRequestId([]),
     title: raw.title?.trim() || 'Без названия',
     status,
     statusUpdatedAt,
     createdAt,
+    expectedDeliveryDate: raw.expectedDeliveryDate?.trim() || undefined,
     totalAmount,
-    invoiceNumber: raw.invoiceNumber || undefined,
-    invoiceAmount:
-      raw.invoiceAmount !== undefined && raw.invoiceAmount !== null && Number.isFinite(Number(raw.invoiceAmount))
-        ? Number(raw.invoiceAmount)
-        : undefined,
-    invoiceFileName: raw.invoiceFileName || undefined,
+    invoiceNumber: summary.invoiceNumber,
+    invoiceAmount: summary.invoiceAmount,
+    invoiceFileName: summary.invoiceFileName,
+    invoices,
     emailUrl: raw.emailUrl || undefined,
     notes: raw.notes ?? '',
     statusHistory,
@@ -115,6 +239,11 @@ export class LocalStorageAdapter implements StorageAdapter {
     return readLocalRequests().sort(
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
     );
+  }
+
+  async getAllWithMeta(): Promise<LoadRequestsResult> {
+    const requests = await this.getAll();
+    return { requests, fromOfflineCache: false };
   }
 
   async generateNextId(): Promise<string> {
@@ -167,6 +296,14 @@ export class LocalStorageAdapter implements StorageAdapter {
     return normalized;
   }
 
+  async updateMeta(request: ProcurementRequest): Promise<ProcurementRequest> {
+    return this.update(request);
+  }
+
+  async syncInvoices(request: ProcurementRequest): Promise<ProcurementRequest> {
+    return this.update(request);
+  }
+
   async delete(id: string): Promise<void> {
     const existing = readLocalRequests().filter((r) => r.id !== id);
     writeLocalRequests(existing);
@@ -180,6 +317,7 @@ interface DbRequestRow {
   status: RequestStatus;
   status_updated_at: string;
   created_at: string;
+  expected_delivery_date?: string | null;
   total_amount: number | string;
   invoice_number: string | null;
   invoice_amount: number | string | null;
@@ -188,6 +326,7 @@ interface DbRequestRow {
   notes: string;
   status_history: StatusHistoryEntry[] | null;
   request_items?: DbItemRow[];
+  request_invoices?: DbInvoiceRow[];
 }
 
 interface DbItemRow {
@@ -202,12 +341,40 @@ interface DbItemRow {
   manufacturer: string;
   unit: string;
   quantity: number | string;
+  received_quantity?: number | string | null;
   article: string;
   link: string;
   price: number | string;
   sum: number | string;
   priority: string;
   received: boolean;
+}
+
+interface DbInvoiceRow {
+  id: string;
+  user_id?: string;
+  request_id: string;
+  number: string;
+  supplier: string;
+  amount: number | string | null;
+  file_name: string | null;
+  storage_path: string | null;
+  payment_status: InvoicePaymentStatus;
+  created_at: string;
+}
+
+function isLikelyNetworkError(message: string): boolean {
+  const lower = message.toLowerCase();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  return (
+    lower.includes('failed to fetch') ||
+    lower.includes('network') ||
+    lower.includes('fetch') ||
+    lower.includes('offline') ||
+    lower.includes('load failed')
+  );
 }
 
 export class SupabaseAdapter implements StorageAdapter {
@@ -240,6 +407,10 @@ export class SupabaseAdapter implements StorageAdapter {
           manufacturer: item.manufacturer,
           unit: item.unit,
           quantity: Number(item.quantity),
+          receivedQuantity:
+            item.received_quantity !== undefined && item.received_quantity !== null
+              ? Number(item.received_quantity)
+              : undefined,
           article: item.article,
           link: item.link,
           price: Number(item.price),
@@ -249,12 +420,34 @@ export class SupabaseAdapter implements StorageAdapter {
         })
       );
 
+    const dbInvoices = Array.isArray(row.request_invoices)
+      ? row.request_invoices
+          .slice()
+          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+          .map((inv) =>
+            normalizeInvoice({
+              id: inv.id,
+              number: inv.number ?? '',
+              supplier: inv.supplier ?? '',
+              amount:
+                inv.amount !== null && inv.amount !== undefined
+                  ? Number(inv.amount)
+                  : undefined,
+              fileName: inv.file_name ?? undefined,
+              storagePath: inv.storage_path ?? undefined,
+              paymentStatus: inv.payment_status ?? 'unpaid',
+              createdAt: inv.created_at,
+            })
+          )
+      : undefined;
+
     return normalizeRequest({
       id: row.id,
       title: row.title,
       status: row.status,
       statusUpdatedAt: row.status_updated_at,
       createdAt: row.created_at,
+      expectedDeliveryDate: row.expected_delivery_date ?? undefined,
       totalAmount: Number(row.total_amount),
       invoiceNumber: row.invoice_number ?? undefined,
       invoiceAmount:
@@ -262,6 +455,7 @@ export class SupabaseAdapter implements StorageAdapter {
           ? Number(row.invoice_amount)
           : undefined,
       invoiceFileName: row.invoice_file_name ?? undefined,
+      invoices: dbInvoices && dbInvoices.length > 0 ? dbInvoices : undefined,
       emailUrl: row.email_url ?? undefined,
       notes: row.notes ?? '',
       statusHistory: row.status_history ?? [],
@@ -269,14 +463,39 @@ export class SupabaseAdapter implements StorageAdapter {
     });
   }
 
-  async getAll(): Promise<ProcurementRequest[]> {
-    const { data, error } = await this.client
-      .from('requests')
-      .select('*, request_items(*)')
-      .order('created_at', { ascending: false });
+  async getAllWithMeta(): Promise<LoadRequestsResult> {
+    const userId = await getCurrentUserId();
+    try {
+      const { data, error } = await this.client
+        .from('requests')
+        .select('*, request_items(*), request_invoices(*)')
+        .order('created_at', { ascending: false });
 
-    if (error) throw new Error(`Supabase: ${error.message}`);
-    return ((data ?? []) as DbRequestRow[]).map((row) => this.mapFromDb(row));
+      if (error) throw new Error(error.message);
+      const mapped = ((data ?? []) as DbRequestRow[]).map((row) => this.mapFromDb(row));
+      if (userId) {
+        saveOfflineRequestsCache(userId, mapped);
+      }
+      return { requests: mapped, fromOfflineCache: false };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (userId && isLikelyNetworkError(msg)) {
+        const cached = readOfflineRequestsCache(userId);
+        if (cached) {
+          return {
+            requests: cached.data.map((r) => normalizeRequest(r)),
+            fromOfflineCache: true,
+            cachedAt: cached.cachedAt,
+          };
+        }
+      }
+      throw new Error(`Supabase: ${msg}`);
+    }
+  }
+
+  async getAll(): Promise<ProcurementRequest[]> {
+    const res = await this.getAllWithMeta();
+    return res.requests;
   }
 
   async generateNextId(): Promise<string> {
@@ -289,6 +508,22 @@ export class SupabaseAdapter implements StorageAdapter {
     if (error) throw new Error(`Supabase: ${error.message}`);
     const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
     return generateNextRequestId(ids, year);
+  }
+
+  private buildMetaUpdatePayload(normalized: ProcurementRequest) {
+    return {
+      title: normalized.title,
+      status: normalized.status,
+      status_updated_at: normalized.statusUpdatedAt,
+      expected_delivery_date: normalized.expectedDeliveryDate || null,
+      total_amount: normalized.totalAmount,
+      invoice_number: normalized.invoiceNumber || null,
+      invoice_amount: normalized.invoiceAmount ?? null,
+      invoice_file_name: normalized.invoiceFileName || null,
+      email_url: normalized.emailUrl || null,
+      notes: normalized.notes,
+      status_history: normalized.statusHistory,
+    };
   }
 
   async create(input: CreateRequestInput): Promise<ProcurementRequest> {
@@ -307,20 +542,21 @@ export class SupabaseAdapter implements StorageAdapter {
         ? input.statusHistory
         : [{ status: input.status, changedAt: statusUpdatedAt }];
 
+    const normalized = normalizeRequest({
+      ...input,
+      id,
+      createdAt,
+      statusUpdatedAt,
+      totalAmount,
+      statusHistory,
+      items,
+    });
+
     const buildRow = (targetId: string) => ({
       user_id: userId,
       id: targetId,
-      title: input.title,
-      status: input.status,
-      status_updated_at: statusUpdatedAt,
       created_at: createdAt,
-      total_amount: totalAmount,
-      invoice_number: input.invoiceNumber || null,
-      invoice_amount: input.invoiceAmount ?? null,
-      invoice_file_name: input.invoiceFileName || null,
-      email_url: input.emailUrl || null,
-      notes: input.notes ?? '',
-      status_history: statusHistory,
+      ...this.buildMetaUpdatePayload(normalized),
     });
 
     const { error: reqErr } = await this.client.from('requests').insert(buildRow(id));
@@ -350,17 +586,46 @@ export class SupabaseAdapter implements StorageAdapter {
       }
     }
 
-    await this.syncItems(id, items, userId);
+    const finalCreated: ProcurementRequest = { ...normalized, id };
+    await this.syncItems(id, finalCreated.items, userId);
+    await this.syncInvoicesRows(id, finalCreated.invoices ?? [], userId);
 
-    return normalizeRequest({
-      ...input,
-      id,
-      createdAt,
-      statusUpdatedAt,
-      totalAmount,
-      statusHistory,
-      items,
-    });
+    return finalCreated;
+  }
+
+  /** Обновляет только метаданные заявки без перезаписи request_items и request_invoices */
+  async updateMeta(request: ProcurementRequest): Promise<ProcurementRequest> {
+    const userId = await this.requireUserId();
+    const normalized = normalizeRequest(request);
+
+    const { error: reqErr } = await this.client
+      .from('requests')
+      .update(this.buildMetaUpdatePayload(normalized))
+      .eq('id', normalized.id)
+      .eq('user_id', userId);
+
+    if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
+    return normalized;
+  }
+
+  /** Синхронизирует только счета заявки и агрегаты счёта в requests без перезаписи request_items */
+  async syncInvoices(request: ProcurementRequest): Promise<ProcurementRequest> {
+    const userId = await this.requireUserId();
+    const normalized = normalizeRequest(request);
+
+    const { error: reqErr } = await this.client
+      .from('requests')
+      .update({
+        invoice_number: normalized.invoiceNumber || null,
+        invoice_amount: normalized.invoiceAmount ?? null,
+        invoice_file_name: normalized.invoiceFileName || null,
+      })
+      .eq('id', normalized.id)
+      .eq('user_id', userId);
+
+    if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
+    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], userId);
+    return normalized;
   }
 
   async update(request: ProcurementRequest): Promise<ProcurementRequest> {
@@ -369,24 +634,59 @@ export class SupabaseAdapter implements StorageAdapter {
 
     const { error: reqErr } = await this.client
       .from('requests')
-      .update({
-        title: normalized.title,
-        status: normalized.status,
-        status_updated_at: normalized.statusUpdatedAt,
-        total_amount: normalized.totalAmount,
-        invoice_number: normalized.invoiceNumber || null,
-        invoice_amount: normalized.invoiceAmount ?? null,
-        invoice_file_name: normalized.invoiceFileName || null,
-        email_url: normalized.emailUrl || null,
-        notes: normalized.notes,
-        status_history: normalized.statusHistory,
-      })
+      .update(this.buildMetaUpdatePayload(normalized))
       .eq('id', normalized.id)
       .eq('user_id', userId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
     await this.syncItems(normalized.id, normalized.items, userId);
+    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], userId);
     return normalized;
+  }
+
+  private async syncInvoicesRows(
+    requestId: string,
+    invoices: RequestInvoice[],
+    userId: string
+  ): Promise<void> {
+    const { data: existingRows, error: fetchErr } = await this.client
+      .from('request_invoices')
+      .select('id')
+      .eq('request_id', requestId)
+      .eq('user_id', userId);
+
+    if (fetchErr) throw new Error(`Supabase: ${fetchErr.message}`);
+
+    const keepIds = new Set(invoices.map((inv) => inv.id));
+    const toDelete = ((existingRows ?? []) as { id: string }[])
+      .map((r) => r.id)
+      .filter((id) => !keepIds.has(id));
+
+    if (toDelete.length > 0) {
+      const { error: delErr } = await this.client
+        .from('request_invoices')
+        .delete()
+        .in('id', toDelete)
+        .eq('user_id', userId);
+      if (delErr) throw new Error(`Supabase: ${delErr.message}`);
+    }
+
+    if (invoices.length > 0) {
+      const payload = invoices.map((inv) => ({
+        id: inv.id,
+        user_id: userId,
+        request_id: requestId,
+        number: inv.number,
+        supplier: inv.supplier,
+        amount: inv.amount ?? null,
+        file_name: inv.fileName || null,
+        storage_path: inv.storagePath || null,
+        payment_status: inv.paymentStatus,
+        created_at: inv.createdAt,
+      }));
+      const { error: upsertErr } = await this.client.from('request_invoices').upsert(payload);
+      if (upsertErr) throw new Error(`Supabase: ${upsertErr.message}`);
+    }
   }
 
   private async syncItems(
@@ -429,6 +729,7 @@ export class SupabaseAdapter implements StorageAdapter {
         manufacturer: item.manufacturer,
         unit: item.unit,
         quantity: item.quantity,
+        received_quantity: getItemReceivedQuantity(item),
         article: item.article,
         link: item.link,
         price: item.price,
@@ -475,30 +776,53 @@ export function changeRequestStatus(
   };
 }
 
-export function applyItemReceiptToggle(
+export function applyItemReceivedQuantity(
   request: ProcurementRequest,
   itemId: string,
-  received: boolean,
+  receivedQuantity: number,
   nowIso: string = new Date().toISOString()
 ): { updatedRequest: ProcurementRequest; allItemsReceived: boolean } {
-  const nextItems = request.items.map((item) =>
-    item.id === itemId ? { ...item, received } : item
-  );
+  const nextItems = request.items.map((item) => {
+    if (item.id !== itemId) return item;
+    const clamped = Number.isFinite(receivedQuantity)
+      ? Math.max(0, Math.min(item.quantity, roundQty(receivedQuantity)))
+      : 0;
+    const received = item.quantity > 0 ? clamped >= item.quantity : clamped > 0;
+    return {
+      ...item,
+      receivedQuantity: clamped,
+      received,
+    };
+  });
 
-  const receivedCount = nextItems.filter((item) => item.received).length;
+  const fullyReceivedCount = nextItems.filter(
+    (item) => getItemReceivedQuantity(item) >= item.quantity && item.quantity > 0
+  ).length;
+  const anyPartialProgress = nextItems.some((item) => getItemReceivedQuantity(item) > 0);
   const totalCount = nextItems.length;
-  const allItemsReceived = totalCount > 0 && receivedCount === totalCount;
+  const allItemsReceived = totalCount > 0 && fullyReceivedCount === totalCount;
 
   let nextRequest: ProcurementRequest = {
     ...request,
     items: nextItems,
   };
 
-  if (receivedCount > 0 && receivedCount < totalCount && request.status !== 'partial') {
+  if (anyPartialProgress && !allItemsReceived && request.status !== 'partial') {
     nextRequest = changeRequestStatus(nextRequest, 'partial', nowIso);
   }
 
   return { updatedRequest: nextRequest, allItemsReceived };
+}
+
+export function applyItemReceiptToggle(
+  request: ProcurementRequest,
+  itemId: string,
+  received: boolean,
+  nowIso: string = new Date().toISOString()
+): { updatedRequest: ProcurementRequest; allItemsReceived: boolean } {
+  const target = request.items.find((i) => i.id === itemId);
+  const nextQty = target && received ? target.quantity : 0;
+  return applyItemReceivedQuantity(request, itemId, nextQty, nowIso);
 }
 
 export function applyToggleAllItemsReceived(
@@ -507,14 +831,18 @@ export function applyToggleAllItemsReceived(
 ): ProcurementRequest {
   return {
     ...request,
-    items: request.items.map((item) => ({ ...item, received })),
+    items: request.items.map((item) => ({
+      ...item,
+      receivedQuantity: received ? item.quantity : 0,
+      received,
+    })),
   };
 }
 
 export function exportRequestsJson(requests: ProcurementRequest[]): string {
   return JSON.stringify(
     {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       requests,
     },

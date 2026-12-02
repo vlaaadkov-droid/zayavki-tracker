@@ -1,26 +1,106 @@
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://vlaaadkov-droid.github.io',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
+];
 
-function jsonResponse(data: unknown, status = 200): Response {
+function getAllowedOrigins(): Set<string> {
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const extra = (Deno.env.get('ALLOWED_ORIGIN') || '').trim();
+  if (extra) {
+    for (const part of extra.split(',')) {
+      const cleaned = part.trim().replace(/\/$/, '');
+      if (cleaned) allowed.add(cleaned);
+    }
+  }
+  return allowed;
+}
+
+function buildCorsHeaders(origin: string | null, isAllowedOrigin: boolean): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (origin && isAllowedOrigin) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(
+  data: unknown,
+  status: number,
+  corsHeaders: Record<string, string>
+): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...corsHeaders,
       'Content-Type': 'application/json; charset=utf-8',
     },
   });
 }
 
+async function verifyUserJwt(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) return null;
+
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/$/, '');
+  const supabaseAnonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim();
+  const requestApiKey = (req.headers.get('apikey') || '').trim();
+  const apiKeyHeader = supabaseAnonKey || requestApiKey;
+
+  if (!supabaseUrl || !apiKeyHeader) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: apiKeyHeader,
+      },
+    });
+    if (!res.ok) return null;
+    const user = (await res.json()) as { id?: string };
+    return typeof user?.id === 'string' && user.id ? user.id : null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get('origin');
+  const normalizedOrigin = origin ? origin.replace(/\/$/, '') : null;
+  const allowedOrigins = getAllowedOrigins();
+  const isAllowedOrigin = !normalizedOrigin || allowedOrigins.has(normalizedOrigin);
+  const corsHeaders = buildCorsHeaders(normalizedOrigin, isAllowedOrigin);
+
+  if (!isAllowedOrigin) {
+    return jsonResponse({ error: 'Origin not allowed' }, 403, corsHeaders);
+  }
+
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: CORS_HEADERS });
+    return new Response('ok', { headers: corsHeaders });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
+  }
+
+  const userId = await verifyUserJwt(req);
+  if (!userId) {
+    return jsonResponse(
+      { error: 'Требуется авторизация (недействительный JWT)' },
+      401,
+      corsHeaders
+    );
   }
 
   let body: {
@@ -32,23 +112,25 @@ Deno.serve(async (req: Request) => {
   try {
     body = await req.json();
   } catch {
-    return jsonResponse({ error: 'Invalid JSON body' }, 400);
+    return jsonResponse({ error: 'Invalid JSON body' }, 400, corsHeaders);
   }
 
-  const apiKey = (body.apiKey || Deno.env.get('YANDEX_API_KEY') || '').trim();
-  const folderId = (body.folderId || Deno.env.get('YANDEX_FOLDER_ID') || '').trim();
-  const prompt = (body.prompt || '').trim();
+  const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+  const folderId = typeof body.folderId === 'string' ? body.folderId.trim() : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const temperature =
-    typeof body.temperature === 'number' ? body.temperature : 0.35;
+    typeof body.temperature === 'number' && Number.isFinite(body.temperature)
+      ? Math.min(1, Math.max(0, body.temperature))
+      : 0.35;
 
-  if (!apiKey) {
-    return jsonResponse({ error: 'API key is required' }, 400);
+  if (!apiKey || apiKey.length < 10) {
+    return jsonResponse({ error: 'API key is required' }, 400, corsHeaders);
   }
-  if (!folderId) {
-    return jsonResponse({ error: 'Folder ID is required' }, 400);
+  if (!folderId || folderId.length < 5) {
+    return jsonResponse({ error: 'Folder ID is required' }, 400, corsHeaders);
   }
-  if (!prompt) {
-    return jsonResponse({ error: 'Prompt is required' }, 400);
+  if (!prompt || prompt.length > 30000) {
+    return jsonResponse({ error: 'Valid prompt is required' }, 400, corsHeaders);
   }
 
   try {
@@ -80,19 +162,20 @@ Deno.serve(async (req: Request) => {
             upstreamPayload?.message ||
             `Yandex API error (${upstream.status})`,
         },
-        upstream.status
+        upstream.status,
+        corsHeaders
       );
     }
 
     const rawText = upstreamPayload.choices?.[0]?.message?.content ?? '';
     const text = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     if (!text) {
-      return jsonResponse({ error: 'Yandex Alice AI returned empty text' }, 502);
+      return jsonResponse({ error: 'Yandex Alice AI returned empty text' }, 502, corsHeaders);
     }
 
-    return jsonResponse({ text }, 200);
+    return jsonResponse({ text }, 200, corsHeaders);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Upstream request failed';
-    return jsonResponse({ error: message }, 502);
+    return jsonResponse({ error: message }, 502, corsHeaders);
   }
 });

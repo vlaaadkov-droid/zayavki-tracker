@@ -1,5 +1,7 @@
 import type { User } from '@supabase/supabase-js';
+import { clearWorkspacePreferences } from '../utils/workspacePrefs';
 import { clearLocalAiSettings } from './aiEmailService';
+import { clearAllOfflineCaches } from './offlineCache';
 import { supabaseClient } from './supabaseClient';
 
 function translateAuthError(message: string): string {
@@ -70,6 +72,8 @@ export async function signInWithEmail(
 
 export async function signOut(): Promise<void> {
   clearLocalAiSettings();
+  clearWorkspacePreferences();
+  clearAllOfflineCaches();
   if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
   if (error) {

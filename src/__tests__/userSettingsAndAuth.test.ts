@@ -9,7 +9,12 @@ import {
   saveOpenRouterApiKey,
   saveSelectedAiProvider,
 } from '../services/aiEmailService';
-import { syncSettingsOnLogin } from '../services/userSettingsService';
+import { saveUserSettings, syncSettingsOnLogin } from '../services/userSettingsService';
+import {
+  DEFAULT_WORKSPACE_PREFERENCES,
+  THEME_STORAGE_KEY,
+  getWorkspacePreferences,
+} from '../utils/workspacePrefs';
 
 function installMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -61,12 +66,13 @@ describe('userSettingsService & local AI cleanup', () => {
 
     const synced = await syncSettingsOnLogin('user-1', 'dark', client);
 
-    expect(synced).toEqual({
+    expect(synced).toMatchObject({
       theme: 'light',
       aiProvider: 'openrouter',
       aliceFolderId: 'b1gCloudFolder',
       aliceApiKey: 'AQVNCloudSecret',
       openRouterApiKey: 'sk-or-v1-cloud123',
+      ...DEFAULT_WORKSPACE_PREFERENCES,
     });
     expect(getOpenRouterApiKey()).toBe('sk-or-v1-cloud123');
     expect(getAliceConfig()).toEqual({
@@ -106,5 +112,63 @@ describe('userSettingsService & local AI cleanup', () => {
     expect(getOpenRouterApiKey()).toBe('');
     expect(getAliceConfig()).toEqual({ folderId: '', apiKey: '' });
     expect(getSelectedAiProvider()).toBe('alice');
+  });
+
+  it('не сбрасывает светлую тему на тёмную при частичном сохранении ключа ИИ', async () => {
+    globalThis.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    const { client, upsertSpy } = buildMockSupabaseClient(null);
+
+    await saveUserSettings('user-1', { openRouterApiKey: 'sk-or-v1-keepLight' }, client);
+
+    expect(upsertSpy).toHaveBeenCalledTimes(1);
+    const [payload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
+    expect(payload.theme).toBe('light');
+    expect(payload.openrouter_api_key).toBe('sk-or-v1-keepLight');
+  });
+
+  it('синхронизирует WorkspacePreferences (имена, пороги SLA и Telegram) в обе стороны', async () => {
+    const { client: pullClient } = buildMockSupabaseClient({
+      user_id: 'user-2',
+      theme: 'dark',
+      ai_provider: 'alice',
+      alice_folder_id: '',
+      alice_api_key: '',
+      openrouter_api_key: '',
+      supply_name: 'Иван',
+      supply_greeting: 'Иван Петрович',
+      director_name: 'Директор',
+      director_greeting: 'Пётр Иванович',
+      sla_waiting_invoice_warn: 3,
+      sla_waiting_invoice_danger: 6,
+      sla_waiting_approval_warn: 2,
+      sla_waiting_approval_danger: 5,
+      sla_in_delivery_warn: 10,
+      sla_in_delivery_danger: 20,
+      telegram_chat_id: '-100555777',
+      telegram_digest_enabled: true,
+    });
+
+    const synced = await syncSettingsOnLogin('user-2', 'dark', pullClient);
+    expect(synced.supplyGreeting).toBe('Иван Петрович');
+    expect(synced.directorGreeting).toBe('Пётр Иванович');
+    expect(synced.slaInDeliveryDanger).toBe(20);
+    expect(synced.telegramChatId).toBe('-100555777');
+    expect(synced.telegramDigestEnabled).toBe(true);
+    expect(getWorkspacePreferences().supplyName).toBe('Иван');
+
+    const { client: pushClient, upsertSpy } = buildMockSupabaseClient(null);
+    await saveUserSettings(
+      'user-2',
+      {
+        supplyName: 'Мария',
+        slaWaitingInvoiceWarn: 4,
+        telegramDigestEnabled: false,
+      },
+      pushClient
+    );
+    const [savedPayload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
+    expect(savedPayload.supply_name).toBe('Мария');
+    expect(savedPayload.sla_waiting_invoice_warn).toBe(4);
+    expect(savedPayload.telegram_digest_enabled).toBe(false);
   });
 });

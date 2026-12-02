@@ -266,4 +266,64 @@ describe('catalogService & excelExporter', () => {
     });
     expect(parsed.totalAmount).toBe(19000);
   });
+
+  it('фиксирует previousPrice при изменении цены и объединяет дубликаты через mergeDuplicates()', async () => {
+    const catalog = new LocalCatalogAdapter();
+    await catalog.upsertFromItems([
+      {
+        id: 'p1',
+        section: 'Кабели',
+        name: 'Кабель ВВГнг 3х2.5',
+        specs: '',
+        model: '',
+        manufacturer: '',
+        unit: 'м',
+        quantity: 50,
+        article: 'CAB-325',
+        link: '',
+        price: 110,
+        sum: 5500,
+        priority: 'Обычный',
+        received: false,
+      },
+    ]);
+
+    const updated = await catalog.upsertFromItems([
+      {
+        id: 'p2',
+        section: 'Кабели',
+        name: 'Кабель ВВГнг 3х2.5',
+        specs: '',
+        model: '',
+        manufacturer: '',
+        unit: 'м',
+        quantity: 100,
+        article: 'CAB-325',
+        link: '',
+        price: 135,
+        sum: 13500,
+        priority: 'Обычный',
+        received: false,
+      },
+    ]);
+    expect(updated).toHaveLength(1);
+    expect(updated[0].lastPrice).toBe(135);
+    expect(updated[0].previousPrice).toBe(110);
+
+    // Вставляем искусственный дубликат с тем же дедуп-ключом напрямую в localStorage
+    const rawKey = Object.keys({ ...globalThis.localStorage }).length;
+    void rawKey;
+    const duplicateList = [
+      { ...updated[0], id: 'dup-1', usageCount: 1, totalQuantityOrdered: 20, lastPrice: 120 },
+      { ...updated[0], id: 'dup-2', usageCount: 2, totalQuantityOrdered: 150, lastPrice: 135, favorite: true },
+    ];
+    globalThis.localStorage.setItem('procurement_catalog_v1', JSON.stringify(duplicateList));
+
+    const merged = await catalog.mergeDuplicates();
+    expect(merged.groupsMerged).toBe(1);
+    expect(merged.mergedCount).toBe(1);
+    expect(merged.items).toHaveLength(1);
+    expect(merged.items[0].totalQuantityOrdered).toBe(170);
+    expect(merged.items[0].favorite).toBe(true);
+  });
 });

@@ -9,7 +9,7 @@ interface RequestsTableProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAttachInvoice: (request: ProcurementRequest, file: File) => void;
-  onOpenInvoiceFile: (requestId: string) => void;
+  onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
 }
 
 export function RequestsTable({
@@ -67,8 +67,11 @@ export function RequestsTable({
             const hasInvoiceData = Boolean(
               request.invoiceNumber ||
                 request.invoiceAmount !== undefined ||
-                request.invoiceFileName
+                request.invoiceFileName ||
+                (request.invoices && request.invoices.length > 0)
             );
+            const firstPdfInvoice = request.invoices?.find((inv) => Boolean(inv.fileName));
+            const invoicesCount = request.invoices?.length ?? 0;
 
             return (
               <tr
@@ -124,6 +127,12 @@ export function RequestsTable({
                           <span className="text-[11px] text-[#8E8E93]">№ —</span>
                         )}
 
+                        {invoicesCount > 1 && (
+                          <span className="rounded-full bg-[#0062CC]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                            {invoicesCount} сч.
+                          </span>
+                        )}
+
                         {request.invoiceAmount !== undefined && (
                           <span className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
                             {formatCurrency(request.invoiceAmount)}
@@ -147,7 +156,13 @@ export function RequestsTable({
                         {request.invoiceFileName && (
                           <button
                             type="button"
-                            onClick={() => onOpenInvoiceFile(request.id)}
+                            onClick={() =>
+                              onOpenInvoiceFile(
+                                request.id,
+                                firstPdfInvoice?.id,
+                                firstPdfInvoice?.storagePath
+                              )
+                            }
                             title={`Открыть PDF: ${request.invoiceFileName}`}
                             className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
                           >
@@ -182,6 +197,7 @@ export function RequestsTable({
                   <SlaBadge
                     status={request.status}
                     statusUpdatedAt={request.statusUpdatedAt}
+                    expectedDeliveryDate={request.expectedDeliveryDate}
                   />
                 </td>
 

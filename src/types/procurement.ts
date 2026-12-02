@@ -7,6 +7,19 @@ export type RequestStatus =
   | 'completed'
   | 'rejected';
 
+export type InvoicePaymentStatus = 'unpaid' | 'approved' | 'paid';
+
+export interface RequestInvoice {
+  id: string;
+  number: string;
+  supplier: string;
+  amount?: number;
+  fileName?: string;
+  storagePath?: string;
+  paymentStatus: InvoicePaymentStatus;
+  createdAt: string;
+}
+
 export interface StatusHistoryEntry {
   status: RequestStatus;
   changedAt: string;
@@ -21,6 +34,7 @@ export interface RequestItem {
   manufacturer: string;
   unit: string;
   quantity: number;
+  receivedQuantity?: number;
   article: string;
   link: string;
   price: number;
@@ -35,10 +49,12 @@ export interface ProcurementRequest {
   status: RequestStatus;
   statusUpdatedAt: string;
   createdAt: string;
+  expectedDeliveryDate?: string;
   totalAmount: number;
   invoiceNumber?: string;
   invoiceAmount?: number;
   invoiceFileName?: string;
+  invoices?: RequestInvoice[];
   emailUrl?: string;
   notes: string;
   statusHistory: StatusHistoryEntry[];
@@ -78,9 +94,25 @@ export interface CatalogItem {
   article: string;
   link: string;
   lastPrice: number;
+  previousPrice?: number;
   priority: string;
   usageCount: number;
   totalQuantityOrdered: number;
   lastOrderedAt: string;
   favorite: boolean;
+}
+
+export interface WorkspacePreferences {
+  supplyName: string;
+  supplyGreeting: string;
+  directorName: string;
+  directorGreeting: string;
+  slaWaitingInvoiceWarn: number;
+  slaWaitingInvoiceDanger: number;
+  slaWaitingApprovalWarn: number;
+  slaWaitingApprovalDanger: number;
+  slaInDeliveryWarn: number;
+  slaInDeliveryDanger: number;
+  telegramChatId: string;
+  telegramDigestEnabled: boolean;
 }

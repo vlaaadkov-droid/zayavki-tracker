@@ -1,6 +1,7 @@
-import type { ProcurementRequest, RequestStatus } from '../types/procurement';
+import type { ProcurementRequest, RequestItem, RequestStatus, WorkspacePreferences } from '../types/procurement';
 import { formatCurrency } from './formatters';
 import { getDaysInStatus } from './sla';
+import { DEFAULT_WORKSPACE_PREFERENCES, getWorkspacePreferences } from './workspacePrefs';
 
 export type EmailRecipient = 'anton' | 'director';
 
@@ -10,18 +11,90 @@ export interface EmailTemplateDef {
   title: string;
   description: string;
   buildSubject: (request: ProcurementRequest) => string;
-  buildBody: (request: ProcurementRequest, now?: number) => string;
+  buildBody: (
+    request: ProcurementRequest,
+    now?: number,
+    prefs?: WorkspacePreferences
+  ) => string;
   getMissingFields: (request: ProcurementRequest) => string[];
 }
 
-export function buildAntonEmailText(title: string): string {
-  const cleanTitle = title.trim() || 'Закупка';
-  return `Здравствуй, Антон, сформировал заявку ${cleanTitle}, возьми в работу. Файл во вложении.`;
+function getSupplyGreeting(prefs?: WorkspacePreferences): string {
+  return prefs?.supplyGreeting?.trim() || DEFAULT_WORKSPACE_PREFERENCES.supplyGreeting;
 }
 
-export function buildSmartNudgeText(request: ProcurementRequest, now: number = Date.now()): string {
+function getDirectorGreeting(prefs?: WorkspacePreferences): string {
+  return prefs?.directorGreeting?.trim() || DEFAULT_WORKSPACE_PREFERENCES.directorGreeting;
+}
+
+function getItemReceivedQty(item: RequestItem): number {
+  if (typeof item.receivedQuantity === 'number' && Number.isFinite(item.receivedQuantity)) {
+    return Math.max(0, Math.min(item.quantity, item.receivedQuantity));
+  }
+  return item.received ? item.quantity : 0;
+}
+
+export function buildPendingItemsListText(request: ProcurementRequest): string {
+  const pendingLines: string[] = [];
+  for (const item of request.items) {
+    const rec = getItemReceivedQty(item);
+    const remaining = Math.max(0, Number((item.quantity - rec).toFixed(3)));
+    if (remaining <= 0) continue;
+
+    const metaParts: string[] = [];
+    if (item.model?.trim()) metaParts.push(item.model.trim());
+    if (item.article?.trim()) metaParts.push(`арт. ${item.article.trim()}`);
+    const metaSuffix = metaParts.length > 0 ? ` (${metaParts.join(', ')})` : '';
+
+    if (rec > 0) {
+      pendingLines.push(
+        `• ${item.name}${metaSuffix} — осталось ${remaining} из ${item.quantity} ${item.unit}`
+      );
+    } else {
+      pendingLines.push(`• ${item.name}${metaSuffix} — ${item.quantity} ${item.unit}`);
+    }
+  }
+  return pendingLines.join('\n');
+}
+
+function formatInvoiceNumbersShort(request: ProcurementRequest): string {
+  const invoices = request.invoices ?? [];
+  const numbers = invoices
+    .map((inv) => inv.number.trim())
+    .filter(Boolean);
+
+  if (numbers.length > 1) {
+    return `счета № ${numbers.join(', № ')}`;
+  }
+  if (numbers.length === 1) {
+    return `счёт № ${numbers[0]}`;
+  }
+  if (request.invoiceNumber) {
+    return `счёт № ${request.invoiceNumber}`;
+  }
+  return '';
+}
+
+export function buildAntonEmailText(
+  title: string,
+  prefs: WorkspacePreferences = getWorkspacePreferences()
+): string {
+  const cleanTitle = title.trim() || 'Закупка';
+  const greeting = getSupplyGreeting(prefs);
+  return `Здравствуй, ${greeting}, сформировал заявку ${cleanTitle}, возьми в работу. Файл во вложении.`;
+}
+
+export function buildSmartNudgeText(
+  request: ProcurementRequest,
+  now: number = Date.now(),
+  prefs: WorkspacePreferences = getWorkspacePreferences()
+): string {
   const days = getDaysInStatus(request.statusUpdatedAt, now);
-  const invoiceInfo = request.invoiceNumber ? ` (счёт № ${request.invoiceNumber}` : '';
+  const supply = getSupplyGreeting(prefs);
+  const director = getDirectorGreeting(prefs);
+
+  const invLabel = formatInvoiceNumbersShort(request);
+  const invoiceInfo = invLabel ? ` (${invLabel}` : '';
   const invoiceSumInfo =
     request.invoiceAmount !== undefined
       ? `${invoiceInfo ? ', ' : ' ('}сумма ${formatCurrency(request.invoiceAmount)}`
@@ -30,34 +103,35 @@ export function buildSmartNudgeText(request: ProcurementRequest, now: number = D
 
   switch (request.status) {
     case 'waiting_invoice':
-      return `Антон, привет! Напоминаю по заявке «${request.title}» (${request.id}) — ждём счёт в работу уже ${days} дн. Подскажи, пожалуйста, когда будет счёт?`;
+      return `${supply}, привет! Напоминаю по заявке «${request.title}» (${request.id}) — ждём счёт в работу уже ${days} дн. Подскажи, пожалуйста, когда будет счёт?`;
     case 'waiting_approval':
-      return `Добрый день! Прошу согласовать заявку «${request.title}» (${request.id})${invoiceTail}. На согласовании уже ${days} дн.`;
+      return `${director}, добрый день! Прошу согласовать заявку «${request.title}» (${request.id})${invoiceTail}. На согласовании уже ${days} дн.`;
     case 'in_delivery':
     case 'partial':
-      return `Привет! Подскажи актуальный статус доставки по заявке «${request.title}» (${request.id})${invoiceTail} — в пути уже ${days} дн.`;
+      return `${supply}, привет! Подскажи актуальный статус доставки по заявке «${request.title}» (${request.id})${invoiceTail} — в пути уже ${days} дн.`;
     default:
-      return buildAntonEmailText(request.title);
+      return buildAntonEmailText(request.title, prefs);
   }
 }
 
 function formatInvoiceClause(request: ProcurementRequest): string {
-  const parts: string[] = [];
-  if (request.invoiceNumber) {
-    parts.push(`счёт № ${request.invoiceNumber}`);
-  } else {
-    parts.push('счёт');
-  }
+  const numbersPart = formatInvoiceNumbersShort(request) || 'счёт';
+  const parts: string[] = [numbersPart];
   if (request.invoiceAmount !== undefined) {
-    parts.push(`на сумму ${formatCurrency(request.invoiceAmount)}`);
+    const totalWord = (request.invoices?.length ?? 0) > 1 ? 'на общую сумму' : 'на сумму';
+    parts.push(`${totalWord} ${formatCurrency(request.invoiceAmount)}`);
   }
   return parts.join(' ');
 }
 
 function getMissingInvoiceFields(request: ProcurementRequest): string[] {
   const missing: string[] = [];
-  if (!request.invoiceNumber) missing.push('номер счёта');
-  if (request.invoiceAmount === undefined) missing.push('сумма по счёту');
+  if (!request.invoiceNumber && !(request.invoices && request.invoices.some((i) => i.number.trim()))) {
+    missing.push('номер счёта');
+  }
+  if (request.invoiceAmount === undefined) {
+    missing.push('сумма по счёту');
+  }
   return missing;
 }
 
@@ -68,12 +142,13 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     title: 'Новая заявка в работу',
     description: 'Первичная отправка сформированного Excel-файла',
     buildSubject: (req) => `Заявка в работу: ${req.title}`,
-    buildBody: (req) => {
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const supply = getSupplyGreeting(prefs);
       const countPart = req.items.length > 0 ? `${req.items.length} поз.` : '';
       const sumPart = req.totalAmount > 0 ? `ориентировочно ${formatCurrency(req.totalAmount)}` : '';
       const details = [countPart, sumPart].filter(Boolean).join(', ');
       const suffix = details ? ` (${details})` : '';
-      return `Антон, добрый день! Я сделал заявку «${req.title}»${suffix}, возьми, пожалуйста, в работу. Файл во вложении.`;
+      return `${supply}, добрый день! Я сделал заявку «${req.title}»${suffix}, возьми, пожалуйста, в работу. Файл во вложении.`;
     },
     getMissingFields: () => [],
   },
@@ -83,10 +158,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     title: 'Уточнить по счёту',
     description: 'Вежливое напоминание, если счёт задерживается',
     buildSubject: (req) => `Счёт по заявке: ${req.title}`,
-    buildBody: (req, now = Date.now()) => {
+    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const supply = getSupplyGreeting(prefs);
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const waitPart = days > 0 ? ` Ждём уже ${days} дн., пора отдавать на согласование.` : '';
-      return `Антон, добрый день! Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}» (${req.id})?${waitPart}`;
+      return `${supply}, добрый день! Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}» (${req.id})?${waitPart}`;
     },
     getMissingFields: () => [],
   },
@@ -95,13 +171,17 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     recipient: 'anton',
     title: 'Уточнить по доставке',
     description: 'Запрос сроков отгрузки и приезда товара',
-    buildSubject: (req) =>
-      req.invoiceNumber
-        ? `Доставка по заявке: ${req.title} (счёт № ${req.invoiceNumber})`
-        : `Доставка по заявке: ${req.title}`,
-    buildBody: (req) => {
-      const inv = req.invoiceNumber ? ` (счёт № ${req.invoiceNumber})` : '';
-      return `Антон, добрый день! Подскажи, пожалуйста, по заявке «${req.title}»${inv} — есть понимание, когда ждать доставку?`;
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `Доставка по заявке: ${req.title} (${invShort})`
+        : `Доставка по заявке: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const supply = getSupplyGreeting(prefs);
+      const invShort = formatInvoiceNumbersShort(req);
+      const inv = invShort ? ` (${invShort})` : '';
+      return `${supply}, добрый день! Подскажи, пожалуйста, по заявке «${req.title}»${inv} — есть понимание, когда ждать доставку?`;
     },
     getMissingFields: () => [],
   },
@@ -109,17 +189,27 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     id: 'anton_partial',
     recipient: 'anton',
     title: 'Остаток по частичному приходу',
-    description: 'Когда часть позиций уже приняли, а остаток ещё ждём',
-    buildSubject: (req) =>
-      req.invoiceNumber
-        ? `Остаток поставки: ${req.title} (счёт № ${req.invoiceNumber})`
-        : `Остаток поставки: ${req.title}`,
-    buildBody: (req) => {
-      const received = req.items.filter((i) => i.received).length;
+    description: 'Конкретный список недовезённых позиций с количеством и артикулами',
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `Остаток поставки: ${req.title} (${invShort})`
+        : `Остаток поставки: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const supply = getSupplyGreeting(prefs);
+      const fullyReceived = req.items.filter((i) => getItemReceivedQty(i) >= i.quantity).length;
       const total = req.items.length;
-      const remaining = Math.max(0, total - received);
-      const inv = req.invoiceNumber ? ` (счёт № ${req.invoiceNumber})` : '';
-      return `Антон, добрый день! По заявке «${req.title}»${inv} приняли ${received} из ${total} поз., осталось довезти ${remaining}. Подскажи, пожалуйста, когда примерно доедет остаток?`;
+      const invShort = formatInvoiceNumbersShort(req);
+      const inv = invShort ? ` (${invShort})` : '';
+      const pendingList = buildPendingItemsListText(req);
+
+      if (pendingList) {
+        return `${supply}, добрый день! По заявке «${req.title}»${inv} закрыто ${fullyReceived} из ${total} поз. Осталось довезти:\n${pendingList}\n\nПодскажи, пожалуйста, когда ждать остаток?`;
+      }
+
+      const remaining = Math.max(0, total - fullyReceived);
+      return `${supply}, добрый день! По заявке «${req.title}»${inv} приняли ${fullyReceived} из ${total} поз., осталось довезти ${remaining}. Подскажи, пожалуйста, когда примерно доедет остаток?`;
     },
     getMissingFields: () => [],
   },
@@ -128,13 +218,17 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     recipient: 'director',
     title: 'Счёт на согласование',
     description: 'Основное письмо руководителю после получения счёта',
-    buildSubject: (req) =>
-      req.invoiceNumber
-        ? `На согласование: ${req.title} (счёт № ${req.invoiceNumber})`
-        : `На согласование: ${req.title}`,
-    buildBody: (req) => {
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `На согласование: ${req.title} (${invShort})`
+        : `На согласование: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const director = getDirectorGreeting(prefs);
       const clause = formatInvoiceClause(req);
-      return `Сергей Александрович, добрый день! Прошу согласовать ${clause} по заявке «${req.title}». Счёт во вложении.`;
+      const isMultiple = (req.invoices?.length ?? 0) > 1;
+      return `${director}, добрый день! Прошу согласовать ${clause} по заявке «${req.title}». ${isMultiple ? 'Счета во вложении.' : 'Счёт во вложении.'}`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -143,13 +237,17 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     recipient: 'director',
     title: 'Срочное согласование',
     description: 'Когда позиции нужны в работу оперативно',
-    buildSubject: (req) =>
-      req.invoiceNumber
-        ? `Срочное согласование: ${req.title} (счёт № ${req.invoiceNumber})`
-        : `Срочное согласование: ${req.title}`,
-    buildBody: (req) => {
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `Срочное согласование: ${req.title} (${invShort})`
+        : `Срочное согласование: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const director = getDirectorGreeting(prefs);
       const clause = formatInvoiceClause(req);
-      return `Сергей Александрович, добрый день! Направляю на согласование срочную заявку «${req.title}» — ${clause}. Позиции нужны в работу в ближайшее время, счёт во вложении.`;
+      const isMultiple = (req.invoices?.length ?? 0) > 1;
+      return `${director}, добрый день! Направляю на согласование срочную заявку «${req.title}» — ${clause}. Позиции нужны в работу в ближайшее время, ${isMultiple ? 'счета во вложении.' : 'счёт во вложении.'}`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -158,15 +256,18 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     recipient: 'director',
     title: 'Мягкое напоминание',
     description: 'Если согласование затянулось дольше обычного',
-    buildSubject: (req) =>
-      req.invoiceNumber
-        ? `Напоминание о согласовании: ${req.title} (счёт № ${req.invoiceNumber})`
-        : `Напоминание о согласовании: ${req.title}`,
-    buildBody: (req, now = Date.now()) => {
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `Напоминание о согласовании: ${req.title} (${invShort})`
+        : `Напоминание о согласовании: ${req.title}`;
+    },
+    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const director = getDirectorGreeting(prefs);
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const clause = formatInvoiceClause(req);
       const daysClause = days > 0 ? ` — направлял ${days} дн. назад` : '';
-      return `Сергей Александрович, добрый день! Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, можем запускать в оплату?`;
+      return `${director}, добрый день! Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, можем запускать в оплату?`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -176,12 +277,19 @@ export function getDefaultRecipientForStatus(status: RequestStatus): EmailRecipi
   return status === 'waiting_approval' ? 'director' : 'anton';
 }
 
-export function getDefaultTemplateIdForRequest(request: ProcurementRequest): string {
+export function getDefaultTemplateIdForRequest(
+  request: ProcurementRequest,
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+): string {
   switch (request.status) {
     case 'waiting_approval':
-      return getDaysInStatus(request.statusUpdatedAt) > 1 ? 'director_nudge' : 'director_approval';
+      return getDaysInStatus(request.statusUpdatedAt) > prefs.slaWaitingApprovalWarn
+        ? 'director_nudge'
+        : 'director_approval';
     case 'waiting_invoice':
-      return getDaysInStatus(request.statusUpdatedAt) > 2 ? 'anton_invoice_ping' : 'anton_new';
+      return getDaysInStatus(request.statusUpdatedAt) > prefs.slaWaitingInvoiceWarn
+        ? 'anton_invoice_ping'
+        : 'anton_new';
     case 'in_delivery':
       return 'anton_delivery';
     case 'partial':

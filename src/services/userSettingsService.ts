@@ -1,5 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Theme } from '../hooks/useTheme';
+import type { WorkspacePreferences } from '../types/procurement';
+import {
+  DEFAULT_WORKSPACE_PREFERENCES,
+  getWorkspacePreferences,
+  normalizeWorkspacePreferences,
+  readSavedLocalTheme,
+  saveWorkspacePreferences,
+} from '../utils/workspacePrefs';
 import {
   getAliceConfig,
   getOpenRouterApiKey,
@@ -11,7 +19,7 @@ import {
 } from './aiEmailService';
 import { supabaseClient } from './supabaseClient';
 
-export interface UserCloudSettings {
+export interface UserCloudSettings extends WorkspacePreferences {
   theme: Theme;
   aiProvider: AiProvider;
   aliceFolderId: string;
@@ -27,17 +35,55 @@ interface DbUserSettingsRow {
   alice_folder_id: string;
   alice_api_key: string;
   openrouter_api_key?: string;
+  supply_name?: string;
+  supply_greeting?: string;
+  director_name?: string;
+  director_greeting?: string;
+  sla_waiting_invoice_warn?: number;
+  sla_waiting_invoice_danger?: number;
+  sla_waiting_approval_warn?: number;
+  sla_waiting_approval_danger?: number;
+  sla_in_delivery_warn?: number;
+  sla_in_delivery_danger?: number;
+  telegram_chat_id?: string;
+  telegram_digest_enabled?: boolean;
   updated_at?: string;
 }
 
 function fromDbRow(row: DbUserSettingsRow): UserCloudSettings {
+  const prefs = normalizeWorkspacePreferences({
+    supplyName: row.supply_name ?? DEFAULT_WORKSPACE_PREFERENCES.supplyName,
+    supplyGreeting: row.supply_greeting ?? DEFAULT_WORKSPACE_PREFERENCES.supplyGreeting,
+    directorName: row.director_name ?? DEFAULT_WORKSPACE_PREFERENCES.directorName,
+    directorGreeting: row.director_greeting ?? DEFAULT_WORKSPACE_PREFERENCES.directorGreeting,
+    slaWaitingInvoiceWarn:
+      row.sla_waiting_invoice_warn ?? DEFAULT_WORKSPACE_PREFERENCES.slaWaitingInvoiceWarn,
+    slaWaitingInvoiceDanger:
+      row.sla_waiting_invoice_danger ?? DEFAULT_WORKSPACE_PREFERENCES.slaWaitingInvoiceDanger,
+    slaWaitingApprovalWarn:
+      row.sla_waiting_approval_warn ?? DEFAULT_WORKSPACE_PREFERENCES.slaWaitingApprovalWarn,
+    slaWaitingApprovalDanger:
+      row.sla_waiting_approval_danger ?? DEFAULT_WORKSPACE_PREFERENCES.slaWaitingApprovalDanger,
+    slaInDeliveryWarn:
+      row.sla_in_delivery_warn ?? DEFAULT_WORKSPACE_PREFERENCES.slaInDeliveryWarn,
+    slaInDeliveryDanger:
+      row.sla_in_delivery_danger ?? DEFAULT_WORKSPACE_PREFERENCES.slaInDeliveryDanger,
+    telegramChatId: row.telegram_chat_id ?? '',
+    telegramDigestEnabled: Boolean(row.telegram_digest_enabled),
+  });
+
   return {
     theme: row.theme === 'light' ? 'light' : 'dark',
     aiProvider: row.ai_provider === 'openrouter' ? 'openrouter' : 'alice',
     aliceFolderId: row.alice_folder_id ?? '',
     aliceApiKey: row.alice_api_key ?? '',
     openRouterApiKey: row.openrouter_api_key ?? '',
+    ...prefs,
   };
+}
+
+export function extractWorkspacePreferences(settings: WorkspacePreferences): WorkspacePreferences {
+  return normalizeWorkspacePreferences(settings);
 }
 
 export function applyCloudSettingsLocally(settings: UserCloudSettings): void {
@@ -47,16 +93,19 @@ export function applyCloudSettingsLocally(settings: UserCloudSettings): void {
     apiKey: settings.aliceApiKey,
   });
   saveSelectedAiProvider(settings.aiProvider);
+  saveWorkspacePreferences(settings);
 }
 
 export function collectLocalSettings(localTheme: Theme): UserCloudSettings {
   const alice = getAliceConfig();
+  const prefs = getWorkspacePreferences();
   return {
     theme: localTheme,
     aiProvider: getSelectedAiProvider(),
     aliceFolderId: alice.folderId,
     aliceApiKey: alice.apiKey,
     openRouterApiKey: getOpenRouterApiKey(),
+    ...prefs,
   };
 }
 
@@ -83,11 +132,13 @@ export async function saveUserSettings(
   partial: Partial<UserCloudSettings>,
   client: SupabaseClient | null = supabaseClient
 ): Promise<UserCloudSettings> {
-  const fallbackTheme: Theme = partial.theme ?? 'dark';
+  // Берём текущую тему пользователя из localStorage, а не жёсткий 'dark'
+  const fallbackTheme: Theme = partial.theme ?? readSavedLocalTheme('dark');
   const currentLocal = collectLocalSettings(fallbackTheme);
-  const merged: UserCloudSettings = {
+  const merged = {
     ...currentLocal,
     ...partial,
+    ...normalizeWorkspacePreferences({ ...currentLocal, ...partial }),
   };
 
   applyCloudSettingsLocally(merged);
@@ -103,6 +154,18 @@ export async function saveUserSettings(
       alice_folder_id: merged.aliceFolderId,
       alice_api_key: merged.aliceApiKey,
       openrouter_api_key: merged.openRouterApiKey,
+      supply_name: merged.supplyName,
+      supply_greeting: merged.supplyGreeting,
+      director_name: merged.directorName,
+      director_greeting: merged.directorGreeting,
+      sla_waiting_invoice_warn: merged.slaWaitingInvoiceWarn,
+      sla_waiting_invoice_danger: merged.slaWaitingInvoiceDanger,
+      sla_waiting_approval_warn: merged.slaWaitingApprovalWarn,
+      sla_waiting_approval_danger: merged.slaWaitingApprovalDanger,
+      sla_in_delivery_warn: merged.slaInDeliveryWarn,
+      sla_in_delivery_danger: merged.slaInDeliveryDanger,
+      telegram_chat_id: merged.telegramChatId,
+      telegram_digest_enabled: merged.telegramDigestEnabled,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' }

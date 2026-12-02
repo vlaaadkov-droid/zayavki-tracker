@@ -1,0 +1,188 @@
+import type { User } from '@supabase/supabase-js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { claimLegacyDataIfAny, signOut } from '../services/authService';
+import { isSupabaseConfigured, supabaseClient } from '../services/supabaseClient';
+import {
+  applyCloudSettingsLocally,
+  extractWorkspacePreferences,
+  fetchUserSettings,
+  saveUserSettings,
+  syncSettingsOnLogin,
+  type UserCloudSettings,
+} from '../services/userSettingsService';
+import type { WorkspacePreferences } from '../types/procurement';
+import { getWorkspacePreferences } from '../utils/workspacePrefs';
+import { useTheme } from './useTheme';
+
+interface UseAuthAndSettingsOptions {
+  onShowToast: (
+    message: string,
+    tone?: 'info' | 'success' | 'error'
+  ) => void;
+  onSessionReady: () => Promise<void>;
+  onSignedOutReset: () => void;
+}
+
+export function useAuthAndSettings({
+  onShowToast,
+  onSessionReady,
+  onSignedOutReset,
+}: UseAuthAndSettingsOptions) {
+  const { theme, setTheme } = useTheme();
+  const latestThemeRef = useRef(theme);
+  latestThemeRef.current = theme;
+
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(isSupabaseConfigured);
+  const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePreferences>(
+    getWorkspacePreferences
+  );
+  const [aiKeyVersion, setAiKeyVersion] = useState(0);
+
+  const onSessionReadyRef = useRef(onSessionReady);
+  onSessionReadyRef.current = onSessionReady;
+
+  const onSignedOutResetRef = useRef(onSignedOutReset);
+  onSignedOutResetRef.current = onSignedOutReset;
+
+  const bumpAiKeyVersion = useCallback(() => {
+    setAiKeyVersion((v) => v + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabaseClient) {
+      setIsAuthChecking(false);
+      void onSessionReadyRef.current();
+      return;
+    }
+
+    let mounted = true;
+    void supabaseClient.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setAuthUser(data.session?.user ?? null);
+      setIsAuthChecking(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      setIsAuthChecking(false);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const authUserId = authUser?.id ?? null;
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    if (!authUserId) {
+      onSignedOutResetRef.current();
+      return;
+    }
+
+    let cancelled = false;
+    const bootstrapUserSession = async () => {
+      try {
+        const claimed = await claimLegacyDataIfAny();
+        if (claimed > 0 && !cancelled) {
+          onShowToast(`К аккаунту привязаны ваши заявки (${claimed})`, 'info');
+        }
+        const synced = await syncSettingsOnLogin(authUserId, latestThemeRef.current);
+        if (!cancelled) {
+          setTheme(synced.theme);
+          setWorkspacePrefs(extractWorkspacePreferences(synced));
+          setAiKeyVersion((v) => v + 1);
+        }
+      } catch {
+        // Не блокируем загрузку заявок, если таблица настроек ещё обновляется
+      }
+      if (!cancelled) {
+        await onSessionReadyRef.current();
+      }
+    };
+
+    void bootstrapUserSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUserId, onShowToast, setTheme]);
+
+  useEffect(() => {
+    if (!authUserId) return;
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      void fetchUserSettings(authUserId)
+        .then((cloud) => {
+          if (!cloud) return;
+          applyCloudSettingsLocally(cloud);
+          setTheme(cloud.theme);
+          setWorkspacePrefs(extractWorkspacePreferences(cloud));
+          setAiKeyVersion((v) => v + 1);
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [authUserId, setTheme]);
+
+  const handleToggleTheme = useCallback(() => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    if (authUserId) {
+      void saveUserSettings(authUserId, { theme: nextTheme }).catch(() => {});
+    }
+  }, [authUserId, setTheme, theme]);
+
+  const handleCloudSettingsChange = useCallback(
+    (patch: Partial<UserCloudSettings>) => {
+      // Локально применяем workspacePrefs даже в local-режиме без авторизации
+      const currentLocal = { ...workspacePrefs, ...patch };
+      const nextPrefs = extractWorkspacePreferences(currentLocal);
+      setWorkspacePrefs(nextPrefs);
+
+      const targetUserId = authUserId ?? '';
+      if (!authUserId) {
+        void saveUserSettings(targetUserId, { ...patch, theme }, null).catch(() => {});
+        return;
+      }
+
+      void saveUserSettings(authUserId, { ...patch, theme: patch.theme ?? theme }).catch((err) => {
+        onShowToast(
+          err instanceof Error ? err.message : 'Ошибка синхронизации настроек',
+          'error'
+        );
+      });
+    },
+    [authUserId, onShowToast, theme, workspacePrefs]
+  );
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOut();
+      setWorkspacePrefs(getWorkspacePreferences());
+      onSignedOutResetRef.current();
+      setAiKeyVersion((v) => v + 1);
+      onShowToast('Вы вышли из аккаунта', 'info');
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Ошибка выхода из аккаунта', 'error');
+    }
+  }, [onShowToast]);
+
+  return {
+    theme,
+    authUser,
+    authUserId,
+    isAuthChecking,
+    workspacePrefs,
+    aiKeyVersion,
+    bumpAiKeyVersion,
+    handleToggleTheme,
+    handleCloudSettingsChange,
+    handleSignOut,
+  };
+}

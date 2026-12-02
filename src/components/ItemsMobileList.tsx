@@ -1,11 +1,14 @@
 import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
 interface ItemsMobileListProps {
   items: RequestItem[];
   onToggleReceived: (itemId: string, received: boolean) => void;
+  onChangeReceivedQuantity: (itemId: string, receivedQuantity: number) => void;
   onEditItem: (item: RequestItem) => void;
   onDeleteItem: (itemId: string) => void;
   onCopyText: (text: string, label: string) => void;
@@ -14,6 +17,7 @@ interface ItemsMobileListProps {
 export function ItemsMobileList({
   items,
   onToggleReceived,
+  onChangeReceivedQuantity,
   onEditItem,
   onDeleteItem,
   onCopyText,
@@ -40,6 +44,8 @@ export function ItemsMobileList({
         const showSection = Boolean(item.section && item.section !== lastSection);
         if (item.section) lastSection = item.section;
         const isExpanded = Boolean(expandedIds[item.id]);
+        const recQty = getItemReceivedQuantity(item);
+        const isPartial = recQty > 0 && recQty < item.quantity;
 
         return (
           <Fragment key={item.id}>
@@ -51,23 +57,33 @@ export function ItemsMobileList({
 
             <div
               className={`ios-card rounded-2xl transition ${
-                item.received ? '!border-[#34C759]/35 bg-[#34C759]/[0.06] dark:bg-[#30D158]/[0.08]' : ''
+                item.received
+                  ? '!border-[#34C759]/35 bg-[#34C759]/[0.06] dark:bg-[#30D158]/[0.08]'
+                  : isPartial
+                    ? '!border-[#FF9500]/40 bg-[#FF9500]/[0.05] dark:bg-[#FF9F0A]/[0.08]'
+                    : ''
               }`}
             >
               <div className="flex items-start gap-2.5 p-3">
                 <button
                   type="button"
                   role="checkbox"
-                  aria-checked={item.received}
+                  aria-checked={item.received ? true : isPartial ? 'mixed' : false}
                   aria-label={`Отметить приход: ${item.name}`}
                   onClick={() => onToggleReceived(item.id, !item.received)}
                   className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
                     item.received
                       ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-black'
-                      : 'border-black/20 bg-white/80 text-transparent dark:border-white/25 dark:bg-white/[0.05]'
+                      : isPartial
+                        ? 'border-[#FF9500] bg-[#FF9500]/20 text-[#B25000] dark:border-[#FF9F0A] dark:text-[#FFB340]'
+                        : 'border-black/20 bg-white/80 text-transparent dark:border-white/25 dark:bg-white/[0.05]'
                   }`}
                 >
-                  <Check className="h-4 w-4 stroke-[3]" />
+                  {isPartial ? (
+                    <span className="h-2.5 w-2.5 rounded-sm bg-current" />
+                  ) : (
+                    <Check className="h-4 w-4 stroke-[3]" />
+                  )}
                 </button>
 
                 <button
@@ -89,7 +105,9 @@ export function ItemsMobileList({
                       </span>
                     )}
                     <span className="font-mono font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-                      {item.quantity} {item.unit}
+                      {isPartial
+                        ? `${recQty} / ${item.quantity} ${item.unit}`
+                        : `${item.quantity} ${item.unit}`}
                     </span>
                     {item.article && (
                       <span className="font-mono text-[11px] text-[#8E8E93]">
@@ -124,6 +142,17 @@ export function ItemsMobileList({
                     )}
                   </button>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-black/[0.05] px-3 py-1.5 text-[11px] dark:border-white/[0.06]">
+                <span className="text-[#6E6E73] dark:text-[#98989D]">
+                  Принято ({item.unit}):
+                </span>
+                <ReceivedQuantityControl
+                  item={item}
+                  onChangeQuantity={onChangeReceivedQuantity}
+                  compact
+                />
               </div>
 
               {isExpanded && (

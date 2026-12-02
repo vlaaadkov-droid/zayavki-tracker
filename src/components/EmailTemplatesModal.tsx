@@ -20,6 +20,7 @@ import {
   type AiProvider,
 } from '../services/aiEmailService';
 import type { ProcurementRequest } from '../types/procurement';
+import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import { formatCurrency } from '../utils/formatters';
 import {
   EMAIL_TEMPLATES,
@@ -47,6 +48,7 @@ export function EmailTemplatesModal({
   aiKeyVersion = 0,
   onAiProviderChanged,
 }: EmailTemplatesModalProps) {
+  const prefs = useWorkspacePrefs();
   const [recipient, setRecipient] = useState<EmailRecipient>('anton');
   const [selectedId, setSelectedId] = useState<string>('anton_new');
   const [subject, setSubject] = useState('');
@@ -63,7 +65,7 @@ export function EmailTemplatesModal({
   useEffect(() => {
     if (!isOpen || !request) return;
     const defaultRec = getDefaultRecipientForStatus(request.status);
-    const defaultTplId = getDefaultTemplateIdForRequest(request);
+    const defaultTplId = getDefaultTemplateIdForRequest(request, prefs);
     const tpl =
       EMAIL_TEMPLATES.find((t) => t.id === defaultTplId) ??
       EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
@@ -72,12 +74,12 @@ export function EmailTemplatesModal({
     setRecipient(tpl.recipient);
     setSelectedId(tpl.id);
     setSubject(tpl.buildSubject(request));
-    setBody(tpl.buildBody(request));
+    setBody(tpl.buildBody(request, Date.now(), prefs));
     setCustomInstruction('');
     setPreviousBody(null);
     setAiProvider(getSelectedAiProvider());
     setAiError(null);
-  }, [isOpen, request]);
+  }, [isOpen, request, prefs]);
 
   useEffect(() => {
     if (aiKeyVersion > 0 && hasAnyAiApiKey()) {
@@ -103,7 +105,7 @@ export function EmailTemplatesModal({
     if (first) {
       setSelectedId(first.id);
       setSubject(first.buildSubject(request));
-      setBody(first.buildBody(request));
+      setBody(first.buildBody(request, Date.now(), prefs));
     }
   };
 
@@ -112,7 +114,7 @@ export function EmailTemplatesModal({
     if (!tpl) return;
     setSelectedId(tpl.id);
     setSubject(tpl.buildSubject(request));
-    setBody(tpl.buildBody(request));
+    setBody(tpl.buildBody(request, Date.now(), prefs));
     setPreviousBody(null);
     setAiError(null);
   };
@@ -207,7 +209,7 @@ export function EmailTemplatesModal({
                     : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                Антон (счёт / доставка)
+                {prefs.supplyGreeting} (счёт / доставка)
               </button>
               <button
                 type="button"
@@ -218,7 +220,7 @@ export function EmailTemplatesModal({
                     : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                С. А. Аничкин (согласование)
+                {prefs.directorGreeting} (согласование)
               </button>
             </div>
 

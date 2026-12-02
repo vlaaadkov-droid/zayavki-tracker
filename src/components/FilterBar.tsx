@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
-import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
+import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
+import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type { ListTab, RequestStatus } from '../types/procurement';
 import { CustomSelect } from './CustomSelect';
 
@@ -26,6 +27,7 @@ export function FilterBar({
   statusFilter,
   onStatusFilterChange,
 }: FilterBarProps) {
+  const prefs = useWorkspacePrefs();
   const tabs: { id: ListTab; label: string; count: number }[] = [
     { id: 'active', label: 'Активные', count: activeCount },
     { id: 'archive', label: 'Архив', count: archiveCount },
@@ -93,7 +95,7 @@ export function FilterBar({
             { value: 'all', label: 'Все статусы' },
             ...STATUS_ORDER.map((status) => ({
               value: status,
-              label: STATUS_META[status].label,
+              label: getStatusMeta(status, prefs).label,
             })),
           ]}
         />

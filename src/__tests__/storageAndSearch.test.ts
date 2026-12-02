@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  applyItemReceivedQuantity,
   applyItemReceiptToggle,
   exportRequestsJson,
   LocalStorageAdapter,
+  normalizeRequest,
   parseRequestsJson,
+  summarizeRequestInvoices,
 } from '../services/storageService';
-import type { ProcurementRequest } from '../types/procurement';
+import {
+  clearAllOfflineCaches,
+  readOfflineCatalogCache,
+  readOfflineRequestsCache,
+  saveOfflineCatalogCache,
+  saveOfflineRequestsCache,
+} from '../services/offlineCache';
+import type { CatalogItem, ProcurementRequest } from '../types/procurement';
 import { formatInvoiceDelta, generateNextRequestId } from '../utils/formatters';
 import { searchRequests } from '../utils/search';
 import { buildAntonEmailText } from '../utils/templates';
@@ -18,6 +28,10 @@ function installMemoryLocalStorage() {
       setItem: (key: string, val: string) => store.set(key, val),
       removeItem: (key: string) => store.delete(key),
       clear: () => store.clear(),
+      get length() {
+        return store.size;
+      },
+      key: (idx: number) => Array.from(store.keys())[idx] ?? null,
     },
     configurable: true,
   });
@@ -151,5 +165,110 @@ describe('storageService, formatters & search', () => {
     expect(searchRequests(reqs, 'пд100')).toHaveLength(1);
     expect(searchRequests(reqs, 'сч-991')).toHaveLength(1);
     expect(searchRequests(reqs, 'несуществующий')).toHaveLength(0);
+  });
+
+  it('поддерживает частичный приход по количеству, мульти-счета и updateMeta без затирания позиций', async () => {
+    const adapter = new LocalStorageAdapter();
+    const created = await adapter.create({
+      title: 'Кабель в цех',
+      status: 'in_delivery',
+      notes: 'Исходная заметка',
+      items: [
+        {
+          id: 'k1',
+          section: 'Кабели',
+          name: 'ВВГнг 3x2.5',
+          specs: '',
+          model: '',
+          manufacturer: '',
+          unit: 'м',
+          quantity: 200,
+          article: 'K-200',
+          link: '',
+          price: 100,
+          sum: 20000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+    });
+
+    // Пришло 100 из 200 м -> статус partial, received = false
+    const half = applyItemReceivedQuantity(created, 'k1', 100);
+    expect(half.updatedRequest.items[0].receivedQuantity).toBe(100);
+    expect(half.updatedRequest.items[0].received).toBe(false);
+    expect(half.updatedRequest.status).toBe('partial');
+
+    // Добрали до 200 из 200 м -> received = true
+    const full = applyItemReceivedQuantity(half.updatedRequest, 'k1', 200);
+    expect(full.updatedRequest.items[0].receivedQuantity).toBe(200);
+    expect(full.updatedRequest.items[0].received).toBe(true);
+    expect(full.allItemsReceived).toBe(true);
+
+    // Обновление только метаданных сохраняет позиции
+    await adapter.update(full.updatedRequest);
+    const metaSaved = await adapter.updateMeta({
+      ...full.updatedRequest,
+      notes: 'Новая заметка',
+      expectedDeliveryDate: '2026-12-10',
+    });
+    expect(metaSaved.notes).toBe('Новая заметка');
+    expect(metaSaved.expectedDeliveryDate).toBe('2026-12-10');
+    expect(metaSaved.items[0].receivedQuantity).toBe(200);
+
+    // Агрегация нескольких счетов и поиск по поставщику/номеру счёта
+    const withInvoices = normalizeRequest({
+      ...metaSaved,
+      invoices: [
+        {
+          id: 'inv-1',
+          number: 'ЭТМ-101',
+          supplier: 'ЭТМ',
+          amount: 12000,
+          paymentStatus: 'paid',
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+        {
+          id: 'inv-2',
+          number: 'РС-202',
+          supplier: 'Русский Свет',
+          amount: 8500,
+          paymentStatus: 'unpaid',
+          createdAt: '2026-12-01T11:00:00Z',
+        },
+      ],
+    });
+    const summary = summarizeRequestInvoices(withInvoices.invoices ?? []);
+    expect(summary.invoiceNumber).toBe('ЭТМ-101, РС-202');
+    expect(summary.invoiceAmount).toBe(20500);
+    expect(searchRequests([withInvoices], 'РС-202')).toHaveLength(1);
+    expect(searchRequests([withInvoices], 'Русский Свет')).toHaveLength(1);
+
+    // Офлайн-кэш
+    saveOfflineRequestsCache('u-1', [withInvoices]);
+    const catItem: CatalogItem = {
+      id: 'cat-1',
+      dedupeKey: 'k-200',
+      category: 'Кабели',
+      name: 'ВВГнг 3x2.5',
+      specs: '',
+      model: '',
+      manufacturer: '',
+      unit: 'м',
+      article: 'K-200',
+      link: '',
+      lastPrice: 100,
+      priority: 'Обычный',
+      usageCount: 1,
+      totalQuantityOrdered: 200,
+      lastOrderedAt: '2026-12-01T00:00:00Z',
+      favorite: false,
+    };
+    saveOfflineCatalogCache('u-1', [catItem]);
+    expect(readOfflineRequestsCache('u-1')?.data).toHaveLength(1);
+    expect(readOfflineCatalogCache('u-1')?.data).toHaveLength(1);
+    clearAllOfflineCaches();
+    expect(readOfflineRequestsCache('u-1')).toBeNull();
+    expect(readOfflineCatalogCache('u-1')).toBeNull();
   });
 });

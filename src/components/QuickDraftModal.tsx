@@ -1,6 +1,7 @@
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { STATUS_META, STATUS_ORDER } from '../constants/statuses';
+import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
+import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type { RequestItem, RequestStatus } from '../types/procurement';
 import { createUuid } from '../utils/formatters';
 import { CustomSelect } from './CustomSelect';
@@ -25,6 +26,7 @@ interface DraftRow {
 }
 
 export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalProps) {
+  const prefs = useWorkspacePrefs();
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<RequestStatus>('draft');
   const [notes, setNotes] = useState('');
@@ -91,6 +93,7 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
         manufacturer: '',
         unit: row.unit,
         quantity: qty,
+        receivedQuantity: 0,
         article,
         link,
         price: 0,
@@ -176,7 +179,7 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
                 className="mt-1 w-full"
                 options={STATUS_ORDER.map((s) => ({
                   value: s,
-                  label: STATUS_META[s].label,
+                  label: getStatusMeta(s, prefs).label,
                 }))}
               />
             </div>

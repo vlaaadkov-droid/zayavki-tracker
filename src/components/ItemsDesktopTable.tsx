@@ -1,13 +1,16 @@
 import { Check, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
 interface ItemsDesktopTableProps {
   items: RequestItem[];
   allItemsCount: number;
   receivedItemsCount: number;
   onToggleReceived: (itemId: string, received: boolean) => void;
+  onChangeReceivedQuantity: (itemId: string, receivedQuantity: number) => void;
   onToggleAllReceived: (received: boolean) => void;
   onEditItem: (item: RequestItem) => void;
   onDeleteItem: (itemId: string) => void;
@@ -19,6 +22,7 @@ export function ItemsDesktopTable({
   allItemsCount,
   receivedItemsCount,
   onToggleReceived,
+  onChangeReceivedQuantity,
   onToggleAllReceived,
   onEditItem,
   onDeleteItem,
@@ -65,14 +69,14 @@ export function ItemsDesktopTable({
               </label>
             </th>
             <th className="px-2.5 py-2 min-w-[200px]">Наименование оборудования и материалов</th>
-            <th className="px-2.5 py-2 min-w-[150px]">Технические хар-ки</th>
-            <th className="px-2.5 py-2 min-w-[110px]">Марка / модель</th>
-            <th className="px-2.5 py-2 min-w-[100px]">Завод изготов.</th>
-            <th className="px-2.5 py-2 whitespace-nowrap">Ед. изм.</th>
-            <th className="px-2.5 py-2 text-right whitespace-nowrap">Кол-во</th>
-            <th className="px-2.5 py-2 min-w-[125px]">Артикул/Примечание</th>
-            <th className="px-2.5 py-2 text-center whitespace-nowrap">Ссылка/фото</th>
-            <th className="px-2.5 py-2 text-right whitespace-nowrap">Цена за ед.</th>
+            <th className="px-2.5 py-2 min-w-[140px]">Технические хар-ки</th>
+            <th className="px-2.5 py-2 min-w-[100px]">Марка / модель</th>
+            <th className="px-2.5 py-2 min-w-[95px]">Завод изготов.</th>
+            <th className="px-2.5 py-2 whitespace-nowrap">Ед.</th>
+            <th className="px-2.5 py-2 text-right whitespace-nowrap">Принято / План</th>
+            <th className="px-2.5 py-2 min-w-[120px]">Артикул/Прим.</th>
+            <th className="px-2.5 py-2 text-center whitespace-nowrap">Ссылка</th>
+            <th className="px-2.5 py-2 text-right whitespace-nowrap">Цена</th>
             <th className="px-2.5 py-2 text-right whitespace-nowrap">Сумма</th>
             <th className="px-2.5 py-2 whitespace-nowrap">Приоритет</th>
             <th className="w-16 px-2 py-2 text-right">Правка</th>
@@ -85,6 +89,8 @@ export function ItemsDesktopTable({
               lastSection = item.section;
             }
             const isHighPriority = /высок|срочн/i.test(item.priority);
+            const recQty = getItemReceivedQuantity(item);
+            const isPartialRow = recQty > 0 && recQty < item.quantity;
 
             return (
               <Fragment key={item.id}>
@@ -102,13 +108,18 @@ export function ItemsDesktopTable({
                   className={`transition ${
                     item.received
                       ? 'bg-[#34C759]/[0.06] text-[#8E8E93] dark:bg-[#30D158]/[0.08]'
-                      : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
+                      : isPartialRow
+                        ? 'bg-[#FF9500]/[0.05] dark:bg-[#FF9F0A]/[0.07]'
+                        : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                   }`}
                 >
                   <td className="px-2.5 py-2.5 text-center align-top">
                     <input
                       type="checkbox"
                       checked={item.received}
+                      ref={(el) => {
+                        if (el) el.indeterminate = isPartialRow;
+                      }}
                       onChange={(e) => onToggleReceived(item.id, e.target.checked)}
                       aria-label={`Отметить приход: ${item.name}`}
                       className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
@@ -131,8 +142,11 @@ export function ItemsDesktopTable({
                   <td className="px-2.5 py-2.5 align-top whitespace-nowrap text-[#6E6E73] dark:text-[#98989D]">
                     {item.unit}
                   </td>
-                  <td className="px-2.5 py-2.5 text-right align-top font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    {item.quantity}
+                  <td className="px-2.5 py-2 text-right align-top whitespace-nowrap">
+                    <ReceivedQuantityControl
+                      item={item}
+                      onChangeQuantity={onChangeReceivedQuantity}
+                    />
                   </td>
                   <td className="px-2.5 py-2.5 align-top">
                     {item.article ? (

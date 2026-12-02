@@ -6,7 +6,7 @@ import { SlaBadge, StatusBadge } from './StatusBadge';
 interface RequestsCardListProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   onSelect: (id: string) => void;
-  onOpenInvoiceFile: (requestId: string) => void;
+  onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
 }
 
 export function RequestsCardList({
@@ -21,6 +21,8 @@ export function RequestsCardList({
         const totalCount = request.items.length;
         const pct = totalCount > 0 ? Math.round((receivedCount / totalCount) * 100) : 0;
         const delta = formatInvoiceDelta(request.totalAmount, request.invoiceAmount);
+        const firstPdfInvoice = request.invoices?.find((inv) => Boolean(inv.fileName));
+        const invoicesCount = request.invoices?.length ?? 0;
 
         return (
           <div
@@ -43,11 +45,16 @@ export function RequestsCardList({
                 </span>
                 {request.invoiceNumber && (
                   <span className="truncate rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
-                    Счёт № {request.invoiceNumber}
+                    {invoicesCount > 1 ? `Счета (${invoicesCount}): ` : 'Счёт № '}
+                    {request.invoiceNumber}
                   </span>
                 )}
               </div>
-              <SlaBadge status={request.status} statusUpdatedAt={request.statusUpdatedAt} />
+              <SlaBadge
+                status={request.status}
+                statusUpdatedAt={request.statusUpdatedAt}
+                expectedDeliveryDate={request.expectedDeliveryDate}
+              />
             </div>
 
             <h3 className="mt-1.5 text-sm font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -86,7 +93,13 @@ export function RequestsCardList({
               <div className="mt-2" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  onClick={() => onOpenInvoiceFile(request.id)}
+                  onClick={() =>
+                    onOpenInvoiceFile(
+                      request.id,
+                      firstPdfInvoice?.id,
+                      firstPdfInvoice?.storagePath
+                    )
+                  }
                   className="inline-flex max-w-full items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />

@@ -2,6 +2,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Layers,
   Plus,
   RefreshCw,
   Search,
@@ -12,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CATALOG_CATEGORIES } from '../services/catalogService';
+import { CATALOG_CATEGORIES, countCatalogDuplicates } from '../services/catalogService';
 import type { CatalogItem, RequestItem } from '../types/procurement';
 import { CustomSelect } from './CustomSelect';
 import { createUuid, formatCurrency, formatDate, roundMoney } from '../utils/formatters';
@@ -22,6 +23,7 @@ interface CatalogViewProps {
   requestsCount: number;
   onSyncFromRequests: () => Promise<void>;
   onAutoCategorize: () => Promise<void>;
+  onMergeDuplicates: () => Promise<void>;
   onUpdateCatalogItem: (item: CatalogItem) => Promise<void>;
   onDeleteCatalogItem: (id: string) => Promise<void>;
   onCreateRequestFromBasket: (payload: {
@@ -39,6 +41,7 @@ export function CatalogView({
   requestsCount,
   onSyncFromRequests,
   onAutoCategorize,
+  onMergeDuplicates,
   onUpdateCatalogItem,
   onDeleteCatalogItem,
   onCreateRequestFromBasket,
@@ -50,10 +53,13 @@ export function CatalogView({
   const [sortMode, setSortMode] = useState<SortMode>('frequency');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isCategorizing, setIsCategorizing] = useState(false);
+  const [isMerging, setIsMerging] = useState(false);
 
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [draftTitle, setDraftTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+
+  const duplicateCount = useMemo(() => countCatalogDuplicates(items), [items]);
 
   const categoriesPresent = useMemo(() => {
     const counts = new Map<string, number>();
@@ -192,6 +198,15 @@ export function CatalogView({
     }
   };
 
+  const handleMergeDuplicates = async () => {
+    setIsMerging(true);
+    try {
+      await onMergeDuplicates();
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Панель управления каталогом */}
@@ -207,6 +222,31 @@ export function CatalogView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isMerging || duplicateCount === 0}
+              onClick={() => void handleMergeDuplicates()}
+              title={
+                duplicateCount > 0
+                  ? `Найдено повторяющихся позиций: ${duplicateCount}`
+                  : 'Дубликатов не обнаружено'
+              }
+              className={`ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition disabled:opacity-45 ${
+                duplicateCount > 0
+                  ? 'border-[#FF9500]/40 bg-[#FF9500]/12 text-[#B25000] hover:bg-[#FF9500]/20 dark:border-[#FF9F0A]/40 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]'
+                  : 'border-slate-900/[0.12] bg-slate-900/[0.04] text-[#1C1C1E] hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>
+                {isMerging
+                  ? 'Объединяем...'
+                  : duplicateCount > 0
+                    ? `Объединить дубли (${duplicateCount})`
+                    : 'Дубликатов нет'}
+              </span>
+            </button>
+
             <button
               type="button"
               disabled={isCategorizing || items.length === 0}
@@ -450,6 +490,30 @@ export function CatalogView({
                     <span className="font-mono text-xs font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
                       {item.lastPrice > 0 ? formatCurrency(item.lastPrice) : 'Цена —'}
                     </span>
+                    {item.lastPrice > 0 &&
+                      item.previousPrice !== undefined &&
+                      item.previousPrice > 0 &&
+                      item.previousPrice !== item.lastPrice && (() => {
+                        const diffPct = Math.round(
+                          ((item.lastPrice - item.previousPrice) / item.previousPrice) * 100
+                        );
+                        const isUp = diffPct > 0;
+                        return (
+                          <span
+                            title={`Предыдущая цена: ${formatCurrency(item.previousPrice)}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                              isUp
+                                ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/18 dark:text-[#FF6961]'
+                                : 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/18 dark:text-[#30D158]'
+                            }`}
+                          >
+                            <span>{isUp ? `+${diffPct}%` : `${diffPct}%`}</span>
+                            <span className="font-normal opacity-75">
+                              (было {formatCurrency(item.previousPrice)})
+                            </span>
+                          </span>
+                        );
+                      })()}
                     <span className="text-[11px] text-[#8E8E93]">
                       {formatDate(item.lastOrderedAt)}
                     </span>
