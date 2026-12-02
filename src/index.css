@@ -205,6 +205,129 @@
   }
 }
 
+/* Анимации приветственного окна (iOS 27 Liquid Glass spring motion) */
+@keyframes welcomeBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes welcomeBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes welcomeSheetIn {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.008);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes welcomeSheetOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+@keyframes welcomeIconPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.07) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes welcomeGlowPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes welcomeStaggerUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.welcome-backdrop-in {
+  animation: welcomeBackdropIn 260ms ease-out forwards;
+}
+
+.welcome-backdrop-out {
+  animation: welcomeBackdropOut 210ms ease-in forwards;
+}
+
+.welcome-sheet-in {
+  animation: welcomeSheetIn 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.welcome-sheet-out {
+  animation: welcomeSheetOut 210ms ease-in forwards;
+}
+
+.welcome-icon-pop {
+  animation: welcomeIconPop 560ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.welcome-glow-pulse {
+  animation: welcomeGlowPulse 3.4s ease-in-out infinite;
+}
+
+.welcome-stagger {
+  animation: welcomeStaggerUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-backdrop-in,
+  .welcome-backdrop-out,
+  .welcome-sheet-in,
+  .welcome-sheet-out,
+  .welcome-icon-pop,
+  .welcome-glow-pulse,
+  .welcome-stagger {
+    animation: none !important;
+  }
+}
+
 /* Тонкие скроллбары */
 ::-webkit-scrollbar {
   width: 7px;

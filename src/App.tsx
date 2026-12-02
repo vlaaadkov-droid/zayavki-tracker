@@ -14,6 +14,7 @@ import { RequestsCardList } from './components/RequestsCardList';
 import { RequestsTable } from './components/RequestsTable';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
+import { WelcomeModal } from './components/WelcomeModal';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { WorkspacePrefsProvider } from './contexts/WorkspacePrefsContext';
 import { useAuthAndSettings } from './hooks/useAuthAndSettings';
@@ -32,6 +33,8 @@ import type {
 import { formatDate } from './utils/formatters';
 import { searchRequests } from './utils/search';
 import { isRequestOverdue } from './utils/sla';
+
+const WELCOME_SESSION_KEY = 'procurement_welcome_seen_v1';
 
 interface ToastState {
   id: number;
@@ -57,6 +60,22 @@ export function App() {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
   const [emailModalRequest, setEmailModalRequest] = useState<ProcurementRequest | null>(null);
+  const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem(WELCOME_SESSION_KEY);
+    } catch {
+      return true;
+    }
+  });
+
+  const handleCloseWelcome = useCallback(() => {
+    try {
+      sessionStorage.setItem(WELCOME_SESSION_KEY, '1');
+    } catch {
+      // Игнорируем ограничения приватного режима
+    }
+    setIsWelcomeOpen(false);
+  }, []);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -256,13 +275,19 @@ export function App() {
   // Закрытие выдвижной карточки по Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && selectedId && !isItemModalOpen && !emailModalRequest) {
+      if (
+        e.key === 'Escape' &&
+        selectedId &&
+        !isItemModalOpen &&
+        !emailModalRequest &&
+        !isWelcomeOpen
+      ) {
         setSelectedId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [emailModalRequest, isItemModalOpen, selectedId, setSelectedId]);
+  }, [emailModalRequest, isItemModalOpen, isWelcomeOpen, selectedId, setSelectedId]);
 
   if (isSupabaseConfigured && isAuthChecking) {
     return (
@@ -312,6 +337,7 @@ export function App() {
           }}
           onTriggerExcelUpload={() => excelInputRef.current?.click()}
           onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
+          onOpenWelcome={() => setIsWelcomeOpen(true)}
         />
 
         <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
@@ -548,6 +574,14 @@ export function App() {
           onLoadDemoData={handleLoadDemoData}
           onKeyChanged={bumpAiKeyVersion}
           onNotify={showToast}
+        />
+
+        <WelcomeModal
+          isOpen={isWelcomeOpen}
+          onClose={handleCloseWelcome}
+          activeRequestsCount={activeCount}
+          catalogCount={catalogItems.length}
+          userEmail={authUser?.email ?? null}
         />
 
         {toast && (

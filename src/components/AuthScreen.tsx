@@ -91,7 +91,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             <ClipboardList className="h-6 w-6" />
           </div>
           <h1 className="mt-3 text-lg font-semibold tracking-tight text-[#1C1C1E] dark:text-[#F5F5F7]">
-            Заявки на закупку
+            Трекер заявок
           </h1>
           <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
             Личный кабинет и синхронизация между устройствами

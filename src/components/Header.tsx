@@ -13,6 +13,7 @@ interface HeaderProps {
   onOpenSettings: () => void;
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
+  onOpenWelcome?: () => void;
 }
 
 export function Header({
@@ -26,6 +27,7 @@ export function Header({
   onOpenSettings,
   onTriggerExcelUpload,
   onOpenQuickDraft,
+  onOpenWelcome,
 }: HeaderProps) {
   const viewSwitcher = (
     <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
@@ -60,19 +62,24 @@ export function Header({
       <div className="mx-auto max-w-[1440px] px-3 py-2.5 sm:px-6 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+            <button
+              type="button"
+              onClick={onOpenWelcome}
+              title="Показать приветственное окно"
+              className="group flex items-center gap-2.5 min-w-0 rounded-2xl pr-1.5 text-left transition hover:opacity-85 active:scale-[0.98]"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] transition group-hover:border-[#0062CC]/30 group-hover:bg-[#0062CC]/10 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:group-hover:border-[#0A84FF]/35 dark:group-hover:bg-[#0A84FF]/15">
                 <ClipboardList className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <h1 className="truncate text-sm font-semibold tracking-tight text-[#1C1C1E] sm:text-base dark:text-[#F5F5F7]">
-                  Заявки на закупку
+                  Трекер заявок
                 </h1>
                 <p className="hidden text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
                   Оборудование, материалы, счета и каталог
                 </p>
               </div>
-            </div>
+            </button>
 
             <div className="hidden md:block">{viewSwitcher}</div>
           </div>
