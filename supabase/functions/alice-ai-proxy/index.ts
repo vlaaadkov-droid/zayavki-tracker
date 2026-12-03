@@ -1,4 +1,5 @@
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net',
   'https://vlaaadkov-droid.github.io',
   'http://localhost:5173',
   'http://localhost:4173',

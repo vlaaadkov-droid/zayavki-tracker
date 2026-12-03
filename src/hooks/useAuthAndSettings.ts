@@ -57,21 +57,37 @@ export function useAuthAndSettings({
     }
 
     let mounted = true;
-    void supabaseClient.auth.getSession().then(({ data }) => {
+    const sessionTimeoutId = window.setTimeout(() => {
       if (!mounted) return;
-      setAuthUser(data.session?.user ?? null);
       setIsAuthChecking(false);
-    });
+    }, 8000);
+
+    void supabaseClient.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        window.clearTimeout(sessionTimeoutId);
+        setAuthUser(data.session?.user ?? null);
+        setIsAuthChecking(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        window.clearTimeout(sessionTimeoutId);
+        setAuthUser(null);
+        setIsAuthChecking(false);
+      });
 
     const {
       data: { subscription },
     } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+      window.clearTimeout(sessionTimeoutId);
       setAuthUser(session?.user ?? null);
       setIsAuthChecking(false);
     });
 
     return () => {
       mounted = false;
+      window.clearTimeout(sessionTimeoutId);
       subscription.unsubscribe();
     };
   }, []);

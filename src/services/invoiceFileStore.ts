@@ -1,4 +1,6 @@
-import { getCurrentUserId, supabaseClient } from './supabaseClient';
+import { getCurrentUserId, isUsingYandexProxy, supabaseClient } from './supabaseClient';
+
+export const MAX_YANDEX_PROXY_FILE_BYTES = 2_400_000;
 
 const DB_NAME = 'procurement_files_v1';
 const DB_VERSION = 1;
@@ -83,6 +85,16 @@ export async function saveInvoiceFile(
   await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId), file);
 
   if (supabaseClient) {
+    if (
+      typeof isUsingYandexProxy === 'function' &&
+      isUsingYandexProxy() &&
+      file.size > MAX_YANDEX_PROXY_FILE_BYTES
+    ) {
+      throw new Error(
+        'Через прокси без VPN можно загружать файлы до 2,3 МБ. Сожмите PDF или откройте сайт через VPN для загрузки крупного файла.'
+      );
+    }
+
     const userId = await getCurrentUserId();
     if (!userId) {
       throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');

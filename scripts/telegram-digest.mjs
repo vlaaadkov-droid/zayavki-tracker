@@ -3,7 +3,7 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const FALLBACK_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || '').trim();
-const APP_URL = (process.env.APP_URL || 'https://vlaaadkov-droid.github.io/zayavki-tracker/').trim();
+const APP_URL = (process.env.APP_URL || 'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net/').trim();
 const FORCE_SEND = process.env.FORCE_SEND === 'true';
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TELEGRAM_BOT_TOKEN) {

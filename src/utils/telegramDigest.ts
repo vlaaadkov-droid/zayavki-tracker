@@ -57,7 +57,7 @@ export function buildTelegramDigestMessage(
   requests: ProcurementRequest[],
   prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
   now: number = Date.now(),
-  appUrl = 'https://vlaaadkov-droid.github.io/zayavki-tracker/'
+  appUrl = 'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net/'
 ): string | null {
   const overdue = collectOverdueRequests(requests, prefs, now);
   if (overdue.length === 0) return null;

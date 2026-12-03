@@ -1,4 +1,4 @@
-import { getCurrentAccessToken } from './supabaseClient';
+import { getCurrentAccessToken, getEffectiveSupabaseUrl } from './supabaseClient';
 
 export interface EmailPromptRequestContext {
   title?: string;
@@ -102,7 +102,9 @@ export function clearLocalAiSettings(): void {
 export function getAliceProxyUrl(): string {
   const explicit = getEnv('VITE_ALICE_PROXY_URL');
   if (explicit) return explicit;
-  const supabaseUrl = getEnv('VITE_SUPABASE_URL').replace(/\/$/, '');
+  const effectiveUrl =
+    typeof getEffectiveSupabaseUrl === 'function' ? getEffectiveSupabaseUrl() : '';
+  const supabaseUrl = (effectiveUrl || getEnv('VITE_SUPABASE_URL')).replace(/\/$/, '');
   return supabaseUrl ? `${supabaseUrl}/functions/v1/alice-ai-proxy` : '';
 }
 

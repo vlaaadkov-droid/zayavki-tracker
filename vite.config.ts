@@ -13,6 +13,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mjs}'],
+        navigateFallbackDenylist: [/^\/(auth|rest|storage|functions)\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

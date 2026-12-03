@@ -1,0 +1,150 @@
+openapi: 3.0.0
+info:
+  title: Zayavki Tracker Proxy & SPA
+  version: 1.0.0
+paths:
+  /:
+    get:
+      summary: Serve SPA index.html
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: zayavki-tracker-web
+        object: index.html
+        error_object: index.html
+
+  /auth/v1/{path+}:
+    x-yc-apigateway-any-method:
+      summary: Reverse proxy for Supabase Auth
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: http
+        url: https://fqzobhgfpyaiwgdskoxy.supabase.co/auth/v1/{path}
+        headers:
+          '*': '*'
+          Host: fqzobhgfpyaiwgdskoxy.supabase.co
+        query:
+          '*': '*'
+        omitEmptyHeaders: true
+        omitEmptyQueryParameters: true
+
+  /rest/v1/{path+}:
+    x-yc-apigateway-any-method:
+      summary: Reverse proxy for Supabase PostgREST
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: http
+        url: https://fqzobhgfpyaiwgdskoxy.supabase.co/rest/v1/{path}
+        headers:
+          '*': '*'
+          Host: fqzobhgfpyaiwgdskoxy.supabase.co
+        query:
+          '*': '*'
+        omitEmptyHeaders: true
+        omitEmptyQueryParameters: true
+
+  /storage/v1/{path+}:
+    x-yc-apigateway-any-method:
+      summary: Reverse proxy for Supabase Storage
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: http
+        url: https://fqzobhgfpyaiwgdskoxy.supabase.co/storage/v1/{path}
+        headers:
+          '*': '*'
+          Host: fqzobhgfpyaiwgdskoxy.supabase.co
+        query:
+          '*': '*'
+        omitEmptyHeaders: true
+        omitEmptyQueryParameters: true
+
+  /functions/v1/{path+}:
+    x-yc-apigateway-any-method:
+      summary: Reverse proxy for Supabase Edge Functions
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: http
+        url: https://fqzobhgfpyaiwgdskoxy.supabase.co/functions/v1/{path}
+        headers:
+          '*': '*'
+          Host: fqzobhgfpyaiwgdskoxy.supabase.co
+        query:
+          '*': '*'
+        omitEmptyHeaders: true
+        omitEmptyQueryParameters: true
+
+  /assets/{file+}:
+    get:
+      summary: Serve Vite hashed assets
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: zayavki-tracker-web
+        object: assets/{file}
+
+  /icons/{file+}:
+    get:
+      summary: Serve PWA icons
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: zayavki-tracker-web
+        object: icons/{file}
+
+  /{file+}:
+    get:
+      summary: Serve root static files and SPA fallback
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+          style: simple
+          explode: false
+      x-yc-apigateway-integration:
+        type: object_storage
+        bucket: zayavki-tracker-web
+        object: '{file}'
+        error_object: index.html
