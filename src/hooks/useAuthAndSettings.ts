@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { signOut } from '../services/authService';
+import { fetchMyLoginId, saveMyLoginId, signOut } from '../services/authService';
 import { isSupabaseConfigured, supabaseClient } from '../services/supabaseClient';
 import {
   applyCloudSettingsLocally,
@@ -33,6 +33,7 @@ export function useAuthAndSettings({
   latestThemeRef.current = theme;
 
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [userLoginId, setUserLoginId] = useState<string | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(isSupabaseConfigured);
   const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePreferences>(
     getWorkspacePreferences
@@ -97,6 +98,7 @@ export function useAuthAndSettings({
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     if (!authUserId) {
+      setUserLoginId(null);
       onSignedOutResetRef.current();
       return;
     }
@@ -104,14 +106,22 @@ export function useAuthAndSettings({
     let cancelled = false;
     const bootstrapUserSession = async () => {
       try {
-        const synced = await syncSettingsOnLogin(authUserId, latestThemeRef.current);
+        const [synced, loginId] = await Promise.all([
+          syncSettingsOnLogin(authUserId, latestThemeRef.current),
+          fetchMyLoginId(authUserId),
+        ]);
         if (!cancelled) {
           setTheme(synced.theme);
           setWorkspacePrefs(extractWorkspacePreferences(synced));
           setAiKeyVersion((v) => v + 1);
+          setUserLoginId(loginId);
         }
       } catch {
         // Не блокируем загрузку заявок, если таблица настроек ещё обновляется
+        const loginId = await fetchMyLoginId(authUserId).catch(() => null);
+        if (!cancelled) {
+          setUserLoginId(loginId);
+        }
       }
       if (!cancelled) {
         await onSessionReadyRef.current();
@@ -173,9 +183,32 @@ export function useAuthAndSettings({
     [authUserId, onShowToast, theme, workspacePrefs]
   );
 
+  const handleSaveLoginId = useCallback(
+    async (rawLoginId: string): Promise<boolean> => {
+      if (!authUserId) {
+        onShowToast('Войдите в облачный аккаунт, чтобы задать Login ID', 'error');
+        return false;
+      }
+      try {
+        const saved = await saveMyLoginId(rawLoginId);
+        setUserLoginId(saved);
+        onShowToast(`Login ID сохранён: @${saved}`, 'success');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось сохранить Login ID',
+          'error'
+        );
+        return false;
+      }
+    },
+    [authUserId, onShowToast]
+  );
+
   const handleSignOut = useCallback(async () => {
     try {
       await signOut();
+      setUserLoginId(null);
       setWorkspacePrefs(getWorkspacePreferences());
       onSignedOutResetRef.current();
       setAiKeyVersion((v) => v + 1);
@@ -189,12 +222,14 @@ export function useAuthAndSettings({
     theme,
     authUser,
     authUserId,
+    userLoginId,
     isAuthChecking,
     workspacePrefs,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
+    handleSaveLoginId,
     handleSignOut,
   };
 }

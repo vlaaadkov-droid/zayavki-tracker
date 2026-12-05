@@ -18,9 +18,11 @@ import {
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import type {
   AppNotification,
+  ApprovalTargetType,
   IncomingApprovalItem,
   RequestApproval,
 } from '../types/procurement';
+import { normalizeLoginId } from '../utils/loginId';
 
 interface UseApprovalsAndNotificationsOptions {
   authUserId: string | null;
@@ -121,14 +123,23 @@ export function useApprovalsAndNotifications({
   );
 
   const handleSendForApproval = useCallback(
-    async (requestId: string, approverEmail: string, comment: string) => {
+    async (
+      requestId: string,
+      target: string,
+      comment: string,
+      targetType: ApprovalTargetType = 'email'
+    ) => {
       try {
-        const res = await sendRequestForApproval(requestId, approverEmail, comment);
+        const res = await sendRequestForApproval(requestId, target, comment, targetType);
         await Promise.all([refreshAll(), onRequestsChanged?.()]);
+        const formattedTarget =
+          targetType === 'login'
+            ? `@${normalizeLoginId(target)}`
+            : target.trim().toLowerCase();
         onShowToast(
           res.approverRegistered
-            ? `Заявка отправлена на согласование (${approverEmail.trim().toLowerCase()})`
-            : `Заявка закреплена за ${approverEmail.trim().toLowerCase()} — руководитель увидит её сразу после регистрации`,
+            ? `Заявка отправлена на согласование (${formattedTarget})`
+            : `Заявка закреплена за ${formattedTarget} — руководитель увидит её сразу после настройки аккаунта`,
           'success'
         );
         return true;

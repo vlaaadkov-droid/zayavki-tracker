@@ -1,6 +1,10 @@
-import type { User } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
 import { supabaseClient } from './supabaseClient';
 import { clearCrossUserBrowserState } from './userSettingsService';
+
+const LOGIN_ID_FORMAT_MESSAGE =
+  'Логин должен содержать 3–32 символа (латиница a–z, цифры 0–9, точка, _ или -) и начинаться с буквы или цифры';
 
 function translateAuthError(message: string): string {
   const lower = message.toLowerCase();
@@ -9,6 +13,9 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('user already registered') || lower.includes('already exists')) {
     return 'Пользователь с таким email уже зарегистрирован — попробуйте войти';
+  }
+  if (lower.includes('duplicate key') || lower.includes('занят')) {
+    return 'Этот логин уже занят — выберите другой';
   }
   if (lower.includes('password should be at least')) {
     return 'Пароль должен содержать минимум 6 символов';
@@ -28,21 +35,117 @@ function translateAuthError(message: string): string {
   return message;
 }
 
+export async function checkLoginIdAvailable(
+  loginId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<boolean> {
+  const clean = normalizeLoginId(loginId);
+  if (!isValidLoginId(clean)) return false;
+  if (!client) return true;
+
+  const { data, error } = await client.rpc('check_login_id_available', {
+    p_login_id: clean,
+  });
+
+  if (error) {
+    if (error.message?.toLowerCase().includes('could not find the function')) {
+      return true;
+    }
+    throw new Error(translateAuthError(error.message));
+  }
+  return Boolean(data);
+}
+
+export async function fetchMyLoginId(
+  userId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<string | null> {
+  if (!client || !userId) return null;
+
+  const { data, error } = await client
+    .from('user_profiles')
+    .select('login_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (!error && data && typeof (data as { login_id?: unknown }).login_id === 'string') {
+    return normalizeLoginId((data as { login_id: string }).login_id) || null;
+  }
+
+  try {
+    const { data: userRes } = await client.auth.getUser();
+    const rawMetaLogin = userRes?.user?.user_metadata?.login_id;
+    const metaLogin = typeof rawMetaLogin === 'string' ? normalizeLoginId(rawMetaLogin) : '';
+    if (metaLogin && isValidLoginId(metaLogin)) {
+      await client.rpc('set_my_login_id', { p_login_id: metaLogin });
+      return metaLogin;
+    }
+  } catch {
+    // ignore if table/RPC is not yet applied
+  }
+
+  return null;
+}
+
+export async function saveMyLoginId(
+  loginId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<string> {
+  const clean = normalizeLoginId(loginId);
+  if (!isValidLoginId(clean)) {
+    throw new Error(LOGIN_ID_FORMAT_MESSAGE);
+  }
+  if (!client) {
+    throw new Error('Supabase не настроен в переменных окружения');
+  }
+
+  const { data, error } = await client.rpc('set_my_login_id', {
+    p_login_id: clean,
+  });
+
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+
+  const saved = normalizeLoginId(typeof data === 'string' ? data : clean) || clean;
+  await client.auth.updateUser({ data: { login_id: saved } }).catch(() => {});
+  return saved;
+}
+
 export async function signUpWithEmail(
   email: string,
-  password: string
+  password: string,
+  loginId?: string
 ): Promise<{ user: User | null; needsEmailConfirmation: boolean }> {
   if (!supabaseClient) {
     throw new Error('Supabase не настроен в переменных окружения');
   }
   const cleanEmail = email.trim().toLowerCase();
+  const cleanLogin = loginId !== undefined ? normalizeLoginId(loginId) : '';
+
+  if (loginId !== undefined) {
+    if (!isValidLoginId(cleanLogin)) {
+      throw new Error(LOGIN_ID_FORMAT_MESSAGE);
+    }
+    const available = await checkLoginIdAvailable(cleanLogin);
+    if (!available) {
+      throw new Error('Этот логин уже занят — выберите другой');
+    }
+  }
+
   const { data, error } = await supabaseClient.auth.signUp({
     email: cleanEmail,
     password,
+    ...(cleanLogin ? { options: { data: { login_id: cleanLogin } } } : {}),
   });
   if (error) {
     throw new Error(translateAuthError(error.message));
   }
+
+  if (data.session && cleanLogin) {
+    await saveMyLoginId(cleanLogin).catch(() => {});
+  }
+
   const needsEmailConfirmation = Boolean(data.user && !data.session);
   return { user: data.user, needsEmailConfirmation };
 }

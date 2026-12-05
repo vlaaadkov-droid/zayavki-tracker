@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import { signInWithEmail, signUpWithEmail } from '../services/authService';
+import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
 import { markPendingSignupWelcome } from '../utils/welcome';
 
 interface AuthScreenProps {
@@ -23,6 +24,7 @@ interface AuthScreenProps {
 export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +47,13 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       setError('Введите адрес электронной почты');
       return;
     }
+    const cleanLogin = normalizeLoginId(loginId);
+    if (mode === 'register' && !isValidLoginId(cleanLogin)) {
+      setError(
+        'Укажите логин (Login ID): 3–32 символа — латиница (a–z), цифры (0–9), точка, «_» или «-»'
+      );
+      return;
+    }
     if (password.length < 6) {
       setError('Пароль должен содержать минимум 6 символов');
       return;
@@ -59,11 +68,11 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       if (mode === 'login') {
         await signInWithEmail(email, password);
       } else {
-        const res = await signUpWithEmail(email, password);
+        const res = await signUpWithEmail(email, password, cleanLogin);
         markPendingSignupWelcome(email);
         if (res.needsEmailConfirmation) {
           setInfo(
-            'Аккаунт создан! Подтвердите почту по ссылке из письма, затем войдите.'
+            `Аккаунт @${cleanLogin} создан! Подтвердите почту по ссылке из письма, затем войдите.`
           );
           setMode('login');
         }
@@ -137,6 +146,33 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
               className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
           </div>
+
+          {mode === 'register' && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Индивидуальный логин (Login ID)
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-[#8E8E93]">
+                  @
+                </span>
+                <input
+                  type="text"
+                  autoComplete="username"
+                  spellCheck={false}
+                  required
+                  value={loginId}
+                  onChange={(e) => setLoginId(e.target.value)}
+                  placeholder="ivanov_s"
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-3.5 pl-8 font-mono text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                />
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-[#8E8E93]">
+                3–32 символа: латиница (a–z), цифры (0–9), «.» «_» «-». По логину коллеги
+                отправляют заявки на согласование.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">

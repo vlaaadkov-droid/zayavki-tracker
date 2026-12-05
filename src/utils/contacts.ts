@@ -3,6 +3,7 @@ import type {
   EmailContact,
   WorkspacePreferences,
 } from '../types/procurement';
+import { normalizeLoginId } from './loginId';
 
 export const DEFAULT_SUPPLY_CONTACT_ID = 'default-supply';
 export const DEFAULT_DIRECTOR_CONTACT_ID = 'default-director';
@@ -60,6 +61,7 @@ export function normalizeEmailContact(
     firstName: typeof src.firstName === 'string' ? src.firstName.trim() : '',
     middleName: typeof src.middleName === 'string' ? src.middleName.trim() : '',
     email: typeof src.email === 'string' && src.email.trim() ? src.email.trim().toLowerCase() : undefined,
+    loginId: normalizeLoginId(src.loginId) || undefined,
     rolePreset: normalizeRolePreset(src.rolePreset),
   };
 }

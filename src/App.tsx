@@ -116,12 +116,14 @@ export function App() {
   const {
     theme,
     authUser,
+    userLoginId,
     isAuthChecking,
     workspacePrefs,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
+    handleSaveLoginId,
     handleSignOut,
   } = useAuthAndSettings({
     onShowToast: showToast,
@@ -686,8 +688,17 @@ export function App() {
           requestsCount={requests.length}
           localBackupCount={localBackupCount}
           userEmail={authUser?.email ?? null}
+          userLoginId={userLoginId}
           workspacePrefs={workspacePrefs}
           onSignOut={handleSignOut}
+          onSaveLoginId={async (nextLoginId) => {
+            const ok = await handleSaveLoginId(nextLoginId);
+            if (ok) {
+              void refreshApprovalsAndNotifications();
+            }
+            return ok;
+          }}
+          onCopyText={(text, label) => void handleCopyText(text, label)}
           onCloudSettingsChange={handleCloudSettingsChange}
           onExportJson={handleExportJson}
           onImportJson={handleImportJson}

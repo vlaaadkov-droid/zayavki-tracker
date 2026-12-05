@@ -21,9 +21,11 @@ import { useEffect as useApprovalSyncEffect } from 'react';
 import { Clock as ApprovalClockIcon, RotateCcw as ApprovalResetIcon } from 'lucide-react';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
+import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import { summarizeRequestInvoices } from '../services/storageService';
 import type {
+  ApprovalTargetType,
   InvoicePaymentStatus,
   ProcurementRequest,
   RequestApproval,
@@ -90,8 +92,9 @@ interface RequestDetailDrawerProps {
   latestApproval?: RequestApproval | null;
   onSendForApproval?: (
     requestId: string,
-    approverEmail: string,
-    comment: string
+    target: string,
+    comment: string,
+    targetType: ApprovalTargetType
   ) => Promise<boolean>;
 }
 
@@ -185,23 +188,50 @@ export function RequestDetailDrawer({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<string | null>(null);
   const [isApprovalFormOpen, setIsApprovalFormOpen] = useState(false);
-  const [approverEmailInput, setApproverEmailInput] = useState('');
+  const [approvalTargetType, setApprovalTargetType] = useState<ApprovalTargetType>('login');
+  const [approverTargetInput, setApproverTargetInput] = useState('');
   const [approvalCommentInput, setApprovalCommentInput] = useState('');
   const [isSendingApproval, setIsSendingApproval] = useState(false);
 
-  const contactsWithEmail = getContactsList(workspacePrefs).filter((c) =>
-    Boolean(c.email?.trim())
-  );
+  const allContacts = getContactsList(workspacePrefs);
+  const contactsWithLogin = allContacts.filter((c) => Boolean(normalizeLoginId(c.loginId)));
+  const contactsWithEmail = allContacts.filter((c) => Boolean(c.email?.trim()));
+
+  const getPreferredApproverTarget = (mode: ApprovalTargetType): string => {
+    const list = getContactsList(workspacePrefs);
+    const pool =
+      mode === 'login'
+        ? list.filter((c) => Boolean(normalizeLoginId(c.loginId)))
+        : list.filter((c) => Boolean(c.email?.trim()));
+    const preferred =
+      pool.find((c) => c.id === workspacePrefs.directorContactId) ??
+      pool.find((c) => c.rolePreset === 'director') ??
+      pool[0];
+    if (!preferred) return '';
+    return mode === 'login'
+      ? normalizeLoginId(preferred.loginId)
+      : (preferred.email?.trim() ?? '');
+  };
 
   useApprovalSyncEffect(() => {
     setIsApprovalFormOpen(false);
     setApprovalCommentInput('');
-    const list = getContactsList(workspacePrefs).filter((c) => Boolean(c.email?.trim()));
-    const preferred =
+    const list = getContactsList(workspacePrefs);
+    const director =
       list.find((c) => c.id === workspacePrefs.directorContactId) ??
       list.find((c) => c.rolePreset === 'director') ??
       list[0];
-    setApproverEmailInput(preferred?.email?.trim() ?? '');
+    const hasPreferredLogin = Boolean(normalizeLoginId(director?.loginId));
+    const hasAnyLogin = list.some((c) => Boolean(normalizeLoginId(c.loginId)));
+    const hasPreferredEmail = Boolean(director?.email?.trim());
+    const hasAnyEmail = list.some((c) => Boolean(c.email?.trim()));
+
+    const defaultMode: ApprovalTargetType =
+      hasPreferredLogin || (!hasPreferredEmail && (hasAnyLogin || !hasAnyEmail))
+        ? 'login'
+        : 'email';
+    setApprovalTargetType(defaultMode);
+    setApproverTargetInput(getPreferredApproverTarget(defaultMode));
   }, [request?.id, workspacePrefs.directorContactId, workspacePrefs.emailContacts]);
 
   // Локальные черновики для защиты от сетевого шторма при вводе текста
@@ -797,7 +827,66 @@ export function RequestDetailDrawer({
                 </div>
               ) : (
                 <>
-                  {contactsWithEmail.length > 0 && (
+                  <div className="inline-flex rounded-full border border-slate-900/[0.1] bg-slate-900/[0.05] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApprovalTargetType('login');
+                        setApproverTargetInput(getPreferredApproverTarget('login'));
+                      }}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                        approvalTargetType === 'login'
+                          ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                          : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                      }`}
+                    >
+                      По логину
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApprovalTargetType('email');
+                        setApproverTargetInput(getPreferredApproverTarget('email'));
+                      }}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                        approvalTargetType === 'email'
+                          ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                          : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                      }`}
+                    >
+                      По email
+                    </button>
+                  </div>
+
+                  {approvalTargetType === 'login' && contactsWithLogin.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        Участники:
+                      </span>
+                      {contactsWithLogin.map((contact) => {
+                        const contactLogin = normalizeLoginId(contact.loginId);
+                        const isSelected =
+                          normalizeLoginId(approverTargetInput) === contactLogin;
+                        return (
+                          <button
+                            key={contact.id}
+                            type="button"
+                            onClick={() => setApproverTargetInput(contactLogin)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              isSelected
+                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                            }`}
+                          >
+                            {contact.firstName || contact.position || contactLogin} · @
+                            {contactLogin}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {approvalTargetType === 'email' && contactsWithEmail.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                         Участники:
@@ -805,13 +894,13 @@ export function RequestDetailDrawer({
                       {contactsWithEmail.map((contact) => {
                         const contactEmail = contact.email?.trim() ?? '';
                         const isSelected =
-                          approverEmailInput.trim().toLowerCase() ===
+                          approverTargetInput.trim().toLowerCase() ===
                           contactEmail.toLowerCase();
                         return (
                           <button
                             key={contact.id}
                             type="button"
-                            onClick={() => setApproverEmailInput(contactEmail)}
+                            onClick={() => setApproverTargetInput(contactEmail)}
                             className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                               isSelected
                                 ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
@@ -827,13 +916,29 @@ export function RequestDetailDrawer({
                   )}
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <input
-                      type="email"
-                      value={approverEmailInput}
-                      onChange={(e) => setApproverEmailInput(e.target.value)}
-                      placeholder="Email аккаунта руководителя в приложении"
-                      className={FIELD_INPUT_CLASS}
-                    />
+                    {approvalTargetType === 'login' ? (
+                      <div className="relative">
+                        <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-semibold text-[#8E8E93]">
+                          @
+                        </span>
+                        <input
+                          type="text"
+                          value={approverTargetInput}
+                          onChange={(e) => setApproverTargetInput(e.target.value)}
+                          spellCheck={false}
+                          placeholder="Логин руководителя (напр. ivanov_s)"
+                          className={`${FIELD_INPUT_CLASS} pl-7 font-mono`}
+                        />
+                      </div>
+                    ) : (
+                      <input
+                        type="email"
+                        value={approverTargetInput}
+                        onChange={(e) => setApproverTargetInput(e.target.value)}
+                        placeholder="Email аккаунта руководителя в приложении"
+                        className={FIELD_INPUT_CLASS}
+                      />
+                    )}
                     <input
                       type="text"
                       value={approvalCommentInput}
@@ -850,14 +955,19 @@ export function RequestDetailDrawer({
                     </p>
                     <button
                       type="button"
-                      disabled={isSendingApproval || !approverEmailInput.trim()}
+                      disabled={isSendingApproval || !approverTargetInput.trim()}
                       onClick={async () => {
                         setIsSendingApproval(true);
                         try {
+                          const targetValue =
+                            approvalTargetType === 'login'
+                              ? normalizeLoginId(approverTargetInput)
+                              : approverTargetInput.trim();
                           const ok = await onSendForApproval(
                             request.id,
-                            approverEmailInput.trim(),
-                            approvalCommentInput.trim()
+                            targetValue,
+                            approvalCommentInput.trim(),
+                            approvalTargetType
                           );
                           if (ok) {
                             setIsApprovalFormOpen(false);
@@ -903,10 +1013,10 @@ export function RequestDetailDrawer({
                 <div className="min-w-0 space-y-0.5 text-xs">
                   <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {latestApproval.status === 'approved'
-                      ? `Согласовано: ${latestApproval.approverEmail}`
+                      ? `Согласовано: ${formatApprovalTargetLabel(latestApproval)}`
                       : latestApproval.status === 'changes_requested'
-                        ? `Возвращено на доработку: ${latestApproval.approverEmail}`
-                        : `Ожидает согласования: ${latestApproval.approverEmail}`}
+                        ? `Возвращено на доработку: ${formatApprovalTargetLabel(latestApproval)}`
+                        : `Ожидает согласования: ${formatApprovalTargetLabel(latestApproval)}`}
                   </div>
                   {latestApproval.decisionComment && (
                     <div className="text-[#3A3A3C] dark:text-[#E5E5EA]">

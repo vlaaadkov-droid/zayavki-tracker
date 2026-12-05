@@ -22,6 +22,7 @@ import type {
   ProcurementRequest,
 } from '../types/procurement';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
+import { formatApprovalOwnerLabel } from '../utils/loginId';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
 
@@ -153,8 +154,8 @@ export function ApprovalsView({
             </h2>
           </div>
           <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-            Здесь отображаются только заявки, которые коллеги отправили на адрес вашего
-            аккаунта. Позиции, суммы, счета и исходный Excel открыты для просмотра.
+            Здесь отображаются только заявки, которые коллеги отправили по вашему логину или
+            email аккаунта. Позиции, суммы, счета и исходный Excel открыты для просмотра.
           </p>
         </div>
 
@@ -224,7 +225,7 @@ export function ApprovalsView({
           </h3>
           <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
             {subTab === 'pending'
-              ? 'Когда сотрудник отправит заявку на email вашего аккаунта, она сразу появится здесь и придёт в уведомления.'
+              ? 'Когда сотрудник отправит заявку по вашему логину или email, она сразу появится здесь и придёт в уведомления.'
               : 'После того как вы согласуете заявку или вернёте её на доработку, история решений сохранится в этом разделе.'}
           </p>
         </div>
@@ -278,7 +279,7 @@ export function ApprovalsView({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
                   <span className="inline-flex items-center gap-1 truncate">
                     <Mail className="h-3.5 w-3.5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-                    <span className="truncate">{approval.ownerEmail || 'Коллега'}</span>
+                    <span className="truncate">{formatApprovalOwnerLabel(approval)}</span>
                   </span>
                   <span>·</span>
                   <span>{formatDateTime(approval.createdAt)}</span>
@@ -419,7 +420,7 @@ export function ApprovalsView({
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                       <Mail className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                      От: {selectedItem.approval.ownerEmail || 'Коллега'}
+                      От: {formatApprovalOwnerLabel(selectedItem.approval)}
                     </span>
                     <span>·</span>
                     <span>

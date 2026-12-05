@@ -2,10 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AppNotification,
   ApprovalStatus,
+  ApprovalTargetType,
   IncomingApprovalItem,
   ProcurementRequest,
   RequestApproval,
 } from '../types/procurement';
+import { normalizeLoginId } from '../utils/loginId';
 import { triggerPushForNotification } from './pushService';
 import { mapDbRequestRow } from './storageService';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
@@ -15,8 +17,10 @@ interface DbApprovalRow {
   owner_id: string;
   request_id: string;
   owner_email: string;
+  owner_login?: string;
   approver_id: string | null;
   approver_email: string;
+  approver_login?: string;
   status: ApprovalStatus;
   request_comment: string;
   decision_comment: string;
@@ -43,8 +47,10 @@ function mapApprovalRow(row: DbApprovalRow): RequestApproval {
     ownerId: row.owner_id,
     requestId: row.request_id,
     ownerEmail: row.owner_email ?? '',
+    ownerLogin: normalizeLoginId(row.owner_login) || undefined,
     approverId: row.approver_id ?? null,
-    approverEmail: row.approver_email,
+    approverEmail: row.approver_email ?? '',
+    approverLogin: normalizeLoginId(row.approver_login) || undefined,
     status: row.status,
     requestComment: row.request_comment ?? '',
     decisionComment: row.decision_comment ?? '',
@@ -149,23 +155,35 @@ export async function fetchIncomingApprovals(
 
 export async function sendRequestForApproval(
   requestId: string,
-  approverEmail: string,
+  target: string,
   comment = '',
+  targetType: ApprovalTargetType | 'auto' = 'auto',
   client: SupabaseClient | null = supabaseClient
 ): Promise<{
   approvalId: string;
   approverId?: string | null;
   approverRegistered: boolean;
+  approverLogin?: string | null;
+  approverEmail?: string | null;
   notificationId?: string | null;
 }> {
   if (!client) {
     throw new Error('Отправка на согласование доступна после входа в облачный аккаунт');
   }
 
+  const trimmedTarget = target.trim();
+  const isAutoLogin =
+    targetType === 'login' ||
+    (targetType === 'auto' && (!trimmedTarget.includes('@') || trimmedTarget.startsWith('@')));
+  const normalizedTarget = isAutoLogin
+    ? normalizeLoginId(trimmedTarget)
+    : trimmedTarget.toLowerCase();
+
   const { data, error } = await client.rpc('send_request_for_approval', {
     p_request_id: requestId,
-    p_approver_email: approverEmail.trim().toLowerCase(),
+    p_approver_email: normalizedTarget,
     p_comment: comment.trim(),
+    p_target_type: targetType,
   });
 
   if (error) {
@@ -176,6 +194,8 @@ export async function sendRequestForApproval(
     approvalId?: string;
     approverId?: string | null;
     approverRegistered?: boolean;
+    approverLogin?: string | null;
+    approverEmail?: string | null;
     notificationId?: string | null;
   };
 
@@ -187,6 +207,8 @@ export async function sendRequestForApproval(
     approvalId: payload.approvalId ?? '',
     approverId: payload.approverId ?? null,
     approverRegistered: Boolean(payload.approverRegistered),
+    approverLogin: payload.approverLogin ?? null,
+    approverEmail: payload.approverEmail ?? null,
     notificationId: payload.notificationId ?? null,
   };
 }

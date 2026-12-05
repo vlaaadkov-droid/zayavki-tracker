@@ -113,8 +113,11 @@ export interface EmailContact {
   firstName: string;
   middleName: string;
   email?: string;
+  loginId?: string;
   rolePreset: ContactRolePreset;
 }
+
+export type ApprovalTargetType = 'login' | 'email';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'changes_requested';
 
@@ -123,8 +126,10 @@ export interface RequestApproval {
   ownerId: string;
   requestId: string;
   ownerEmail: string;
+  ownerLogin?: string;
   approverId?: string | null;
   approverEmail: string;
+  approverLogin?: string;
   status: ApprovalStatus;
   requestComment: string;
   decisionComment: string;

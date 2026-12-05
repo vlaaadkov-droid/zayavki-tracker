@@ -31,6 +31,13 @@ import { buildUserExcelStoragePath } from '../services/invoiceFileStore';
 import { getPushFunctionUrl, urlBase64ToUint8Array } from '../services/pushService';
 import { SupabaseAdapter } from '../services/storageService';
 import { normalizeEmailContact } from '../utils/contacts';
+import {
+  formatApprovalOwnerLabel,
+  formatApprovalTargetLabel,
+  formatLoginIdDisplay,
+  isValidLoginId,
+  normalizeLoginId,
+} from '../utils/loginId';
 
 describe('approvals, Excel sharing and Web Push', () => {
   beforeEach(() => {
@@ -66,22 +73,26 @@ describe('approvals, Excel sharing and Web Push', () => {
     );
   });
 
-  it('normalizes EmailContact.email and builds user-scoped Excel storage path', () => {
+  it('normalizes EmailContact.email and loginId and builds user-scoped Excel storage path', () => {
     const contact = normalizeEmailContact({
       id: 'dir-1',
       firstName: 'Сергей',
       middleName: 'Александрович',
       email: '  Director.Boss@Example.COM  ',
+      loginId: '  @Sergei_Boss.01 ',
       rolePreset: 'director',
     });
     expect(contact.email).toBe('director.boss@example.com');
+    expect(contact.loginId).toBe('sergei_boss.01');
 
     const emptyEmailContact = normalizeEmailContact({
       id: 'sup-1',
       firstName: 'Антон',
       email: '   ',
+      loginId: '@@',
     });
     expect(emptyEmailContact.email).toBeUndefined();
+    expect(emptyEmailContact.loginId).toBeUndefined();
 
     const path = buildUserExcelStoragePath('user-123', 'REQ-010', 'Заявка №10 (цех).xlsx');
     expect(path).toBe('user-123/REQ-010/source.xlsx');
@@ -109,12 +120,14 @@ describe('approvals, Excel sharing and Web Push', () => {
     expect(orderSpy).toHaveBeenCalledWith('created_at', { ascending: false });
   });
 
-  it('sendRequestForApproval normalizes approver email and calls RPC + push trigger', async () => {
+  it('sendRequestForApproval supports email and login targetType + calls RPC + push trigger', async () => {
     const rpcSpy = vi.fn().mockResolvedValue({
       data: {
         approvalId: 'app-1',
         approverId: 'dir-user-9',
         approverRegistered: true,
+        approverLogin: 'chief_01',
+        approverEmail: 'chief@company.ru',
         notificationId: 'notif-55',
       },
       error: null,
@@ -125,6 +138,7 @@ describe('approvals, Excel sharing and Web Push', () => {
       'REQ-007',
       '  Chief@Company.RU ',
       '  Срочно в работу  ',
+      'email',
       client
     );
 
@@ -132,10 +146,19 @@ describe('approvals, Excel sharing and Web Push', () => {
       p_request_id: 'REQ-007',
       p_approver_email: 'chief@company.ru',
       p_comment: 'Срочно в работу',
+      p_target_type: 'email',
     });
     expect(res.approvalId).toBe('app-1');
     expect(res.approverRegistered).toBe(true);
     expect(res.notificationId).toBe('notif-55');
+
+    await sendRequestForApproval('REQ-008', '  @Director_Boss ', 'Проверка', 'login', client);
+    expect(rpcSpy).toHaveBeenLastCalledWith('send_request_for_approval', {
+      p_request_id: 'REQ-008',
+      p_approver_email: 'director_boss',
+      p_comment: 'Проверка',
+      p_target_type: 'login',
+    });
   });
 
   it('decideRequestApproval calls decide_request_approval RPC with decision & comment', async () => {
@@ -280,5 +303,28 @@ describe('approvals, Excel sharing and Web Push', () => {
     expect(notifications).toHaveLength(1);
     expect(notifications[0].type).toBe('approval_approved');
     expect(notifications[0].readAt).toBeNull();
+  });
+
+  it('validates and formats Login ID and approval target/owner display labels', () => {
+    expect(normalizeLoginId('  @Ivanov_S.01 ')).toBe('ivanov_s.01');
+    expect(isValidLoginId('ivanov_s.01')).toBe(true);
+    expect(isValidLoginId('ab')).toBe(false);
+    expect(isValidLoginId('_ivanov')).toBe(false);
+    expect(isValidLoginId('иван')).toBe(false);
+    expect(formatLoginIdDisplay('ivanov_s')).toBe('@ivanov_s');
+    expect(formatLoginIdDisplay('')).toBe('');
+
+    expect(
+      formatApprovalTargetLabel({ approverLogin: 'boss_1', approverEmail: 'boss@test.ru' })
+    ).toBe('@boss_1');
+    expect(
+      formatApprovalTargetLabel({ approverLogin: '', approverEmail: 'boss@test.ru' })
+    ).toBe('boss@test.ru');
+    expect(
+      formatApprovalOwnerLabel({ ownerLogin: 'buyer_1', ownerEmail: 'buyer@test.ru' })
+    ).toBe('@buyer_1');
+    expect(
+      formatApprovalOwnerLabel({ ownerLogin: '', ownerEmail: 'buyer@test.ru' })
+    ).toBe('buyer@test.ru');
   });
 });
