@@ -1,0 +1,286 @@
+import {
+  buildPushPayload,
+  type PushSubscription as WebPushSubscription,
+  type VapidKeys,
+} from 'npm:@block65/webcrypto-web-push@1.0.2';
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net',
+  'https://vlaaadkov-droid.github.io',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://localhost:4175',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
+];
+
+function getAllowedOrigins(): Set<string> {
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const extra = (Deno.env.get('ALLOWED_ORIGIN') || '').trim();
+  if (extra) {
+    for (const part of extra.split(',')) {
+      const cleaned = part.trim().replace(/\/$/, '');
+      if (cleaned) allowed.add(cleaned);
+    }
+  }
+  return allowed;
+}
+
+function buildCorsHeaders(origin: string | null, isAllowedOrigin: boolean): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (origin && isAllowedOrigin) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(
+  data: unknown,
+  status: number,
+  corsHeaders: Record<string, string>
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json; charset=utf-8',
+    },
+  });
+}
+
+async function verifyUserJwt(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) return null;
+
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/$/, '');
+  const supabaseAnonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim();
+  const requestApiKey = (req.headers.get('apikey') || '').trim();
+  const apiKeyHeader = supabaseAnonKey || requestApiKey;
+
+  if (!supabaseUrl || !apiKeyHeader) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: apiKeyHeader,
+      },
+    });
+    if (!res.ok) return null;
+    const user = (await res.json()) as { id?: string };
+    return typeof user?.id === 'string' && user.id ? user.id : null;
+  } catch {
+    return null;
+  }
+}
+
+interface NotificationRow {
+  id: string;
+  user_id: string;
+  type: string;
+  request_id: string;
+  request_owner_id: string | null;
+  title: string;
+  body: string;
+}
+
+interface PushSubRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get('origin');
+  const normalizedOrigin = origin ? origin.replace(/\/$/, '') : null;
+  const allowedOrigins = getAllowedOrigins();
+  const isAllowedOrigin = !normalizedOrigin || allowedOrigins.has(normalizedOrigin);
+  const corsHeaders = buildCorsHeaders(normalizedOrigin, isAllowedOrigin);
+
+  if (!isAllowedOrigin) {
+    return jsonResponse({ error: 'Origin not allowed' }, 403, corsHeaders);
+  }
+
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  const vapidPublicKey = (Deno.env.get('VAPID_PUBLIC_KEY') || '').trim();
+  const vapidPrivateKey = (Deno.env.get('VAPID_PRIVATE_KEY') || '').trim();
+  const vapidSubject = (Deno.env.get('VAPID_SUBJECT') || 'mailto:noreply@zayavki-tracker.local').trim();
+
+  if (req.method === 'GET') {
+    if (!vapidPublicKey || !vapidPrivateKey) {
+      return jsonResponse({ configured: false, publicKey: null }, 200, corsHeaders);
+    }
+    return jsonResponse({ configured: true, publicKey: vapidPublicKey }, 200, corsHeaders);
+  }
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
+  }
+
+  const callerUserId = await verifyUserJwt(req);
+  if (!callerUserId) {
+    return jsonResponse(
+      { error: 'Требуется авторизация (недействительный JWT)' },
+      401,
+      corsHeaders
+    );
+  }
+
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    return jsonResponse(
+      { ok: false, skipped: true, reason: 'VAPID keys not configured' },
+      200,
+      corsHeaders
+    );
+  }
+
+  let body: { notificationId?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400, corsHeaders);
+  }
+
+  const notificationId = typeof body.notificationId === 'string' ? body.notificationId.trim() : '';
+  if (!notificationId) {
+    return jsonResponse({ error: 'notificationId is required' }, 400, corsHeaders);
+  }
+
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/$/, '');
+  const serviceKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+  if (!supabaseUrl || !serviceKey) {
+    return jsonResponse({ error: 'Server misconfigured' }, 500, corsHeaders);
+  }
+
+  const adminHeaders = {
+    Authorization: `Bearer ${serviceKey}`,
+    apikey: serviceKey,
+    'Content-Type': 'application/json',
+  };
+
+  const notifRes = await fetch(
+    `${supabaseUrl}/rest/v1/app_notifications?id=eq.${encodeURIComponent(notificationId)}&select=id,user_id,type,request_id,request_owner_id,title,body`,
+    { headers: adminHeaders }
+  );
+  if (!notifRes.ok) {
+    return jsonResponse({ error: 'Failed to load notification' }, 500, corsHeaders);
+  }
+  const notifs = (await notifRes.json()) as NotificationRow[];
+  const notif = notifs[0];
+  if (!notif) {
+    return jsonResponse({ error: 'Notification not found' }, 404, corsHeaders);
+  }
+
+  // Разрешаем отправку Push только если вызывающий — автор заявки или назначенный согласующий
+  let isAuthorizedParticipant =
+    callerUserId === notif.user_id ||
+    (Boolean(notif.request_owner_id) && callerUserId === notif.request_owner_id);
+
+  if (!isAuthorizedParticipant && notif.request_owner_id && notif.request_id) {
+    const checkUrl =
+      `${supabaseUrl}/rest/v1/request_approvals` +
+      `?owner_id=eq.${encodeURIComponent(notif.request_owner_id)}` +
+      `&request_id=eq.${encodeURIComponent(notif.request_id)}` +
+      `&approver_id=eq.${encodeURIComponent(callerUserId)}` +
+      `&select=id`;
+    const checkRes = await fetch(checkUrl, { headers: adminHeaders });
+    if (checkRes.ok) {
+      const rows = (await checkRes.json()) as { id: string }[];
+      isAuthorizedParticipant = rows.length > 0;
+    }
+  }
+
+  if (!isAuthorizedParticipant) {
+    return jsonResponse({ error: 'Forbidden' }, 403, corsHeaders);
+  }
+
+  const subsRes = await fetch(
+    `${supabaseUrl}/rest/v1/push_subscriptions?user_id=eq.${encodeURIComponent(notif.user_id)}&select=id,endpoint,p256dh,auth`,
+    { headers: adminHeaders }
+  );
+  if (!subsRes.ok) {
+    return jsonResponse({ error: 'Failed to load push subscriptions' }, 500, corsHeaders);
+  }
+
+  const subs = (await subsRes.json()) as PushSubRow[];
+  if (subs.length === 0) {
+    return jsonResponse({ ok: true, sent: 0 }, 200, corsHeaders);
+  }
+
+  const targetUrl =
+    notif.type === 'approval_requested'
+      ? './?view=approvals'
+      : notif.request_id
+        ? `./?request=${encodeURIComponent(notif.request_id)}`
+        : './';
+
+  const vapid: VapidKeys = {
+    subject: vapidSubject,
+    publicKey: vapidPublicKey,
+    privateKey: vapidPrivateKey,
+  };
+
+  let sent = 0;
+  let removed = 0;
+
+  for (const row of subs) {
+    const subscription: WebPushSubscription = {
+      endpoint: row.endpoint,
+      keys: {
+        p256dh: row.p256dh,
+        auth: row.auth,
+      },
+    };
+
+    try {
+      const pushMessage = await buildPushPayload(
+        {
+          data: JSON.stringify({
+            title: notif.title,
+            body: notif.body,
+            url: targetUrl,
+            tag: `zayavki-${notif.type}-${notif.request_id || notif.id}`,
+          }),
+          options: {
+            ttl: 86400,
+          },
+        },
+        subscription,
+        vapid
+      );
+
+      const pushRes = await fetch(subscription.endpoint, {
+        method: pushMessage.method,
+        headers: pushMessage.headers,
+        body: pushMessage.body,
+      });
+
+      if (pushRes.ok) {
+        sent += 1;
+      } else if (pushRes.status === 404 || pushRes.status === 410) {
+        await fetch(
+          `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(row.id)}`,
+          { method: 'DELETE', headers: adminHeaders }
+        );
+        removed += 1;
+      }
+    } catch {
+      // Не прерываем отправку остальным устройствам при ошибке одного endpoint
+    }
+  }
+
+  return jsonResponse({ ok: true, sent, removed }, 200, corsHeaders);
+});

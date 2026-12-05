@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WifiOff, RefreshCw, Database } from 'lucide-react';
+import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
 import { DashboardCards } from './components/DashboardCards';
@@ -17,9 +18,11 @@ import { SheetPickerModal } from './components/SheetPickerModal';
 import { WelcomeModal } from './components/WelcomeModal';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { WorkspacePrefsProvider } from './contexts/WorkspacePrefsContext';
+import { useApprovalsAndNotifications } from './hooks/useApprovalsAndNotifications';
 import { useAuthAndSettings } from './hooks/useAuthAndSettings';
 import { useCatalog } from './hooks/useCatalog';
 import { useRequests } from './hooks/useRequests';
+import { openSharedStorageFile } from './services/invoiceFileStore';
 import { isSupabaseConfigured } from './services/supabaseClient';
 import { storageService } from './services/storageService';
 import type {
@@ -220,6 +223,86 @@ export function App() {
     await Promise.all([loadRequests(), loadCatalog()]);
   }, [loadCatalog, loadRequests]);
 
+  const handleReloadRequestsOnly = useCallback(async () => {
+    await loadRequests();
+  }, [loadRequests]);
+
+  const {
+    outgoingApprovals,
+    incomingApprovals,
+    notifications,
+    pendingIncomingCount,
+    unreadCount,
+    isLoadingApprovals,
+    pushSupported,
+    needsIosPwaInstall,
+    isPushSubscribed,
+    isPushBusy,
+    refreshApprovalsAndNotifications,
+    handleSendForApproval,
+    handleDecideApproval,
+    handleMarkNotificationRead,
+    handleMarkAllNotificationsRead,
+    handleTogglePush,
+  } = useApprovalsAndNotifications({
+    authUserId: authUser?.id ?? null,
+    onShowToast: showToast,
+    onRequestsChanged: handleReloadRequestsOnly,
+  });
+
+  const latestSelectedApproval = useMemo(() => {
+    if (!selectedRequest) return null;
+    return (
+      outgoingApprovals.find((item) => item.requestId === selectedRequest.id) ?? null
+    );
+  }, [outgoingApprovals, selectedRequest]);
+
+  const handleOpenNotificationTarget = useCallback(
+    (notification: { type: string; requestId: string }) => {
+      if (notification.type === 'approval_requested') {
+        setActiveView('approvals');
+        return;
+      }
+      setActiveView('requests');
+      if (notification.requestId) {
+        setSelectedId(notification.requestId);
+      }
+    },
+    [setSelectedId]
+  );
+
+  const handleOpenSharedStorageFile = useCallback(
+    async (storagePath: string) => {
+      const ok = await openSharedStorageFile(storagePath);
+      if (!ok) {
+        showToast('Не удалось открыть файл из облачного хранилища', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  // Обработка deep-link параметров из Push-уведомления (?view=approvals / ?request=...)
+  useEffect(() => {
+    if (isAuthChecking || !authUser?.id) return;
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = params.get('view');
+    const reqParam = params.get('request');
+    if (!viewParam && !reqParam) return;
+
+    if (viewParam === 'approvals') {
+      setActiveView('approvals');
+    } else if (reqParam) {
+      setActiveView('requests');
+      setSelectedId(reqParam);
+    }
+
+    params.delete('view');
+    params.delete('request');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', cleanUrl);
+  }, [authUser?.id, isAuthChecking, setSelectedId]);
+
   const handleCopyText = useCallback(
     async (text: string, label: string) => {
       try {
@@ -341,8 +424,19 @@ export function App() {
           activeView={activeView}
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
+          pendingApprovalsCount={pendingIncomingCount}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
+          notifications={notifications}
+          unreadNotificationsCount={unreadCount}
+          pushSupported={pushSupported}
+          needsIosPwaInstall={needsIosPwaInstall}
+          isPushSubscribed={isPushSubscribed}
+          isPushBusy={isPushBusy}
+          onTogglePush={handleTogglePush}
+          onMarkNotificationRead={handleMarkNotificationRead}
+          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+          onOpenNotificationTarget={handleOpenNotificationTarget}
           onOpenSettings={() => {
             setSettingsTab('ai');
             setIsSettingsOpen(true);
@@ -474,6 +568,17 @@ export function App() {
                 </>
               )}
             </>
+          ) : activeView === 'approvals' ? (
+            <ApprovalsView
+              items={incomingApprovals}
+              isLoading={isLoadingApprovals}
+              isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
+              onRefresh={() => void refreshApprovalsAndNotifications()}
+              onDecide={handleDecideApproval}
+              onDownloadExcel={(req) => void handleExportExcel(req)}
+              onOpenSharedFile={handleOpenSharedStorageFile}
+              onCopyText={(text, label) => void handleCopyText(text, label)}
+            />
           ) : (
             <CatalogView
               items={catalogItems}
@@ -528,6 +633,9 @@ export function App() {
             setIsItemModalOpen(true);
           }}
           onCopyText={(text, label) => void handleCopyText(text, label)}
+          isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
+          latestApproval={latestSelectedApproval}
+          onSendForApproval={handleSendForApproval}
         />
 
         <SheetPickerModal

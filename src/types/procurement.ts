@@ -54,6 +54,8 @@ export interface ProcurementRequest {
   invoiceNumber?: string;
   invoiceAmount?: number;
   invoiceFileName?: string;
+  excelFileName?: string;
+  excelStoragePath?: string;
   invoices?: RequestInvoice[];
   emailUrl?: string;
   notes: string;
@@ -80,7 +82,7 @@ export type ListTab = 'active' | 'archive' | 'all';
 
 export type StorageMode = 'local' | 'supabase';
 
-export type AppView = 'requests' | 'catalog';
+export type AppView = 'requests' | 'approvals' | 'catalog';
 
 export interface CatalogItem {
   id: string;
@@ -110,7 +112,42 @@ export interface EmailContact {
   lastName: string;
   firstName: string;
   middleName: string;
+  email?: string;
   rolePreset: ContactRolePreset;
+}
+
+export type ApprovalStatus = 'pending' | 'approved' | 'changes_requested';
+
+export interface RequestApproval {
+  id: string;
+  ownerId: string;
+  requestId: string;
+  ownerEmail: string;
+  approverId?: string | null;
+  approverEmail: string;
+  status: ApprovalStatus;
+  requestComment: string;
+  decisionComment: string;
+  createdAt: string;
+  decidedAt?: string | null;
+}
+
+export interface IncomingApprovalItem {
+  approval: RequestApproval;
+  request: ProcurementRequest | null;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  actorEmail: string;
+  type: 'approval_requested' | 'approval_approved' | 'approval_changes_requested' | string;
+  requestId: string;
+  requestOwnerId?: string | null;
+  title: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
 }
 
 export interface WorkspacePreferences {

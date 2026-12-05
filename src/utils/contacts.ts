@@ -59,6 +59,7 @@ export function normalizeEmailContact(
     lastName: typeof src.lastName === 'string' ? src.lastName.trim() : '',
     firstName: typeof src.firstName === 'string' ? src.firstName.trim() : '',
     middleName: typeof src.middleName === 'string' ? src.middleName.trim() : '',
+    email: typeof src.email === 'string' && src.email.trim() ? src.email.trim().toLowerCase() : undefined,
     rolePreset: normalizeRolePreset(src.rolePreset),
   };
 }

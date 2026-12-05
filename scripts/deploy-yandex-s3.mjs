@@ -36,6 +36,7 @@ function getCacheControl(relativeKey) {
   if (
     relativeKey === 'index.html' ||
     relativeKey === 'sw.js' ||
+    relativeKey === 'push-sw.js' ||
     relativeKey === 'registerSW.js' ||
     relativeKey === 'manifest.json' ||
     relativeKey.startsWith('workbox-')
@@ -196,8 +197,9 @@ async function main() {
 
   // Upload hashed assets first, then index.html / sw.js so clients never see stale manifest references.
   files.sort((a, b) => {
-    const aLate = a.relativeKey === 'index.html' || a.relativeKey === 'sw.js' ? 1 : 0;
-    const bLate = b.relativeKey === 'index.html' || b.relativeKey === 'sw.js' ? 1 : 0;
+    const isLate = (k) => k === 'index.html' || k === 'sw.js' || k === 'push-sw.js';
+    const aLate = isLate(a.relativeKey) ? 1 : 0;
+    const bLate = isLate(b.relativeKey) ? 1 : 0;
     return aLate - bLate;
   });
 

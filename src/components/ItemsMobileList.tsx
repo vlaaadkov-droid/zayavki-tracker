@@ -7,6 +7,7 @@ import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
 interface ItemsMobileListProps {
   items: RequestItem[];
+  readOnly?: boolean;
   onToggleReceived: (itemId: string, received: boolean) => void;
   onChangeReceivedQuantity: (itemId: string, receivedQuantity: number) => void;
   onEditItem: (item: RequestItem) => void;
@@ -16,6 +17,7 @@ interface ItemsMobileListProps {
 
 export function ItemsMobileList({
   items,
+  readOnly = false,
   onToggleReceived,
   onChangeReceivedQuantity,
   onEditItem,
@@ -57,34 +59,36 @@ export function ItemsMobileList({
 
             <div
               className={`ios-card rounded-2xl transition ${
-                item.received
+                !readOnly && item.received
                   ? '!border-[#34C759]/35 bg-[#34C759]/[0.06] dark:bg-[#30D158]/[0.08]'
-                  : isPartial
+                  : !readOnly && isPartial
                     ? '!border-[#FF9500]/40 bg-[#FF9500]/[0.05] dark:bg-[#FF9F0A]/[0.08]'
                     : ''
               }`}
             >
               <div className="flex items-start gap-2.5 p-3">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={item.received ? true : isPartial ? 'mixed' : false}
-                  aria-label={`Отметить приход: ${item.name}`}
-                  onClick={() => onToggleReceived(item.id, !item.received)}
-                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                    item.received
-                      ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-black'
-                      : isPartial
-                        ? 'border-[#FF9500] bg-[#FF9500]/20 text-[#B25000] dark:border-[#FF9F0A] dark:text-[#FFB340]'
-                        : 'border-black/20 bg-white/80 text-transparent dark:border-white/25 dark:bg-white/[0.05]'
-                  }`}
-                >
-                  {isPartial ? (
-                    <span className="h-2.5 w-2.5 rounded-sm bg-current" />
-                  ) : (
-                    <Check className="h-4 w-4 stroke-[3]" />
-                  )}
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={item.received ? true : isPartial ? 'mixed' : false}
+                    aria-label={`Отметить приход: ${item.name}`}
+                    onClick={() => onToggleReceived(item.id, !item.received)}
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                      item.received
+                        ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-black'
+                        : isPartial
+                          ? 'border-[#FF9500] bg-[#FF9500]/20 text-[#B25000] dark:border-[#FF9F0A] dark:text-[#FFB340]'
+                          : 'border-black/20 bg-white/80 text-transparent dark:border-white/25 dark:bg-white/[0.05]'
+                    }`}
+                  >
+                    {isPartial ? (
+                      <span className="h-2.5 w-2.5 rounded-sm bg-current" />
+                    ) : (
+                      <Check className="h-4 w-4 stroke-[3]" />
+                    )}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -93,7 +97,7 @@ export function ItemsMobileList({
                 >
                   <div
                     className={`text-sm font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7] ${
-                      item.received ? 'line-through opacity-65' : ''
+                      !readOnly && item.received ? 'line-through opacity-65' : ''
                     }`}
                   >
                     {item.name}
@@ -105,10 +109,15 @@ export function ItemsMobileList({
                       </span>
                     )}
                     <span className="font-mono font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-                      {isPartial
+                      {!readOnly && isPartial
                         ? `${recQty} / ${item.quantity} ${item.unit}`
                         : `${item.quantity} ${item.unit}`}
                     </span>
+                    {readOnly && item.sum > 0 && (
+                      <span className="font-mono text-[11px] font-medium text-[#0062CC] dark:text-[#64D2FF]">
+                        {formatCurrency(item.sum)}
+                      </span>
+                    )}
                     {item.article && (
                       <span className="font-mono text-[11px] text-[#8E8E93]">
                         арт. {item.article}
@@ -144,16 +153,18 @@ export function ItemsMobileList({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-black/[0.05] px-3 py-1.5 text-[11px] dark:border-white/[0.06]">
-                <span className="text-[#6E6E73] dark:text-[#98989D]">
-                  Принято ({item.unit}):
-                </span>
-                <ReceivedQuantityControl
-                  item={item}
-                  onChangeQuantity={onChangeReceivedQuantity}
-                  compact
-                />
-              </div>
+              {!readOnly && (
+                <div className="flex items-center justify-between border-t border-black/[0.05] px-3 py-1.5 text-[11px] dark:border-white/[0.06]">
+                  <span className="text-[#6E6E73] dark:text-[#98989D]">
+                    Принято ({item.unit}):
+                  </span>
+                  <ReceivedQuantityControl
+                    item={item}
+                    onChangeQuantity={onChangeReceivedQuantity}
+                    compact
+                  />
+                </div>
+              )}
 
               {isExpanded && (
                 <div className="border-t border-black/[0.06] bg-black/[0.02] px-3 py-2.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.02]">
@@ -217,24 +228,26 @@ export function ItemsMobileList({
                     </div>
                   </dl>
 
-                  <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-black/[0.06] pt-2 dark:border-white/[0.08]">
-                    <button
-                      type="button"
-                      onClick={() => onEditItem(item)}
-                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Изменить</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteItem(item.id)}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-1 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Удалить</span>
-                    </button>
-                  </div>
+                  {!readOnly && (
+                    <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-black/[0.06] pt-2 dark:border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => onEditItem(item)}
+                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Изменить</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteItem(item.id)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-1 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Удалить</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

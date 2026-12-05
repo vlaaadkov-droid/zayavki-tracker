@@ -206,6 +206,8 @@ export function normalizeRequest(raw: Partial<ProcurementRequest>): ProcurementR
     invoiceNumber: summary.invoiceNumber,
     invoiceAmount: summary.invoiceAmount,
     invoiceFileName: summary.invoiceFileName,
+    excelFileName: raw.excelFileName?.trim() || undefined,
+    excelStoragePath: raw.excelStoragePath?.trim() || undefined,
     invoices,
     emailUrl: raw.emailUrl || undefined,
     notes: raw.notes ?? '',
@@ -322,6 +324,8 @@ interface DbRequestRow {
   invoice_number: string | null;
   invoice_amount: number | string | null;
   invoice_file_name: string | null;
+  excel_file_name?: string | null;
+  excel_storage_path?: string | null;
   email_url: string | null;
   notes: string;
   status_history: StatusHistoryEntry[] | null;
@@ -377,6 +381,78 @@ function isLikelyNetworkError(message: string): boolean {
   );
 }
 
+export function mapDbRequestRow(row: DbRequestRow): ProcurementRequest {
+  const items = (row.request_items ?? [])
+    .slice()
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((item) =>
+      normalizeItem({
+        id: item.id,
+        section: item.section,
+        name: item.name,
+        specs: item.specs,
+        model: item.model,
+        manufacturer: item.manufacturer,
+        unit: item.unit,
+        quantity: Number(item.quantity),
+        receivedQuantity:
+          item.received_quantity !== undefined && item.received_quantity !== null
+            ? Number(item.received_quantity)
+            : undefined,
+        article: item.article,
+        link: item.link,
+        price: Number(item.price),
+        sum: Number(item.sum),
+        priority: item.priority,
+        received: item.received,
+      })
+    );
+
+  const dbInvoices = Array.isArray(row.request_invoices)
+    ? row.request_invoices
+        .slice()
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+        .map((inv) =>
+          normalizeInvoice({
+            id: inv.id,
+            number: inv.number ?? '',
+            supplier: inv.supplier ?? '',
+            amount:
+              inv.amount !== null && inv.amount !== undefined
+                ? Number(inv.amount)
+                : undefined,
+            fileName: inv.file_name ?? undefined,
+            storagePath: inv.storage_path ?? undefined,
+            paymentStatus: inv.payment_status ?? 'unpaid',
+            createdAt: inv.created_at,
+          })
+        )
+    : undefined;
+
+  return normalizeRequest({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    statusUpdatedAt: row.status_updated_at,
+    createdAt: row.created_at,
+    expectedDeliveryDate: row.expected_delivery_date ?? undefined,
+    totalAmount: Number(row.total_amount),
+    invoiceNumber: row.invoice_number ?? undefined,
+    invoiceAmount:
+      row.invoice_amount !== null && row.invoice_amount !== undefined
+        ? Number(row.invoice_amount)
+        : undefined,
+    invoiceFileName: row.invoice_file_name ?? undefined,
+    excelFileName: row.excel_file_name ?? undefined,
+    excelStoragePath: row.excel_storage_path ?? undefined,
+    invoices: dbInvoices && dbInvoices.length > 0 ? dbInvoices : undefined,
+    emailUrl: row.email_url ?? undefined,
+    notes: row.notes ?? '',
+    statusHistory: row.status_history ?? [],
+    items,
+  });
+}
+
 export class SupabaseAdapter implements StorageAdapter {
   mode: StorageMode = 'supabase';
   private client: SupabaseClient;
@@ -394,82 +470,22 @@ export class SupabaseAdapter implements StorageAdapter {
   }
 
   private mapFromDb(row: DbRequestRow): ProcurementRequest {
-    const items = (row.request_items ?? [])
-      .slice()
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((item) =>
-        normalizeItem({
-          id: item.id,
-          section: item.section,
-          name: item.name,
-          specs: item.specs,
-          model: item.model,
-          manufacturer: item.manufacturer,
-          unit: item.unit,
-          quantity: Number(item.quantity),
-          receivedQuantity:
-            item.received_quantity !== undefined && item.received_quantity !== null
-              ? Number(item.received_quantity)
-              : undefined,
-          article: item.article,
-          link: item.link,
-          price: Number(item.price),
-          sum: Number(item.sum),
-          priority: item.priority,
-          received: item.received,
-        })
-      );
-
-    const dbInvoices = Array.isArray(row.request_invoices)
-      ? row.request_invoices
-          .slice()
-          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
-          .map((inv) =>
-            normalizeInvoice({
-              id: inv.id,
-              number: inv.number ?? '',
-              supplier: inv.supplier ?? '',
-              amount:
-                inv.amount !== null && inv.amount !== undefined
-                  ? Number(inv.amount)
-                  : undefined,
-              fileName: inv.file_name ?? undefined,
-              storagePath: inv.storage_path ?? undefined,
-              paymentStatus: inv.payment_status ?? 'unpaid',
-              createdAt: inv.created_at,
-            })
-          )
-      : undefined;
-
-    return normalizeRequest({
-      id: row.id,
-      title: row.title,
-      status: row.status,
-      statusUpdatedAt: row.status_updated_at,
-      createdAt: row.created_at,
-      expectedDeliveryDate: row.expected_delivery_date ?? undefined,
-      totalAmount: Number(row.total_amount),
-      invoiceNumber: row.invoice_number ?? undefined,
-      invoiceAmount:
-        row.invoice_amount !== null && row.invoice_amount !== undefined
-          ? Number(row.invoice_amount)
-          : undefined,
-      invoiceFileName: row.invoice_file_name ?? undefined,
-      invoices: dbInvoices && dbInvoices.length > 0 ? dbInvoices : undefined,
-      emailUrl: row.email_url ?? undefined,
-      notes: row.notes ?? '',
-      statusHistory: row.status_history ?? [],
-      items,
-    });
+    return mapDbRequestRow(row);
   }
 
   async getAllWithMeta(): Promise<LoadRequestsResult> {
     const userId = await getCurrentUserId();
     try {
-      const { data, error } = await this.client
+      let query = this.client
         .from('requests')
         .select('*, request_items(*), request_invoices(*)')
         .order('created_at', { ascending: false });
+
+      if (userId) {
+        query = query.eq('user_id', userId);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw new Error(error.message);
       const mapped = ((data ?? []) as DbRequestRow[]).map((row) => this.mapFromDb(row));
@@ -500,10 +516,17 @@ export class SupabaseAdapter implements StorageAdapter {
 
   async generateNextId(): Promise<string> {
     const year = new Date().getFullYear();
-    const { data, error } = await this.client
+    const userId = await getCurrentUserId();
+    let query = this.client
       .from('requests')
       .select('id')
       .like('id', `REQ-${year}-%`);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw new Error(`Supabase: ${error.message}`);
     const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
@@ -520,6 +543,8 @@ export class SupabaseAdapter implements StorageAdapter {
       invoice_number: normalized.invoiceNumber || null,
       invoice_amount: normalized.invoiceAmount ?? null,
       invoice_file_name: normalized.invoiceFileName || null,
+      excel_file_name: normalized.excelFileName || null,
+      excel_storage_path: normalized.excelStoragePath || null,
       email_url: normalized.emailUrl || null,
       notes: normalized.notes,
       status_history: normalized.statusHistory,

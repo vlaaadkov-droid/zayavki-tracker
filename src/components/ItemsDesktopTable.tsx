@@ -9,6 +9,7 @@ interface ItemsDesktopTableProps {
   items: RequestItem[];
   allItemsCount: number;
   receivedItemsCount: number;
+  readOnly?: boolean;
   onToggleReceived: (itemId: string, received: boolean) => void;
   onChangeReceivedQuantity: (itemId: string, receivedQuantity: number) => void;
   onToggleAllReceived: (received: boolean) => void;
@@ -21,6 +22,7 @@ export function ItemsDesktopTable({
   items,
   allItemsCount,
   receivedItemsCount,
+  readOnly = false,
   onToggleReceived,
   onChangeReceivedQuantity,
   onToggleAllReceived,
@@ -54,32 +56,36 @@ export function ItemsDesktopTable({
       <table className="w-full border-collapse text-left text-xs">
         <thead>
           <tr className="border-b border-black/[0.06] bg-black/[0.025] text-[11px] font-medium text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
-            <th className="w-16 px-2.5 py-2 text-center" title="Выбрать или снять все позиции">
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1">
-                <input
-                  ref={masterCheckboxRef}
-                  type="checkbox"
-                  checked={allChecked}
-                  disabled={allItemsCount === 0}
-                  onChange={() => onToggleAllReceived(!allChecked)}
-                  aria-label={allChecked ? 'Снять приход со всех позиций' : 'Отметить приход всех позиций'}
-                  className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
-                />
-                <span>Все</span>
-              </label>
-            </th>
+            {!readOnly && (
+              <th className="w-16 px-2.5 py-2 text-center" title="Выбрать или снять все позиции">
+                <label className="inline-flex cursor-pointer items-center justify-center gap-1">
+                  <input
+                    ref={masterCheckboxRef}
+                    type="checkbox"
+                    checked={allChecked}
+                    disabled={allItemsCount === 0}
+                    onChange={() => onToggleAllReceived(!allChecked)}
+                    aria-label={allChecked ? 'Снять приход со всех позиций' : 'Отметить приход всех позиций'}
+                    className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
+                  />
+                  <span>Все</span>
+                </label>
+              </th>
+            )}
             <th className="px-2 py-2 min-w-[165px]">Наименование оборудования и материалов</th>
             <th className="px-2 py-2 min-w-[105px]">Технические хар-ки</th>
             <th className="px-2 py-2 min-w-[85px]">Марка / модель</th>
             <th className="px-2 py-2 min-w-[80px]">Завод изготов.</th>
             <th className="px-2 py-2 whitespace-nowrap">Ед.</th>
-            <th className="px-2 py-2 text-right whitespace-nowrap">Принято / План</th>
+            <th className="px-2 py-2 text-right whitespace-nowrap">
+              {readOnly ? 'Кол-во' : 'Принято / План'}
+            </th>
             <th className="px-2 py-2 min-w-[105px]">Артикул/Прим.</th>
             <th className="px-2 py-2 text-center whitespace-nowrap">Ссылка</th>
             <th className="px-2 py-2 text-right whitespace-nowrap">Цена</th>
             <th className="px-2 py-2 text-right whitespace-nowrap">Сумма</th>
             <th className="px-2 py-2 whitespace-nowrap">Приоритет</th>
-            <th className="w-14 px-2 py-2 text-right">Правка</th>
+            {!readOnly && <th className="w-14 px-2 py-2 text-right">Правка</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
@@ -97,7 +103,7 @@ export function ItemsDesktopTable({
                 {showSection && (
                   <tr className="bg-black/[0.035] dark:bg-white/[0.05]">
                     <td
-                      colSpan={13}
+                      colSpan={readOnly ? 11 : 13}
                       className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]"
                     >
                       {item.section}
@@ -106,27 +112,29 @@ export function ItemsDesktopTable({
                 )}
                 <tr
                   className={`transition ${
-                    item.received
+                    !readOnly && item.received
                       ? 'bg-[#34C759]/[0.06] text-[#8E8E93] dark:bg-[#30D158]/[0.08]'
-                      : isPartialRow
+                      : !readOnly && isPartialRow
                         ? 'bg-[#FF9500]/[0.05] dark:bg-[#FF9F0A]/[0.07]'
                         : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                   }`}
                 >
-                  <td className="px-2.5 py-2.5 text-center align-top">
-                    <input
-                      type="checkbox"
-                      checked={item.received}
-                      ref={(el) => {
-                        if (el) el.indeterminate = isPartialRow;
-                      }}
-                      onChange={(e) => onToggleReceived(item.id, e.target.checked)}
-                      aria-label={`Отметить приход: ${item.name}`}
-                      className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
-                    />
-                  </td>
+                  {!readOnly && (
+                    <td className="px-2.5 py-2.5 text-center align-top">
+                      <input
+                        type="checkbox"
+                        checked={item.received}
+                        ref={(el) => {
+                          if (el) el.indeterminate = isPartialRow;
+                        }}
+                        onChange={(e) => onToggleReceived(item.id, e.target.checked)}
+                        aria-label={`Отметить приход: ${item.name}`}
+                        className="h-4 w-4 cursor-pointer rounded accent-[#34C759]"
+                      />
+                    </td>
+                  )}
                   <td className="px-2.5 py-2.5 align-top font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    <span className={item.received ? 'line-through opacity-65' : ''}>
+                    <span className={!readOnly && item.received ? 'line-through opacity-65' : ''}>
                       {item.name}
                     </span>
                   </td>
@@ -143,10 +151,16 @@ export function ItemsDesktopTable({
                     {item.unit}
                   </td>
                   <td className="px-2.5 py-2 text-right align-top whitespace-nowrap">
-                    <ReceivedQuantityControl
-                      item={item}
-                      onChangeQuantity={onChangeReceivedQuantity}
-                    />
+                    {readOnly ? (
+                      <span className="font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {item.quantity}
+                      </span>
+                    ) : (
+                      <ReceivedQuantityControl
+                        item={item}
+                        onChangeQuantity={onChangeReceivedQuantity}
+                      />
+                    )}
                   </td>
                   <td className="px-2.5 py-2.5 align-top">
                     {item.article ? (
@@ -200,26 +214,28 @@ export function ItemsDesktopTable({
                       {item.priority || 'Обычный'}
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 text-right align-top whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onEditItem(item)}
-                        title="Редактировать позицию"
-                        className="rounded-full p-1 text-[#6E6E73] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteItem(item.id)}
-                        title="Удалить позицию"
-                        className="rounded-full p-1 text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
+                  {!readOnly && (
+                    <td className="px-2 py-2.5 text-right align-top whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onEditItem(item)}
+                          title="Редактировать позицию"
+                          className="rounded-full p-1 text-[#6E6E73] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteItem(item.id)}
+                          title="Удалить позицию"
+                          className="rounded-full p-1 text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               </Fragment>
             );

@@ -701,6 +701,19 @@ export function SettingsModal({
                                 />
                               </div>
                             </div>
+
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                Email аккаунта в приложении (для отправки на согласование)
+                              </label>
+                              <input
+                                type="email"
+                                value={contact.email ?? ''}
+                                onChange={(e) => updateField({ email: e.target.value })}
+                                placeholder="director@company.ru"
+                                className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                              />
+                            </div>
                           </div>
                         );
                       })}

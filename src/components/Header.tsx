@@ -1,7 +1,8 @@
 import { FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
+import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
-import type { AppView, StorageMode } from '../types/procurement';
+import type { AppNotification, AppView, StorageMode } from '../types/procurement';
 
 interface HeaderProps {
   theme: Theme;
@@ -9,8 +10,19 @@ interface HeaderProps {
   activeView: AppView;
   onChangeView: (view: AppView) => void;
   catalogCount: number;
+  pendingApprovalsCount: number;
   storageMode: StorageMode;
   localBackupPendingCount: number;
+  notifications: AppNotification[];
+  unreadNotificationsCount: number;
+  pushSupported: boolean;
+  needsIosPwaInstall: boolean;
+  isPushSubscribed: boolean;
+  isPushBusy: boolean;
+  onTogglePush: () => Promise<void>;
+  onMarkNotificationRead: (id: string) => Promise<void>;
+  onMarkAllNotificationsRead: () => Promise<void>;
+  onOpenNotificationTarget: (notification: AppNotification) => void;
   onOpenSettings: () => void;
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
@@ -23,8 +35,19 @@ export function Header({
   activeView,
   onChangeView,
   catalogCount,
+  pendingApprovalsCount,
   storageMode,
   localBackupPendingCount,
+  notifications,
+  unreadNotificationsCount,
+  pushSupported,
+  needsIosPwaInstall,
+  isPushSubscribed,
+  isPushBusy,
+  onTogglePush,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
+  onOpenNotificationTarget,
   onOpenSettings,
   onTriggerExcelUpload,
   onOpenQuickDraft,
@@ -35,7 +58,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-3 text-xs font-medium transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
           activeView === 'requests'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -45,8 +68,24 @@ export function Header({
       </button>
       <button
         type="button"
+        onClick={() => onChangeView('approvals')}
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
+          activeView === 'approvals'
+            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+        }`}
+      >
+        <span>Согласование</span>
+        {pendingApprovalsCount > 0 && (
+          <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
+            {pendingApprovalsCount}
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
           activeView === 'catalog'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -81,7 +120,22 @@ export function Header({
             <div className="hidden md:block">{viewSwitcher}</div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {storageMode === 'supabase' && (
+              <NotificationsPopover
+                notifications={notifications}
+                unreadCount={unreadNotificationsCount}
+                pushSupported={pushSupported}
+                needsIosPwaInstall={needsIosPwaInstall}
+                isPushSubscribed={isPushSubscribed}
+                isPushBusy={isPushBusy}
+                onTogglePush={onTogglePush}
+                onMarkRead={onMarkNotificationRead}
+                onMarkAllRead={onMarkAllNotificationsRead}
+                onOpenNotificationTarget={onOpenNotificationTarget}
+              />
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}

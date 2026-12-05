@@ -1,8 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { InspectedWorkbook } from '../services/excelParser';
 import {
+  deleteExcelSourceFile,
   deleteInvoiceFile,
   openInvoiceFileInNewTab,
+  openSharedStorageFile,
+  saveExcelSourceFile,
   saveInvoiceFile,
 } from '../services/invoiceFileStore';
 import {
@@ -65,6 +68,7 @@ export function useRequests({
 
   // Ревизии для защиты от race condition при быстром наборе текста в полях заявки
   const metaRevisionRef = useRef<Map<string, number>>(new Map());
+  const pendingExcelFileRef = useRef<File | null>(null);
 
   const selectedRequest = useMemo(
     () => requests.find((r) => r.id === selectedId) ?? null,
@@ -363,6 +367,9 @@ export function useRequests({
         const target = requests.find((r) => r.id === id);
         await storageService.delete(id);
         await deleteInvoiceFile(id);
+        if (target?.excelStoragePath) {
+          await deleteExcelSourceFile(id, target.excelStoragePath).catch(() => {});
+        }
         if (target?.invoices) {
           for (const inv of target.invoices) {
             await deleteInvoiceFile(id, inv.id, inv.storagePath).catch(() => {});
@@ -387,16 +394,39 @@ export function useRequests({
           title: parsed.title,
           status: 'waiting_invoice',
           totalAmount: parsed.totalAmount,
+          excelFileName: inspected.fileName,
           notes: '',
           items: parsed.items,
         });
-        await onUpsertCatalogFromItems(parsed.items, created.createdAt);
-        setRequests((prev) => [created, ...prev]);
-        setSelectedId(created.id);
+        let finalCreated = created;
+        const sourceFile = pendingExcelFileRef.current;
+        pendingExcelFileRef.current = null;
+        if (sourceFile) {
+          try {
+            const storagePath = await saveExcelSourceFile(created.id, sourceFile);
+            if (storagePath) {
+              finalCreated = await storageService.updateMeta({
+                ...created,
+                excelFileName: sourceFile.name,
+                excelStoragePath: storagePath,
+              });
+            }
+          } catch (uploadErr) {
+            onShowToast(
+              uploadErr instanceof Error
+                ? uploadErr.message
+                : 'Заявка импортирована, но исходный Excel не загружен в облако',
+              'info'
+            );
+          }
+        }
+        await onUpsertCatalogFromItems(parsed.items, finalCreated.createdAt);
+        setRequests((prev) => [finalCreated, ...prev]);
+        setSelectedId(finalCreated.id);
         setInspectedWorkbook(null);
         onAfterExcelImport?.();
         onShowToast(
-          `Импортирована заявка ${created.id} (${created.items.length} поз., база пополнена)`
+          `Импортирована заявка ${finalCreated.id} (${finalCreated.items.length} поз., база пополнена)`
         );
       } catch (err) {
         onShowToast(
@@ -415,6 +445,7 @@ export function useRequests({
         return;
       }
       setIsParsingExcel(true);
+      pendingExcelFileRef.current = file;
       try {
         const { inspectExcelWorkbook } = await import('../services/excelParser');
         const buffer = await file.arrayBuffer();
@@ -428,6 +459,7 @@ export function useRequests({
           setInspectedWorkbook(inspected);
         }
       } catch (err) {
+        pendingExcelFileRef.current = null;
         onShowToast(
           err instanceof Error ? err.message : 'Ошибка чтения Excel-файла',
           'error'
@@ -521,6 +553,13 @@ export function useRequests({
   const handleExportExcel = useCallback(
     async (request: ProcurementRequest) => {
       try {
+        if (request.excelStoragePath) {
+          const opened = await openSharedStorageFile(request.excelStoragePath);
+          if (opened) {
+            onShowToast(`Открыт исходный файл ${request.excelFileName || 'Excel'}`);
+            return;
+          }
+        }
         const { exportRequestToExcel } = await import('../services/excelExporter');
         const fileName = exportRequestToExcel(request);
         onShowToast(`Скачан файл ${fileName}`);

@@ -40,6 +40,98 @@ export function buildUserInvoiceStoragePath(
   return `${userId}/${sanitizeSegment(requestId)}/${filePart}.pdf`;
 }
 
+export function buildUserExcelStoragePath(
+  userId: string,
+  requestId: string,
+  fileName: string
+): string {
+  const extMatch = fileName.match(/\.(xlsx|xls)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'xlsx';
+  return `${userId}/${sanitizeSegment(requestId)}/source.${ext}`;
+}
+
+export async function saveExcelSourceFile(
+  requestId: string,
+  file: File
+): Promise<string | undefined> {
+  if (!supabaseClient) return undefined;
+
+  if (
+    typeof isUsingYandexProxy === 'function' &&
+    isUsingYandexProxy() &&
+    file.size > MAX_YANDEX_PROXY_FILE_BYTES
+  ) {
+    throw new Error(
+      'Исходный Excel больше 2,3 МБ — позиции импортированы, но оригинал файла не загружен через прокси без VPN.'
+    );
+  }
+
+  const userId = await getCurrentUserId();
+  if (!userId) return undefined;
+
+  const objectPath = buildUserExcelStoragePath(userId, requestId, file.name);
+  const { error } = await supabaseClient.storage
+    .from(SUPABASE_BUCKET)
+    .upload(objectPath, file, {
+      upsert: true,
+      contentType:
+        file.type ||
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+  if (error) {
+    throw new Error(`Ошибка сохранения исходного Excel в облако: ${error.message}`);
+  }
+  return objectPath;
+}
+
+export async function deleteExcelSourceFile(
+  requestId: string,
+  explicitStoragePath?: string
+): Promise<void> {
+  if (!supabaseClient) return;
+  const userId = await getCurrentUserId();
+  if (!userId) return;
+  const paths = new Set<string>();
+  if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
+    paths.add(explicitStoragePath);
+  }
+  paths.add(buildUserExcelStoragePath(userId, requestId, 'source.xlsx'));
+  paths.add(buildUserExcelStoragePath(userId, requestId, 'source.xls'));
+  await supabaseClient.storage.from(SUPABASE_BUCKET).remove(Array.from(paths));
+}
+
+export async function openSharedStorageFile(storagePath: string): Promise<boolean> {
+  if (!supabaseClient || !storagePath.trim()) return false;
+
+  const previewTab =
+    typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
+  if (previewTab) {
+    previewTab.opener = null;
+  }
+
+  try {
+    const { data, error } = await supabaseClient.storage
+      .from(SUPABASE_BUCKET)
+      .createSignedUrl(storagePath, 300);
+
+    if (!error && data?.signedUrl) {
+      navigateOpenedTab(previewTab, data.signedUrl);
+      return true;
+    }
+
+    if (previewTab && !previewTab.closed) {
+      previewTab.close();
+    }
+    return false;
+  } catch (err) {
+    if (previewTab && !previewTab.closed) {
+      previewTab.close();
+    }
+    throw err;
+  }
+}
+
 export async function clearLocalInvoiceFiles(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   try {

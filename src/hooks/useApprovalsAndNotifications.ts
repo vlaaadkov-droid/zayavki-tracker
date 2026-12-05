@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  claimPendingApprovals,
+  decideRequestApproval,
+  fetchIncomingApprovals,
+  fetchNotifications,
+  fetchOutgoingApprovals,
+  markAllNotificationsRead,
+  markNotificationRead,
+  sendRequestForApproval,
+} from '../services/approvalService';
+import {
+  getPushSubscriptionState,
+  getPushSupportStatus,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+} from '../services/pushService';
+import { isSupabaseConfigured } from '../services/supabaseClient';
+import type {
+  AppNotification,
+  IncomingApprovalItem,
+  RequestApproval,
+} from '../types/procurement';
+
+interface UseApprovalsAndNotificationsOptions {
+  authUserId: string | null;
+  onShowToast: (
+    message: string,
+    tone?: 'info' | 'success' | 'error'
+  ) => void;
+  onRequestsChanged?: () => Promise<void>;
+}
+
+const POLL_INTERVAL_MS = 45_000;
+
+export function useApprovalsAndNotifications({
+  authUserId,
+  onShowToast,
+  onRequestsChanged,
+}: UseApprovalsAndNotificationsOptions) {
+  const [outgoingApprovals, setOutgoingApprovals] = useState<RequestApproval[]>([]);
+  const [incomingApprovals, setIncomingApprovals] = useState<IncomingApprovalItem[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isLoadingApprovals, setIsLoadingApprovals] = useState(false);
+
+  const pushSupport = getPushSupportStatus();
+  const [isPushSubscribed, setIsPushSubscribed] = useState(false);
+  const [isPushBusy, setIsPushBusy] = useState(false);
+
+  const refreshPushState = useCallback(async () => {
+    const state = await getPushSubscriptionState();
+    setIsPushSubscribed(state.subscribed);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    if (!authUserId || !isSupabaseConfigured) {
+      setOutgoingApprovals([]);
+      setIncomingApprovals([]);
+      setNotifications([]);
+      return;
+    }
+
+    setIsLoadingApprovals(true);
+    try {
+      await claimPendingApprovals();
+      const [outgoing, incoming, notifs] = await Promise.all([
+        fetchOutgoingApprovals(),
+        fetchIncomingApprovals(),
+        fetchNotifications(),
+      ]);
+      setOutgoingApprovals(outgoing);
+      setIncomingApprovals(incoming);
+      setNotifications(notifs);
+    } catch {
+      // Если миграция ещё не накачена, не мешаем работе остального приложения
+    } finally {
+      setIsLoadingApprovals(false);
+    }
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!authUserId || !isSupabaseConfigured) {
+      setOutgoingApprovals([]);
+      setIncomingApprovals([]);
+      setNotifications([]);
+      setIsPushSubscribed(false);
+      return;
+    }
+
+    void refreshAll();
+    void refreshPushState();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshAll();
+        void refreshPushState();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshAll();
+      }
+    }, POLL_INTERVAL_MS);
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [authUserId, refreshAll, refreshPushState]);
+
+  const pendingIncomingCount = useMemo(
+    () => incomingApprovals.filter((item) => item.approval.status === 'pending').length,
+    [incomingApprovals]
+  );
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.readAt).length,
+    [notifications]
+  );
+
+  const handleSendForApproval = useCallback(
+    async (requestId: string, approverEmail: string, comment: string) => {
+      try {
+        const res = await sendRequestForApproval(requestId, approverEmail, comment);
+        await Promise.all([refreshAll(), onRequestsChanged?.()]);
+        onShowToast(
+          res.approverRegistered
+            ? `Заявка отправлена на согласование (${approverEmail.trim().toLowerCase()})`
+            : `Заявка закреплена за ${approverEmail.trim().toLowerCase()} — руководитель увидит её сразу после регистрации`,
+          'success'
+        );
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось отправить заявку',
+          'error'
+        );
+        return false;
+      }
+    },
+    [onRequestsChanged, onShowToast, refreshAll]
+  );
+
+  const handleDecideApproval = useCallback(
+    async (
+      approvalId: string,
+      decision: 'approved' | 'changes_requested',
+      comment: string
+    ) => {
+      try {
+        await decideRequestApproval(approvalId, decision, comment);
+        await refreshAll();
+        onShowToast(
+          decision === 'approved'
+            ? 'Заявка согласована — автору отправлено уведомление'
+            : 'Комментарий отправлен автору на доработку',
+          'success'
+        );
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось зафиксировать решение',
+          'error'
+        );
+        return false;
+      }
+    },
+    [onShowToast, refreshAll]
+  );
+
+  const handleMarkNotificationRead = useCallback(async (notificationId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === notificationId && !n.readAt ? { ...n, readAt: new Date().toISOString() } : n
+      )
+    );
+    await markNotificationRead(notificationId).catch(() => {});
+  }, []);
+
+  const handleMarkAllNotificationsRead = useCallback(async () => {
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })));
+    await markAllNotificationsRead().catch(() => {});
+  }, []);
+
+  const handleTogglePush = useCallback(async () => {
+    setIsPushBusy(true);
+    try {
+      if (isPushSubscribed) {
+        await unsubscribeFromWebPush();
+        setIsPushSubscribed(false);
+        onShowToast('Push-уведомления на этом устройстве отключены', 'info');
+      } else {
+        await subscribeToWebPush();
+        setIsPushSubscribed(true);
+        onShowToast('Push-уведомления включены на этом устройстве!', 'success');
+      }
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Не удалось переключить Push-уведомления',
+        'error'
+      );
+    } finally {
+      setIsPushBusy(false);
+    }
+  }, [isPushSubscribed, onShowToast]);
+
+  return {
+    outgoingApprovals,
+    incomingApprovals,
+    notifications,
+    pendingIncomingCount,
+    unreadCount,
+    isLoadingApprovals,
+    pushSupported: pushSupport.supported,
+    needsIosPwaInstall: pushSupport.needsIosPwaInstall,
+    isPushSubscribed,
+    isPushBusy,
+    refreshApprovalsAndNotifications: refreshAll,
+    handleSendForApproval,
+    handleDecideApproval,
+    handleMarkNotificationRead,
+    handleMarkAllNotificationsRead,
+    handleTogglePush,
+  };
+}

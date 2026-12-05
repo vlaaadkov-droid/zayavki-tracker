@@ -12,6 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: false,
       workbox: {
+        importScripts: ['./push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mjs}'],
         navigateFallbackDenylist: [/^\/(auth|rest|storage|functions)\//],
         cleanupOutdatedCaches: true,

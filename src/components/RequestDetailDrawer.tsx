@@ -17,11 +17,16 @@ import {
   X,
 } from 'lucide-react';
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
+import { useEffect as useApprovalSyncEffect } from 'react';
+import { Clock as ApprovalClockIcon, RotateCcw as ApprovalResetIcon } from 'lucide-react';
+import { getContactsList } from '../utils/contacts';
+import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import { summarizeRequestInvoices } from '../services/storageService';
 import type {
   InvoicePaymentStatus,
   ProcurementRequest,
+  RequestApproval,
   RequestInvoice,
   RequestItem,
   RequestStatus,
@@ -81,6 +86,13 @@ interface RequestDetailDrawerProps {
   onOpenAddItem: () => void;
   onOpenEditItem: (item: RequestItem) => void;
   onCopyText: (text: string, label: string) => void;
+  isCloudAccount?: boolean;
+  latestApproval?: RequestApproval | null;
+  onSendForApproval?: (
+    requestId: string,
+    approverEmail: string,
+    comment: string
+  ) => Promise<boolean>;
 }
 
 const DEBOUNCE_DELAY_MS = 600;
@@ -161,6 +173,9 @@ export function RequestDetailDrawer({
   onOpenAddItem,
   onOpenEditItem,
   onCopyText,
+  isCloudAccount = false,
+  latestApproval = null,
+  onSendForApproval,
 }: RequestDetailDrawerProps) {
   const workspacePrefs = useWorkspacePrefs();
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -169,6 +184,25 @@ export function RequestDetailDrawer({
   const [isPdfDragging, setIsPdfDragging] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<string | null>(null);
+  const [isApprovalFormOpen, setIsApprovalFormOpen] = useState(false);
+  const [approverEmailInput, setApproverEmailInput] = useState('');
+  const [approvalCommentInput, setApprovalCommentInput] = useState('');
+  const [isSendingApproval, setIsSendingApproval] = useState(false);
+
+  const contactsWithEmail = getContactsList(workspacePrefs).filter((c) =>
+    Boolean(c.email?.trim())
+  );
+
+  useApprovalSyncEffect(() => {
+    setIsApprovalFormOpen(false);
+    setApprovalCommentInput('');
+    const list = getContactsList(workspacePrefs).filter((c) => Boolean(c.email?.trim()));
+    const preferred =
+      list.find((c) => c.id === workspacePrefs.directorContactId) ??
+      list.find((c) => c.rolePreset === 'director') ??
+      list[0];
+    setApproverEmailInput(preferred?.email?.trim() ?? '');
+  }, [request?.id, workspacePrefs.directorContactId, workspacePrefs.emailContacts]);
 
   // Локальные черновики для защиты от сетевого шторма при вводе текста
   const [titleDraft, setTitleDraft] = useState(request?.title ?? '');
@@ -503,6 +537,18 @@ export function RequestDetailDrawer({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {onSendForApproval && (
+                <button
+                  type="button"
+                  onClick={() => setIsApprovalFormOpen((prev) => !prev)}
+                  className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
+                  title="Отправить заявку руководителю в приложение на согласование"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <span>Руководителю</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
@@ -517,7 +563,11 @@ export function RequestDetailDrawer({
                 type="button"
                 onClick={() => onExportExcel(request)}
                 className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
-                title="Скачать заявку в Excel"
+                title={
+                  request.excelStoragePath
+                    ? `Скачать исходный Excel (${request.excelFileName || 'файл'})`
+                    : 'Скачать заявку в Excel'
+                }
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
                 <span>Excel</span>
@@ -668,6 +718,18 @@ export function RequestDetailDrawer({
                 </button>
               )}
 
+              {onSendForApproval && (
+                <button
+                  type="button"
+                  onClick={() => setIsApprovalFormOpen((prev) => !prev)}
+                  className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
+                  title="Отправить заявку руководителю в приложение на согласование"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <span>Руководителю</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onExportExcel(request)}
@@ -709,6 +771,169 @@ export function RequestDetailDrawer({
               )}
             </div>
           </section>
+          {/* Панель отправки на согласование руководителю */}
+          {isApprovalFormOpen && onSendForApproval && (
+            <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/20 p-4 dark:border-[#0A84FF]/30">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Отправить руководителю в приложение
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsApprovalFormOpen(false)}
+                  className="text-xs font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                >
+                  Отмена
+                </button>
+              </div>
+
+              {!isCloudAccount ? (
+                <div className="rounded-xl bg-[#FF9500]/12 px-3 py-2.5 text-xs text-[#B25000] dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                  Отправка на согласование и уведомления работают только при входе в
+                  облачный аккаунт.
+                </div>
+              ) : (
+                <>
+                  {contactsWithEmail.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        Участники:
+                      </span>
+                      {contactsWithEmail.map((contact) => {
+                        const contactEmail = contact.email?.trim() ?? '';
+                        const isSelected =
+                          approverEmailInput.trim().toLowerCase() ===
+                          contactEmail.toLowerCase();
+                        return (
+                          <button
+                            key={contact.id}
+                            type="button"
+                            onClick={() => setApproverEmailInput(contactEmail)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              isSelected
+                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                            }`}
+                          >
+                            {contact.firstName || contact.position || contactEmail} ·{' '}
+                            {contactEmail}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <input
+                      type="email"
+                      value={approverEmailInput}
+                      onChange={(e) => setApproverEmailInput(e.target.value)}
+                      placeholder="Email аккаунта руководителя в приложении"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                    <input
+                      type="text"
+                      value={approvalCommentInput}
+                      onChange={(e) => setApprovalCommentInput(e.target.value)}
+                      placeholder="Комментарий (необязательно)"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      Руководитель увидит только эту заявку (позиции, суммы, счета и
+                      Excel) во вкладке «Согласование».
+                    </p>
+                    <button
+                      type="button"
+                      disabled={isSendingApproval || !approverEmailInput.trim()}
+                      onClick={async () => {
+                        setIsSendingApproval(true);
+                        try {
+                          const ok = await onSendForApproval(
+                            request.id,
+                            approverEmailInput.trim(),
+                            approvalCommentInput.trim()
+                          );
+                          if (ok) {
+                            setIsApprovalFormOpen(false);
+                            setApprovalCommentInput('');
+                          }
+                        } finally {
+                          setIsSendingApproval(false);
+                        }
+                      }}
+                      className={`${PRIMARY_BLUE_PILL_CLASS} h-9 disabled:opacity-50`}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>
+                        {isSendingApproval ? 'Отправка…' : 'Отправить на согласование'}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {/* Текущий статус согласования в приложении */}
+          {latestApproval && (
+            <section
+              className={`ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 ${
+                latestApproval.status === 'approved'
+                  ? 'border-[#34C759]/30 bg-[#34C759]/[0.06] dark:border-[#30D158]/35 dark:bg-[#30D158]/[0.08]'
+                  : latestApproval.status === 'changes_requested'
+                    ? 'border-[#FF3B30]/30 bg-[#FF3B30]/[0.06] dark:border-[#FF453A]/35 dark:bg-[#FF453A]/[0.08]'
+                    : 'border-[#FF9500]/30 bg-[#FF9500]/[0.06] dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/[0.08]'
+              }`}
+            >
+              <div className="flex min-w-0 items-start gap-2.5">
+                {latestApproval.status === 'approved' ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1B7A34] dark:text-[#30D158]" />
+                ) : latestApproval.status === 'changes_requested' ? (
+                  <ApprovalResetIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#C41E14] dark:text-[#FF6961]" />
+                ) : (
+                  <ApprovalClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFD60A]" />
+                )}
+
+                <div className="min-w-0 space-y-0.5 text-xs">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {latestApproval.status === 'approved'
+                      ? `Согласовано: ${latestApproval.approverEmail}`
+                      : latestApproval.status === 'changes_requested'
+                        ? `Возвращено на доработку: ${latestApproval.approverEmail}`
+                        : `Ожидает согласования: ${latestApproval.approverEmail}`}
+                  </div>
+                  {latestApproval.decisionComment && (
+                    <div className="text-[#3A3A3C] dark:text-[#E5E5EA]">
+                      Комментарий руководителя: {latestApproval.decisionComment}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    {latestApproval.decidedAt
+                      ? `Решение от ${formatApprovalDateTime(latestApproval.decidedAt)}`
+                      : `Отправлено ${formatApprovalDateTime(latestApproval.createdAt)}`}
+                  </div>
+                </div>
+              </div>
+
+              {latestApproval.status === 'changes_requested' && onSendForApproval && (
+                <button
+                  type="button"
+                  onClick={() => setIsApprovalFormOpen(true)}
+                  className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
+                >
+                  <Send className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <span>Отправить повторно</span>
+                </button>
+              )}
+            </section>
+          )}
+
           {/* Подсказка согласования после распознавания счёта */}
           {showApprovalPrompt && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-3 dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
