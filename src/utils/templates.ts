@@ -1,9 +1,19 @@
-import type { ProcurementRequest, RequestItem, RequestStatus, WorkspacePreferences } from '../types/procurement';
+import type {
+  EmailContact,
+  ProcurementRequest,
+  RequestItem,
+  RequestStatus,
+  WorkspacePreferences,
+} from '../types/procurement';
+import {
+  formatContactGreeting,
+  formatContactLineWithPosition,
+} from './contacts';
 import { formatCurrency } from './formatters';
 import { getDaysInStatus } from './sla';
 import { DEFAULT_WORKSPACE_PREFERENCES, getWorkspacePreferences } from './workspacePrefs';
 
-export type EmailRecipient = 'anton' | 'director';
+export type EmailRecipient = 'anton' | 'director' | 'other';
 
 export interface EmailTemplateDef {
   id: string;
@@ -271,7 +281,88 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     },
     getMissingFields: getMissingInvoiceFields,
   },
+  {
+    id: 'other_info',
+    recipient: 'other',
+    title: 'Информационное письмо по заявке',
+    description: 'Передача сведений по закупке или счетам участнику',
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `По заявке: ${req.title} (${invShort})`
+        : `По заявке: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const greeting = prefs?.supplyGreeting?.trim() || 'Коллега';
+      const invShort = formatInvoiceNumbersShort(req);
+      const amountPart =
+        req.invoiceAmount !== undefined
+          ? ` на сумму ${formatCurrency(req.invoiceAmount)}`
+          : req.totalAmount > 0
+            ? ` (ориентировочно ${formatCurrency(req.totalAmount)})`
+            : '';
+      const invPart = invShort ? ` (${invShort}${amountPart})` : amountPart ? ` ${amountPart.trim()}` : '';
+      return `${greeting}, добрый день! Направляю информацию по заявке «${req.title}»${invPart}.`;
+    },
+    getMissingFields: () => [],
+  },
+  {
+    id: 'other_action',
+    recipient: 'other',
+    title: 'Запрос / поручение коллеге',
+    description: 'Подключение коллеги или смежного отдела к работе с заявкой',
+    buildSubject: (req) => `Запрос по заявке: ${req.title}`,
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
+      const greeting = prefs?.supplyGreeting?.trim() || 'Коллега';
+      const invShort = formatInvoiceNumbersShort(req);
+      const invPart = invShort ? ` (${invShort})` : '';
+      const pendingList = buildPendingItemsListText(req);
+      const listTail = pendingList ? `\n\nПозиции по заявке:\n${pendingList}` : '';
+      return `${greeting}, добрый день! Прошу подключиться к работе по заявке «${req.title}»${invPart}.${listTail}`;
+    },
+    getMissingFields: () => [],
+  },
 ];
+
+export function buildEmailBodyWithContacts(
+  template: EmailTemplateDef,
+  request: ProcurementRequest,
+  options: {
+    primaryContact?: EmailContact | null;
+    additionalContacts?: readonly EmailContact[];
+    prefs?: WorkspacePreferences;
+    now?: number;
+  } = {}
+): string {
+  const basePrefs = options.prefs ?? getWorkspacePreferences();
+  const now = options.now ?? Date.now();
+  const greeting = options.primaryContact
+    ? formatContactGreeting(options.primaryContact)
+    : undefined;
+
+  const effectivePrefs: WorkspacePreferences = greeting
+    ? {
+        ...basePrefs,
+        supplyGreeting: greeting,
+        directorGreeting: greeting,
+      }
+    : basePrefs;
+
+  const baseBody = template.buildBody(request, now, effectivePrefs);
+  const primaryId = options.primaryContact?.id;
+  const extras = (options.additionalContacts ?? []).filter(
+    (c) => !primaryId || c.id !== primaryId
+  );
+
+  if (extras.length === 0) {
+    return baseBody;
+  }
+  if (extras.length === 1) {
+    return `${baseBody}\n\nУчастник в копии: ${formatContactLineWithPosition(extras[0])}.`;
+  }
+  const lines = extras.map((c) => `• ${formatContactLineWithPosition(c)}`).join('\n');
+  return `${baseBody}\n\nУчастники в копии:\n${lines}`;
+}
 
 export function getDefaultRecipientForStatus(status: RequestStatus): EmailRecipient {
   return status === 'waiting_approval' ? 'director' : 'anton';

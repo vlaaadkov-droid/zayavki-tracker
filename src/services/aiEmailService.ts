@@ -120,16 +120,24 @@ export function stripThinkingBlocks(rawText: string): string {
 export function buildEmailImprovePrompt(params: {
   subject: string;
   body: string;
-  recipientType: 'director' | 'supply';
+  recipientType: 'director' | 'supply' | 'other';
   customInstruction?: string;
+  participants?: string[];
   request?: EmailPromptRequestContext;
 }): string {
   const recipientLabel =
     params.recipientType === 'director'
       ? 'Руководитель / Директор (согласование оплаты или счёта)'
-      : 'Отдел снабжения / Поставщик (запрос или уточнение по закупке)';
+      : params.recipientType === 'supply'
+        ? 'Отдел снабжения / Поставщик (запрос или уточнение по закупке)'
+        : 'Коллега / Участник процесса закупки';
 
   const contextLines: string[] = [];
+  if (params.participants && params.participants.length > 0) {
+    contextLines.push(
+      `Участники письма (сохраняй их должности и ФИО точно): ${params.participants.join('; ')}`
+    );
+  }
   if (params.request) {
     if (params.request.title) {
       contextLines.push(`Название заявки / файла: ${params.request.title}`);
@@ -283,10 +291,11 @@ export async function testAliceApiKey(config: {
 export async function improveEmailDraft(params: {
   aliceConfig?: { apiKey: string; folderId: string };
   aliceProxyUrl?: string;
-  recipientType: 'director' | 'supply';
+  recipientType: 'director' | 'supply' | 'other';
   subject: string;
   body: string;
   customInstruction?: string;
+  participants?: string[];
   request?: EmailPromptRequestContext;
 }): Promise<string> {
   const trimmedBody = params.body.trim();

@@ -49,8 +49,8 @@ export function buildStatusMetaMap(
       dotClass: 'bg-zinc-400 dark:bg-zinc-500',
     },
     waiting_invoice: {
-      label: `Ждёт счёт (${supplyName})`,
-      shortLabel: 'Ждёт счёт',
+      label: `Жду счёт (${supplyName})`,
+      shortLabel: 'Жду счёт',
       responsible: supplyName,
       badgeClass: NEUTRAL_PILL,
       dotClass: 'bg-[#FF9500] dark:bg-[#FF9F0A]',

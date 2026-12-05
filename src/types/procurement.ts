@@ -102,11 +102,25 @@ export interface CatalogItem {
   favorite: boolean;
 }
 
+export type ContactRolePreset = 'supply' | 'director' | 'other';
+
+export interface EmailContact {
+  id: string;
+  position: string;
+  lastName: string;
+  firstName: string;
+  middleName: string;
+  rolePreset: ContactRolePreset;
+}
+
 export interface WorkspacePreferences {
   supplyName: string;
   supplyGreeting: string;
   directorName: string;
   directorGreeting: string;
+  emailContacts?: EmailContact[];
+  supplyContactId?: string;
+  directorContactId?: string;
   slaWaitingInvoiceWarn: number;
   slaWaitingInvoiceDanger: number;
   slaWaitingApprovalWarn: number;

@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Check,
   Copy,
   ExternalLink,
   Loader2,
@@ -7,17 +8,32 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CustomSelect } from './CustomSelect';
 import {
   hasAliceConfig,
   improveEmailDraft,
 } from '../services/aiEmailService';
-import type { ProcurementRequest } from '../types/procurement';
+import type {
+  ContactRolePreset,
+  EmailContact,
+  ProcurementRequest,
+  WorkspacePreferences,
+} from '../types/procurement';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
+import {
+  createContactId,
+  findContactById,
+  formatContactLineWithPosition,
+  formatContactOptionLabel,
+  getContactsList,
+} from '../utils/contacts';
 import { formatCurrency } from '../utils/formatters';
 import {
+  buildEmailBodyWithContacts,
   EMAIL_TEMPLATES,
   getDefaultRecipientForStatus,
   getDefaultTemplateIdForRequest,
@@ -30,7 +46,20 @@ interface EmailTemplatesModalProps {
   onClose: () => void;
   onCopyText: (text: string, label: string) => void;
   onOpenAiSettings: () => void;
+  onSaveWorkspacePrefs?: (patch: Partial<WorkspacePreferences>) => void;
   aiKeyVersion?: number;
+}
+
+const CONTACT_ROLE_OPTIONS: { value: ContactRolePreset; label: string }[] = [
+  { value: 'supply', label: 'Снабжение / доставка' },
+  { value: 'director', label: 'Согласование' },
+  { value: 'other', label: 'Общий участник' },
+];
+
+function rolePresetToRecipient(role: ContactRolePreset): EmailRecipient {
+  if (role === 'director') return 'director';
+  if (role === 'supply') return 'anton';
+  return 'other';
 }
 
 export function EmailTemplatesModal({
@@ -39,15 +68,28 @@ export function EmailTemplatesModal({
   onClose,
   onCopyText,
   onOpenAiSettings,
+  onSaveWorkspacePrefs,
   aiKeyVersion = 0,
 }: EmailTemplatesModalProps) {
   const prefs = useWorkspacePrefs();
+  const contacts = getContactsList(prefs);
+
+  const [primaryContactId, setPrimaryContactId] = useState<string>(contacts[0]?.id ?? '');
+  const [additionalContactIds, setAdditionalContactIds] = useState<string[]>([]);
   const [recipient, setRecipient] = useState<EmailRecipient>('anton');
   const [selectedId, setSelectedId] = useState<string>('anton_new');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [customInstruction, setCustomInstruction] = useState('');
   const [previousBody, setPreviousBody] = useState<string | null>(null);
+
+  const [isAddContactOpen, setIsAddContactOpen] = useState(false);
+  const [newPosition, setNewPosition] = useState('');
+  const [newLastName, setNewLastName] = useState('');
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newMiddleName, setNewMiddleName] = useState('');
+  const [newRolePreset, setNewRolePreset] = useState<ContactRolePreset>('other');
+  const [contactFormError, setContactFormError] = useState<string | null>(null);
 
   const [activeImproveMode, setActiveImproveMode] = useState<'auto' | 'custom' | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -56,6 +98,7 @@ export function EmailTemplatesModal({
 
   useEffect(() => {
     if (!isOpen || !request) return;
+    const list = getContactsList(prefs);
     const defaultRec = getDefaultRecipientForStatus(request.status);
     const defaultTplId = getDefaultTemplateIdForRequest(request, prefs);
     const tpl =
@@ -63,14 +106,33 @@ export function EmailTemplatesModal({
       EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
       EMAIL_TEMPLATES[0];
 
+    const defaultPrimary =
+      defaultRec === 'director'
+        ? findContactById(list, prefs.directorContactId) ??
+          list.find((c) => c.rolePreset === 'director') ??
+          list[0]
+        : findContactById(list, prefs.supplyContactId) ??
+          list.find((c) => c.rolePreset === 'supply') ??
+          list[0];
+
+    setPrimaryContactId(defaultPrimary?.id ?? '');
+    setAdditionalContactIds([]);
     setRecipient(tpl.recipient);
     setSelectedId(tpl.id);
     setSubject(tpl.buildSubject(request));
-    setBody(tpl.buildBody(request, Date.now(), prefs));
+    setBody(
+      buildEmailBodyWithContacts(tpl, request, {
+        primaryContact: defaultPrimary,
+        additionalContacts: [],
+        prefs,
+      })
+    );
+    setIsAddContactOpen(false);
+    setContactFormError(null);
     setCustomInstruction('');
     setPreviousBody(null);
     setAiError(null);
-  }, [isOpen, request, prefs]);
+  }, [isOpen, request]);
 
   useEffect(() => {
     if (aiKeyVersion > 0 && hasAliceConfig()) {
@@ -80,21 +142,42 @@ export function EmailTemplatesModal({
 
   if (!isOpen || !request) return null;
 
+  const primaryContact = findContactById(contacts, primaryContactId) ?? contacts[0];
+  const additionalContacts = additionalContactIds
+    .map((id) => findContactById(contacts, id))
+    .filter((c): c is EmailContact => Boolean(c) && c?.id !== primaryContact?.id);
+  const otherContacts = contacts.filter((c) => c.id !== primaryContact?.id);
+
   const recipientTemplates = EMAIL_TEMPLATES.filter((t) => t.recipient === recipient);
   const currentTemplate =
     EMAIL_TEMPLATES.find((t) => t.id === selectedId) ?? recipientTemplates[0];
   const missingFields = currentTemplate ? currentTemplate.getMissingFields(request) : [];
   const hasAliceReady = hasAliceConfig();
 
-  const handleSelectRecipient = (nextRec: EmailRecipient) => {
-    setRecipient(nextRec);
+  const rebuildDraft = (
+    tpl: (typeof EMAIL_TEMPLATES)[number],
+    nextPrimary: EmailContact | undefined,
+    nextAdditional: EmailContact[],
+    nextPrefs = prefs
+  ) => {
+    setSubject(tpl.buildSubject(request));
+    setBody(
+      buildEmailBodyWithContacts(tpl, request, {
+        primaryContact: nextPrimary,
+        additionalContacts: nextAdditional,
+        prefs: nextPrefs,
+      })
+    );
     setPreviousBody(null);
     setAiError(null);
+  };
+
+  const handleSelectRecipient = (nextRec: EmailRecipient) => {
+    setRecipient(nextRec);
     const first = EMAIL_TEMPLATES.find((t) => t.recipient === nextRec);
     if (first) {
       setSelectedId(first.id);
-      setSubject(first.buildSubject(request));
-      setBody(first.buildBody(request, Date.now(), prefs));
+      rebuildDraft(first, primaryContact, additionalContacts);
     }
   };
 
@@ -102,10 +185,96 @@ export function EmailTemplatesModal({
     const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplId);
     if (!tpl) return;
     setSelectedId(tpl.id);
-    setSubject(tpl.buildSubject(request));
-    setBody(tpl.buildBody(request, Date.now(), prefs));
-    setPreviousBody(null);
-    setAiError(null);
+    rebuildDraft(tpl, primaryContact, additionalContacts);
+  };
+
+  const handleSelectPrimaryContact = (nextId: string) => {
+    const nextPrimary = findContactById(contacts, nextId);
+    if (!nextPrimary) return;
+    const nextAdditionalIds = additionalContactIds.filter((id) => id !== nextId);
+    const nextAdditional = nextAdditionalIds
+      .map((id) => findContactById(contacts, id))
+      .filter((c): c is EmailContact => Boolean(c));
+
+    setPrimaryContactId(nextId);
+    setAdditionalContactIds(nextAdditionalIds);
+
+    const nextRec = rolePresetToRecipient(nextPrimary.rolePreset);
+    const matchedTpl =
+      EMAIL_TEMPLATES.find((t) => t.recipient === nextRec) ?? currentTemplate ?? EMAIL_TEMPLATES[0];
+    setRecipient(matchedTpl.recipient);
+    setSelectedId(matchedTpl.id);
+    rebuildDraft(matchedTpl, nextPrimary, nextAdditional);
+  };
+
+  const handleToggleAdditionalContact = (contactId: string) => {
+    const exists = additionalContactIds.includes(contactId);
+    const nextIds = exists
+      ? additionalContactIds.filter((id) => id !== contactId)
+      : [...additionalContactIds, contactId];
+    const nextAdditional = nextIds
+      .map((id) => findContactById(contacts, id))
+      .filter((c): c is EmailContact => Boolean(c) && c?.id !== primaryContact?.id);
+
+    setAdditionalContactIds(nextIds);
+    if (currentTemplate) {
+      rebuildDraft(currentTemplate, primaryContact, nextAdditional);
+    }
+  };
+
+  const handleSaveInlineContact = (applyAs: 'copy' | 'primary') => {
+    if (!newFirstName.trim() && !newLastName.trim() && !newPosition.trim()) {
+      setContactFormError('Укажите хотя бы имя или должность участника');
+      return;
+    }
+
+    const created: EmailContact = {
+      id: createContactId(),
+      position: newPosition.trim(),
+      lastName: newLastName.trim(),
+      firstName: newFirstName.trim(),
+      middleName: newMiddleName.trim(),
+      rolePreset: newRolePreset,
+    };
+
+    const nextContacts = [...contacts, created];
+    const nextPrefs: WorkspacePreferences = {
+      ...prefs,
+      emailContacts: nextContacts,
+    };
+    onSaveWorkspacePrefs?.({ emailContacts: nextContacts });
+
+    if (applyAs === 'primary') {
+      const nextAdditionalIds = additionalContactIds.filter((id) => id !== created.id);
+      const nextAdditional = nextAdditionalIds
+        .map((id) => findContactById(nextContacts, id))
+        .filter((c): c is EmailContact => Boolean(c));
+      setPrimaryContactId(created.id);
+      setAdditionalContactIds(nextAdditionalIds);
+      const nextRec = rolePresetToRecipient(created.rolePreset);
+      const nextTpl =
+        EMAIL_TEMPLATES.find((t) => t.recipient === nextRec) ?? currentTemplate ?? EMAIL_TEMPLATES[0];
+      setRecipient(nextTpl.recipient);
+      setSelectedId(nextTpl.id);
+      rebuildDraft(nextTpl, created, nextAdditional, nextPrefs);
+    } else {
+      const nextIds = [...additionalContactIds, created.id];
+      const nextAdditional = nextIds
+        .map((id) => findContactById(nextContacts, id))
+        .filter((c): c is EmailContact => Boolean(c) && c?.id !== primaryContact?.id);
+      setAdditionalContactIds(nextIds);
+      if (currentTemplate) {
+        rebuildDraft(currentTemplate, primaryContact, nextAdditional, nextPrefs);
+      }
+    }
+
+    setNewPosition('');
+    setNewLastName('');
+    setNewFirstName('');
+    setNewMiddleName('');
+    setNewRolePreset('other');
+    setContactFormError(null);
+    setIsAddContactOpen(false);
   };
 
   const handleImproveWithAi = async (mode: 'auto' | 'custom') => {
@@ -131,10 +300,16 @@ export function EmailTemplatesModal({
           .filter(Boolean)
           .join(', ') || request.invoiceNumber;
 
+      const participants = [primaryContact, ...additionalContacts]
+        .filter((c): c is EmailContact => Boolean(c))
+        .map((c) => formatContactLineWithPosition(c));
+
       const improved = await improveEmailDraft({
         subject,
         body,
-        recipientType: recipient === 'director' ? 'director' : 'supply',
+        recipientType:
+          recipient === 'director' ? 'director' : recipient === 'anton' ? 'supply' : 'other',
+        participants,
         customInstruction: mode === 'custom' ? trimmedTask : undefined,
         request: {
           title: request.title,
@@ -179,44 +354,189 @@ export function EmailTemplatesModal({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-          {/* Переключатель адресата */}
+          {/* Основной получатель и быстрое добавление участника */}
+          <div className="ios-card rounded-2xl p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                Кому пишем (основной получатель)
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {request.emailUrl && (
+                  <a
+                    href={request.emailUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  >
+                    <span>Яндекс.Почта</span>
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddContactOpen((v) => !v);
+                    setContactFormError(null);
+                  }}
+                  className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                >
+                  <UserPlus className="h-3 w-3" />
+                  <span>{isAddContactOpen ? 'Скрыть форму' : '+ Участник'}</span>
+                </button>
+              </div>
+            </div>
+
+            <CustomSelect
+              value={primaryContact?.id ?? ''}
+              options={contacts.map((c) => ({
+                value: c.id,
+                label: formatContactOptionLabel(c),
+              }))}
+              variant="field"
+              ariaLabel="Основной получатель письма"
+              onChange={handleSelectPrimaryContact}
+            />
+
+            {/* Дополнительные участники в копию */}
+            {otherContacts.length > 0 && (
+              <div>
+                <div className="mb-1.5 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Добавить участников к письму (с должностью и ФИО):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {otherContacts.map((c) => {
+                    const checked = additionalContactIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => handleToggleAdditionalContact(c.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          checked
+                            ? 'border-[#0062CC]/40 bg-[#0062CC]/12 text-[#0062CC] dark:border-[#0A84FF]/45 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
+                            : 'border-slate-900/[0.12] bg-white/80 text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#E5E5EA] dark:hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        {checked && <Check className="h-3 w-3 shrink-0" />}
+                        <span>{formatContactOptionLabel(c)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Быстрое добавление нового участника */}
+            {isAddContactOpen && (
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-3 space-y-2.5 dark:border-white/[0.1] dark:bg-white/[0.04]">
+                <div className="text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Новый участник (сохранится в Настройках)
+                </div>
+
+                {contactFormError && (
+                  <div className="text-[11px] text-[#D70015] dark:text-[#FF6961]">
+                    {contactFormError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={newPosition}
+                    onChange={(e) => setNewPosition(e.target.value)}
+                    placeholder="Должность (напр. Главный энергетик)"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <CustomSelect
+                    value={newRolePreset}
+                    options={CONTACT_ROLE_OPTIONS}
+                    variant="field"
+                    ariaLabel="Сценарий нового участника"
+                    onChange={setNewRolePreset}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={newLastName}
+                    onChange={(e) => setNewLastName(e.target.value)}
+                    placeholder="Фамилия"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="text"
+                    value={newFirstName}
+                    onChange={(e) => setNewFirstName(e.target.value)}
+                    placeholder="Имя"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="text"
+                    value={newMiddleName}
+                    onChange={(e) => setNewMiddleName(e.target.value)}
+                    placeholder="Отчество"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveInlineContact('copy')}
+                    className="ios-pill-btn inline-flex h-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-3 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  >
+                    Добавить в письмо
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveInlineContact('primary')}
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center rounded-full px-3.5 text-[11px]"
+                  >
+                    Сделать получателем
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Переключатель группы сценариев */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-full border border-black/[0.07] bg-black/[0.045] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+            <div className="inline-flex flex-wrap rounded-full border border-black/[0.07] bg-black/[0.045] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('anton')}
-                className={`rounded-full px-4 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
                   recipient === 'anton'
                     ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                     : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                {prefs.supplyGreeting} (счёт / доставка)
+                Снабжение / доставка
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('director')}
-                className={`rounded-full px-4 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
                   recipient === 'director'
                     ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                     : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                {prefs.directorGreeting} (согласование)
+                Согласование
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectRecipient('other')}
+                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                  recipient === 'other'
+                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                Общие
               </button>
             </div>
-
-            {request.emailUrl && (
-              <a
-                href={request.emailUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-              >
-                <span>Открыть Яндекс.Почту</span>
-                <ExternalLink className="h-3 w-3 opacity-70" />
-              </a>
-            )}
           </div>
 
           {/* Выбор сценария */}

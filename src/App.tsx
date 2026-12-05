@@ -566,6 +566,7 @@ export function App() {
             setSettingsTab('ai');
             setIsSettingsOpen(true);
           }}
+          onSaveWorkspacePrefs={handleCloudSettingsChange}
           aiKeyVersion={aiKeyVersion}
         />
 

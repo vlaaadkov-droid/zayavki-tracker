@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Theme } from '../hooks/useTheme';
-import type { WorkspacePreferences } from '../types/procurement';
+import type { EmailContact, WorkspacePreferences } from '../types/procurement';
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
   getWorkspacePreferences,
@@ -34,6 +34,9 @@ interface DbUserSettingsRow {
   supply_greeting?: string;
   director_name?: string;
   director_greeting?: string;
+  email_contacts?: EmailContact[];
+  supply_contact_id?: string;
+  director_contact_id?: string;
   sla_waiting_invoice_warn?: number;
   sla_waiting_invoice_danger?: number;
   sla_waiting_approval_warn?: number;
@@ -47,10 +50,15 @@ interface DbUserSettingsRow {
 
 function fromDbRow(row: DbUserSettingsRow): UserCloudSettings {
   const prefs = normalizeWorkspacePreferences({
-    supplyName: row.supply_name ?? DEFAULT_WORKSPACE_PREFERENCES.supplyName,
-    supplyGreeting: row.supply_greeting ?? DEFAULT_WORKSPACE_PREFERENCES.supplyGreeting,
-    directorName: row.director_name ?? DEFAULT_WORKSPACE_PREFERENCES.directorName,
-    directorGreeting: row.director_greeting ?? DEFAULT_WORKSPACE_PREFERENCES.directorGreeting,
+    supplyName: row.supply_name,
+    supplyGreeting: row.supply_greeting,
+    directorName: row.director_name,
+    directorGreeting: row.director_greeting,
+    ...(Array.isArray(row.email_contacts) && row.email_contacts.length > 0
+      ? { emailContacts: row.email_contacts }
+      : {}),
+    ...(row.supply_contact_id ? { supplyContactId: row.supply_contact_id } : {}),
+    ...(row.director_contact_id ? { directorContactId: row.director_contact_id } : {}),
     slaWaitingInvoiceWarn:
       row.sla_waiting_invoice_warn ?? DEFAULT_WORKSPACE_PREFERENCES.slaWaitingInvoiceWarn,
     slaWaitingInvoiceDanger:
@@ -149,6 +157,9 @@ export async function saveUserSettings(
       supply_greeting: merged.supplyGreeting,
       director_name: merged.directorName,
       director_greeting: merged.directorGreeting,
+      email_contacts: merged.emailContacts ?? [],
+      supply_contact_id: merged.supplyContactId ?? '',
+      director_contact_id: merged.directorContactId ?? '',
       sla_waiting_invoice_warn: merged.slaWaitingInvoiceWarn,
       sla_waiting_invoice_danger: merged.slaWaitingInvoiceDanger,
       sla_waiting_approval_warn: merged.slaWaitingApprovalWarn,

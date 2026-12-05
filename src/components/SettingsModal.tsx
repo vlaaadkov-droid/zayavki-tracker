@@ -10,6 +10,7 @@ import {
   HardDrive,
   Loader2,
   LogOut,
+  Plus,
   Send,
   Settings,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { CustomSelect } from './CustomSelect';
 import {
   getAliceConfig,
   hasAliceConfig,
@@ -28,12 +30,62 @@ import {
   testAliceApiKey,
 } from '../services/aiEmailService';
 import type { UserCloudSettings } from '../services/userSettingsService';
-import type { StorageMode, WorkspacePreferences } from '../types/procurement';
+import type {
+  ContactRolePreset,
+  EmailContact,
+  StorageMode,
+  WorkspacePreferences,
+} from '../types/procurement';
+import {
+  createContactId,
+  findContactById,
+  formatContactGreeting,
+  formatContactOptionLabel,
+  formatContactStatusName,
+  getContactsList,
+} from '../utils/contacts';
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
   getWorkspacePreferences,
   normalizeWorkspacePreferences,
 } from '../utils/workspacePrefs';
+
+const ROLE_PRESET_OPTIONS: { value: ContactRolePreset; label: string }[] = [
+  { value: 'supply', label: 'Снабжение / доставка' },
+  { value: 'director', label: 'Согласование' },
+  { value: 'other', label: 'Общий участник' },
+];
+
+function applyContactsToDraft(
+  prev: WorkspacePreferences,
+  nextContacts: EmailContact[],
+  nextSupplyId = prev.supplyContactId,
+  nextDirectorId = prev.directorContactId
+): WorkspacePreferences {
+  const safeContacts = nextContacts.length > 0 ? nextContacts : getContactsList(prev);
+  const supplyContact = findContactById(safeContacts, nextSupplyId) ?? safeContacts[0];
+  const directorContact =
+    findContactById(safeContacts, nextDirectorId) ?? safeContacts[1] ?? safeContacts[0];
+
+  return {
+    ...prev,
+    emailContacts: safeContacts,
+    supplyContactId: supplyContact.id,
+    directorContactId: directorContact.id,
+    supplyName: formatContactStatusName(
+      supplyContact,
+      'supply',
+      DEFAULT_WORKSPACE_PREFERENCES.supplyName
+    ),
+    supplyGreeting: formatContactGreeting(supplyContact),
+    directorName: formatContactStatusName(
+      directorContact,
+      'director',
+      DEFAULT_WORKSPACE_PREFERENCES.directorName
+    ),
+    directorGreeting: formatContactGreeting(directorContact),
+  };
+}
 
 export type SettingsTab = 'ai' | 'profile' | 'storage';
 
@@ -455,75 +507,207 @@ export function SettingsModal({
             </>
           ) : activeTab === 'profile' ? (
             <>
-              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <div>
-                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Имена в статусах и обращениях писем
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                    Подставляются в карточки статусов, напоминания и шаблоны писем вместо шаблонных имён.
-                  </p>
-                </div>
+              {(() => {
+                const contactsList = getContactsList(prefsDraft);
+                const contactSelectOptions = contactsList.map((c) => ({
+                  value: c.id,
+                  label: formatContactOptionLabel(c),
+                }));
+                const activeSupplyId =
+                  findContactById(contactsList, prefsDraft.supplyContactId)?.id ??
+                  contactsList[0].id;
+                const activeDirectorId =
+                  findContactById(contactsList, prefsDraft.directorContactId)?.id ??
+                  contactsList[1]?.id ??
+                  contactsList[0].id;
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      Снабженец (в статусе)
-                    </label>
-                    <input
-                      type="text"
-                      value={prefsDraft.supplyName}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({ ...p, supplyName: e.target.value }))
-                      }
-                      placeholder="Антон"
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
+                return (
+                  <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-3.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                          Участники для статусов и писем
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                          Укажите должности и ФИО коллег — их можно выбирать в статусах и добавлять к любому письму.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const created: EmailContact = {
+                            id: createContactId(),
+                            position: '',
+                            lastName: '',
+                            firstName: '',
+                            middleName: '',
+                            rolePreset: 'other',
+                          };
+                          setPrefsDraft((p) =>
+                            applyContactsToDraft(p, [...getContactsList(p), created])
+                          );
+                        }}
+                        className="ios-pill-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/25"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Добавить участника</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          От кого ждёте счёт (статус «Жду счёт»)
+                        </label>
+                        <CustomSelect
+                          value={activeSupplyId}
+                          options={contactSelectOptions}
+                          variant="field"
+                          ariaLabel="От кого ждёте счёт"
+                          onChange={(id) =>
+                            setPrefsDraft((p) =>
+                              applyContactsToDraft(p, getContactsList(p), id, p.directorContactId)
+                            )
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          Кто согласует заявку («На согласовании»)
+                        </label>
+                        <CustomSelect
+                          value={activeDirectorId}
+                          options={contactSelectOptions}
+                          variant="field"
+                          ariaLabel="Кто согласует заявку"
+                          onChange={(id) =>
+                            setPrefsDraft((p) =>
+                              applyContactsToDraft(p, getContactsList(p), p.supplyContactId, id)
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {contactsList.map((contact, idx) => {
+                        const updateField = (patch: Partial<EmailContact>) => {
+                          setPrefsDraft((p) => {
+                            const updated = getContactsList(p).map((item) =>
+                              item.id === contact.id ? { ...item, ...patch } : item
+                            );
+                            return applyContactsToDraft(p, updated);
+                          });
+                        };
+
+                        return (
+                          <div
+                            key={contact.id}
+                            className="ios-card rounded-2xl p-3 space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0 text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                                <span>Участник #{idx + 1}</span>
+                                <span className="ml-2 font-normal text-[#6E6E73] dark:text-[#98989D]">
+                                  · Обращение: «{formatContactGreeting(contact)}»
+                                </span>
+                              </div>
+                              {contactsList.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPrefsDraft((p) => {
+                                      const remaining = getContactsList(p).filter(
+                                        (item) => item.id !== contact.id
+                                      );
+                                      return applyContactsToDraft(p, remaining);
+                                    });
+                                  }}
+                                  aria-label={`Удалить участника ${formatContactOptionLabel(contact)}`}
+                                  title="Удалить участника"
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/25 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                  Должность
+                                </label>
+                                <input
+                                  type="text"
+                                  value={contact.position}
+                                  onChange={(e) => updateField({ position: e.target.value })}
+                                  placeholder="Напр. Начальник ОМТС"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                  Сценарий писем
+                                </label>
+                                <CustomSelect
+                                  value={contact.rolePreset}
+                                  options={ROLE_PRESET_OPTIONS}
+                                  variant="field"
+                                  ariaLabel="Сценарий писем для участника"
+                                  onChange={(rolePreset) => updateField({ rolePreset })}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                  Фамилия
+                                </label>
+                                <input
+                                  type="text"
+                                  value={contact.lastName}
+                                  onChange={(e) => updateField({ lastName: e.target.value })}
+                                  placeholder="Иванов"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                  Имя
+                                </label>
+                                <input
+                                  type="text"
+                                  value={contact.firstName}
+                                  onChange={(e) => updateField({ firstName: e.target.value })}
+                                  placeholder="Сергей"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                  Отчество
+                                </label>
+                                <input
+                                  type="text"
+                                  value={contact.middleName}
+                                  onChange={(e) => updateField({ middleName: e.target.value })}
+                                  placeholder="Александрович"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      Обращение к снабженцу в письме
-                    </label>
-                    <input
-                      type="text"
-                      value={prefsDraft.supplyGreeting}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({ ...p, supplyGreeting: e.target.value }))
-                      }
-                      placeholder="Антон"
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      Согласующий (в статусе)
-                    </label>
-                    <input
-                      type="text"
-                      value={prefsDraft.directorName}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({ ...p, directorName: e.target.value }))
-                      }
-                      placeholder="Руководитель"
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      Обращение к руководителю в письме
-                    </label>
-                    <input
-                      type="text"
-                      value={prefsDraft.directorGreeting}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({ ...p, directorGreeting: e.target.value }))
-                      }
-                      placeholder="Сергей Александрович"
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -537,7 +721,7 @@ export function SettingsModal({
                 </div>
 
                 <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Ждёт счёт</span>
+                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Жду счёт</span>
                   <input
                     type="number"
                     min={0}
