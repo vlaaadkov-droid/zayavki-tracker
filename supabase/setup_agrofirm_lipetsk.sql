@@ -283,21 +283,21 @@ BEGIN
     WHERE id = v_site_id;
   END IF;
 
-  -- Площадка 3: Птицефабрика Верхняя Казачь
+  -- Площадка 3: Птицефабрика Верхняя-Казачье
   v_site_id := NULL;
   SELECT s.id INTO v_site_id
   FROM public.organization_sites s
   WHERE s.org_id = v_org_id
-    AND (s.name = 'Птицефабрика Верхняя Казачь' OR s.name ILIKE '%Казач%')
-  ORDER BY (s.name = 'Птицефабрика Верхняя Казачь') DESC, s.created_at ASC
+    AND (s.name = 'Птицефабрика Верхняя-Казачье' OR s.name ILIKE '%Казач%')
+  ORDER BY (s.name = 'Птицефабрика Верхняя-Казачье') DESC, s.created_at ASC
   LIMIT 1;
 
   IF v_site_id IS NULL THEN
     INSERT INTO public.organization_sites (org_id, name, code, sort_order, is_archived)
-    VALUES (v_org_id, 'Птицефабрика Верхняя Казачь', 'VK', 3, false);
+    VALUES (v_org_id, 'Птицефабрика Верхняя-Казачье', 'VK', 3, false);
   ELSE
     UPDATE public.organization_sites
-    SET name = 'Птицефабрика Верхняя Казачь',
+    SET name = 'Птицефабрика Верхняя-Казачье',
         code = COALESCE(NULLIF(code, ''), 'VK'),
         sort_order = 3,
         is_archived = false
