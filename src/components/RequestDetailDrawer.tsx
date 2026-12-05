@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
 import { useEffect as useApprovalSyncEffect } from 'react';
-import { Clock as ApprovalClockIcon, RotateCcw as ApprovalResetIcon } from 'lucide-react';
+import { Clock as ApprovalClockIcon, Loader2, RotateCcw as ApprovalResetIcon } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
@@ -48,6 +48,7 @@ import { getSlaInfo } from '../utils/sla';
 import { CustomSelect } from './CustomSelect';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
+import { RequestCommentsSection } from './RequestCommentsSection';
 import { StatusBadge } from './StatusBadge';
 
 interface RequestDetailDrawerProps {
@@ -87,7 +88,8 @@ interface RequestDetailDrawerProps {
   onOpenInvoiceFile: (
     requestId: string,
     invoiceId?: string,
-    storagePath?: string
+    storagePath?: string,
+    ownerId?: string
   ) => Promise<void>;
   onExportExcel: (request: ProcurementRequest) => void;
   onOpenEmailTemplates: (request: ProcurementRequest) => void;
@@ -103,6 +105,14 @@ interface RequestDetailDrawerProps {
     targetType: ApprovalTargetType,
     requestOwnerId?: string | null
   ) => Promise<boolean>;
+  onDirectDecideApproval?: (
+    requestOwnerId: string,
+    requestId: string,
+    decision: 'approved' | 'changes_requested',
+    comment: string
+  ) => Promise<boolean>;
+  commentsRealtimeVersion?: number;
+  onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
   organization?: Organization | null;
   orgSites?: OrganizationSite[];
   orgMembers?: OrganizationMember[];
@@ -196,6 +206,9 @@ export function RequestDetailDrawer({
   isCloudAccount = false,
   latestApproval = null,
   onSendForApproval,
+  onDirectDecideApproval,
+  commentsRealtimeVersion = 0,
+  onNotify,
   organization = null,
   orgSites = [],
   orgMembers = [],
@@ -215,6 +228,8 @@ export function RequestDetailDrawer({
   const [approverTargetInput, setApproverTargetInput] = useState('');
   const [approvalCommentInput, setApprovalCommentInput] = useState('');
   const [isSendingApproval, setIsSendingApproval] = useState(false);
+  const [directApprovalComment, setDirectApprovalComment] = useState('');
+  const [isSubmittingDirectDecision, setIsSubmittingDirectDecision] = useState(false);
   const [isAssigningBuyer, setIsAssigningBuyer] = useState(false);
 
   const allContacts = getContactsList(workspacePrefs);
@@ -263,6 +278,8 @@ export function RequestDetailDrawer({
   useApprovalSyncEffect(() => {
     setIsApprovalFormOpen(false);
     setApprovalCommentInput('');
+    setDirectApprovalComment('');
+    setIsSubmittingDirectDecision(false);
     const list = getContactsList(workspacePrefs);
     const director =
       list.find((c) => c.id === workspacePrefs.directorContactId) ??
@@ -505,6 +522,12 @@ export function RequestDetailDrawer({
 
   const receivedCount = request.items.filter((i) => i.received).length;
   const allReceived = request.items.length > 0 && receivedCount === request.items.length;
+
+  const canDirectApproveInCard =
+    isCloudAccount &&
+    Boolean(request.orgId && onDirectDecideApproval) &&
+    (currentUserRole === 'director' || currentUserRole === 'admin') &&
+    (request.status === 'waiting_approval' || latestApproval?.status === 'pending');
 
   const quickNext = getQuickNextStatusAction(request.status);
   const slaInfo = getSlaInfo(
@@ -977,6 +1000,91 @@ export function RequestDetailDrawer({
             )}
           </section>
 
+          {/* Прямое согласование руководителем/админом внутри карточки */}
+          {canDirectApproveInCard && onDirectDecideApproval && (
+            <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/[0.04] p-4 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Требуется решение руководителя
+                  </h3>
+                </div>
+                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold text-[#1C1C1E] tabular-nums dark:bg-white/[0.12] dark:text-[#F5F5F7]">
+                  {invoiceTotalAmount > 0
+                    ? `По счёту: ${formatCurrency(invoiceTotalAmount)}`
+                    : `План: ${formatCurrency(itemsTotal)}`}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto] sm:items-center">
+                <input
+                  type="text"
+                  value={directApprovalComment}
+                  onChange={(e) => setDirectApprovalComment(e.target.value)}
+                  disabled={isSubmittingDirectDecision}
+                  placeholder="Комментарий к решению (необязательно для согласования)"
+                  className={FIELD_INPUT_CLASS}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isSubmittingDirectDecision}
+                    onClick={async () => {
+                      const ownerId = request.ownerId || currentUserId;
+                      if (!ownerId) return;
+                      setIsSubmittingDirectDecision(true);
+                      try {
+                        const ok = await onDirectDecideApproval(
+                          ownerId,
+                          request.id,
+                          'approved',
+                          directApprovalComment
+                        );
+                        if (ok) setDirectApprovalComment('');
+                      } finally {
+                        setIsSubmittingDirectDecision(false);
+                      }
+                    }}
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] disabled:opacity-50 dark:bg-[#30D158] dark:text-[#0B1C0E]"
+                  >
+                    {isSubmittingDirectDecision ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Согласовать оплату</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSubmittingDirectDecision}
+                    onClick={async () => {
+                      const ownerId = request.ownerId || currentUserId;
+                      if (!ownerId) return;
+                      setIsSubmittingDirectDecision(true);
+                      try {
+                        const ok = await onDirectDecideApproval(
+                          ownerId,
+                          request.id,
+                          'changes_requested',
+                          directApprovalComment
+                        );
+                        if (ok) setDirectApprovalComment('');
+                      } finally {
+                        setIsSubmittingDirectDecision(false);
+                      }
+                    }}
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3.5 text-xs font-semibold text-[#C41E14] transition hover:bg-[#FF3B30]/16 disabled:opacity-50 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                  >
+                    <ApprovalResetIcon className="h-3.5 w-3.5" />
+                    <span>На доработку</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Панель отправки на согласование руководителю */}
           {isApprovalFormOpen && onSendForApproval && (
             <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/20 p-4 dark:border-[#0A84FF]/30">
@@ -1404,7 +1512,12 @@ export function RequestDetailDrawer({
                             <button
                               type="button"
                               onClick={() =>
-                                void onOpenInvoiceFile(request.id, inv.id, inv.storagePath)
+                                void onOpenInvoiceFile(
+                                  request.id,
+                                  inv.id,
+                                  inv.storagePath,
+                                  request.ownerId
+                                )
                               }
                               className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                             >
@@ -1707,28 +1820,23 @@ export function RequestDetailDrawer({
                 Создано: {formatDate(request.createdAt)} · Статус от {formatDate(request.statusUpdatedAt)}
               </div>
             </div>
-
-            <div className="space-y-1.5 md:col-span-2">
-              <label
-                htmlFor="req-notes"
-                className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
-              >
-                Примечание / комментарии
-              </label>
-              <textarea
-                id="req-notes"
-                rows={2}
-                value={notesDraft}
-                onChange={(e) => {
-                  setNotesDraft(e.target.value);
-                  scheduleMetaSave();
-                }}
-                onBlur={flushMetaDraft}
-                placeholder="Срочность, условия доставки, комментарии снабженца или цеха…"
-                className={`${FIELD_INPUT_CLASS} resize-y leading-relaxed`}
-              />
-            </div>
           </section>
+
+          {/* Живая лента комментариев и событий */}
+          <RequestCommentsSection
+            requestId={request.id}
+            requestOwnerId={request.ownerId}
+            currentUserId={currentUserId}
+            isCloudAccount={isCloudAccount}
+            legacyNotes={notesDraft}
+            onChangeLegacyNotes={(val) => {
+              setNotesDraft(val);
+              scheduleMetaSave();
+            }}
+            onBlurLegacyNotes={flushMetaDraft}
+            realtimeVersion={commentsRealtimeVersion}
+            onNotify={onNotify}
+          />
 
           {/* Позиции заявки */}
           <section className="space-y-3">

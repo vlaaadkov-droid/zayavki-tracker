@@ -52,7 +52,8 @@ export function buildUserExcelStoragePath(
 
 export async function saveExcelSourceFile(
   requestId: string,
-  file: File
+  file: File,
+  ownerId?: string
 ): Promise<string | undefined> {
   if (!supabaseClient) return undefined;
 
@@ -68,8 +69,9 @@ export async function saveExcelSourceFile(
 
   const userId = await getCurrentUserId();
   if (!userId) return undefined;
+  const targetOwnerId = ownerId || userId;
 
-  const objectPath = buildUserExcelStoragePath(userId, requestId, file.name);
+  const objectPath = buildUserExcelStoragePath(targetOwnerId, requestId, file.name);
   const { error } = await supabaseClient.storage
     .from(SUPABASE_BUCKET)
     .upload(objectPath, file, {
@@ -87,17 +89,19 @@ export async function saveExcelSourceFile(
 
 export async function deleteExcelSourceFile(
   requestId: string,
-  explicitStoragePath?: string
+  explicitStoragePath?: string,
+  ownerId?: string
 ): Promise<void> {
   if (!supabaseClient) return;
   const userId = await getCurrentUserId();
   if (!userId) return;
+  const targetOwnerId = ownerId || userId;
   const paths = new Set<string>();
-  if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
-    paths.add(explicitStoragePath);
+  if (explicitStoragePath?.trim()) {
+    paths.add(explicitStoragePath.trim());
   }
-  paths.add(buildUserExcelStoragePath(userId, requestId, 'source.xlsx'));
-  paths.add(buildUserExcelStoragePath(userId, requestId, 'source.xls'));
+  paths.add(buildUserExcelStoragePath(targetOwnerId, requestId, 'source.xlsx'));
+  paths.add(buildUserExcelStoragePath(targetOwnerId, requestId, 'source.xls'));
   await supabaseClient.storage.from(SUPABASE_BUCKET).remove(Array.from(paths));
 }
 
@@ -271,7 +275,8 @@ export async function getInvoiceFile(
 export async function deleteInvoiceFile(
   requestId: string,
   invoiceId?: string,
-  explicitStoragePath?: string
+  explicitStoragePath?: string,
+  ownerId?: string
 ): Promise<void> {
   const userId = supabaseClient ? await getCurrentUserId() : null;
   const scope = userId ?? (supabaseClient ? null : 'local');
@@ -292,12 +297,13 @@ export async function deleteInvoiceFile(
 
   if (supabaseClient) {
     if (!userId) return;
+    const targetOwnerId = ownerId || userId;
 
     const paths = new Set<string>();
-    if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
-      paths.add(explicitStoragePath);
+    if (explicitStoragePath?.trim()) {
+      paths.add(explicitStoragePath.trim());
     }
-    paths.add(buildUserInvoiceStoragePath(userId, requestId, invoiceId));
+    paths.add(buildUserInvoiceStoragePath(targetOwnerId, requestId, invoiceId));
     await supabaseClient.storage.from(SUPABASE_BUCKET).remove(Array.from(paths));
   }
 }
@@ -316,7 +322,8 @@ function navigateOpenedTab(previewTab: Window | null, targetUrl: string): void {
 export async function openInvoiceFileInNewTab(
   requestId: string,
   invoiceId?: string,
-  explicitStoragePath?: string
+  explicitStoragePath?: string,
+  ownerId?: string
 ): Promise<boolean> {
   // Синхронное открытие пустой вкладки до await: защита от блокировки popup в Safari на iPhone и Chrome на Android
   const previewTab =
@@ -329,14 +336,15 @@ export async function openInvoiceFileInNewTab(
     if (supabaseClient) {
       const userId = await getCurrentUserId();
       if (userId) {
+        const targetOwnerId = ownerId || userId;
         const candidates = new Set<string>();
-        if (explicitStoragePath && explicitStoragePath.startsWith(`${userId}/`)) {
-          candidates.add(explicitStoragePath);
+        if (explicitStoragePath?.trim()) {
+          candidates.add(explicitStoragePath.trim());
         }
         if (invoiceId) {
-          candidates.add(buildUserInvoiceStoragePath(userId, requestId, invoiceId));
+          candidates.add(buildUserInvoiceStoragePath(targetOwnerId, requestId, invoiceId));
         }
-        candidates.add(buildUserInvoiceStoragePath(userId, requestId));
+        candidates.add(buildUserInvoiceStoragePath(targetOwnerId, requestId));
 
         for (const objectPath of candidates) {
           const { data, error } = await supabaseClient.storage

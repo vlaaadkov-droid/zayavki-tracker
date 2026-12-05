@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   claimPendingApprovals,
+  decideOrgRequestDirectly,
   decideRequestApproval,
   fetchIncomingApprovals,
   fetchNotifications,
@@ -170,7 +171,7 @@ export function useApprovalsAndNotifications({
     ) => {
       try {
         await decideRequestApproval(approvalId, decision, comment);
-        await refreshAll();
+        await Promise.all([refreshAll(), onRequestsChanged?.()]);
         onShowToast(
           decision === 'approved'
             ? 'Заявка согласована — автору отправлено уведомление'
@@ -186,7 +187,35 @@ export function useApprovalsAndNotifications({
         return false;
       }
     },
-    [onShowToast, refreshAll]
+    [onRequestsChanged, onShowToast, refreshAll]
+  );
+
+  const handleDirectDecideApproval = useCallback(
+    async (
+      requestOwnerId: string,
+      requestId: string,
+      decision: 'approved' | 'changes_requested',
+      comment: string
+    ) => {
+      try {
+        await decideOrgRequestDirectly(requestOwnerId, requestId, decision, comment);
+        await Promise.all([refreshAll(), onRequestsChanged?.()]);
+        onShowToast(
+          decision === 'approved'
+            ? 'Заявка согласована — уведомление отправлено коллегам'
+            : 'Заявка возвращена на доработку',
+          'success'
+        );
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось зафиксировать решение',
+          'error'
+        );
+        return false;
+      }
+    },
+    [onRequestsChanged, onShowToast, refreshAll]
   );
 
   const handleMarkNotificationRead = useCallback(async (notificationId: string) => {
@@ -240,6 +269,7 @@ export function useApprovalsAndNotifications({
     refreshApprovalsAndNotifications: refreshAll,
     handleSendForApproval,
     handleDecideApproval,
+    handleDirectDecideApproval,
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
     handleTogglePush,

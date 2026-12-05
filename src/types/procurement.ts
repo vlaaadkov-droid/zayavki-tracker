@@ -169,6 +169,7 @@ export type AppView = 'requests' | 'approvals' | 'catalog' | 'company';
 
 export interface CatalogItem {
   id: string;
+  orgId?: string | null;
   dedupeKey: string;
   category: string;
   name: string;
@@ -235,6 +236,19 @@ export interface AppNotification {
   title: string;
   body: string;
   readAt?: string | null;
+  createdAt: string;
+}
+
+export interface RequestComment {
+  id: string;
+  requestOwnerId: string;
+  requestId: string;
+  orgId?: string | null;
+  authorId: string;
+  authorName: string;
+  authorRole?: string;
+  kind: 'comment' | 'system';
+  body: string;
   createdAt: string;
 }
 

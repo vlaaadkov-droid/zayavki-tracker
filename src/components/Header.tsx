@@ -39,6 +39,7 @@ export function Header({
   catalogCount,
   pendingApprovalsCount,
   organizationName,
+  orgRole,
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -56,6 +57,12 @@ export function Header({
   onOpenQuickDraft,
   onOpenWelcome,
 }: HeaderProps) {
+  const showApprovalsTab =
+    !organizationName ||
+    orgRole === 'director' ||
+    orgRole === 'admin' ||
+    pendingApprovalsCount > 0;
+
   const viewSwitcher = (
     <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
       <button
@@ -69,22 +76,24 @@ export function Header({
       >
         <span>Заявки</span>
       </button>
-      <button
-        type="button"
-        onClick={() => onChangeView('approvals')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
-          activeView === 'approvals'
-            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
-        }`}
-      >
-        <span>Согласование</span>
-        {pendingApprovalsCount > 0 && (
-          <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
-            {pendingApprovalsCount}
-          </span>
-        )}
-      </button>
+      {showApprovalsTab && (
+        <button
+          type="button"
+          onClick={() => onChangeView('approvals')}
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+            activeView === 'approvals'
+              ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+              : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+          }`}
+        >
+          <span>Согласование</span>
+          {pendingApprovalsCount > 0 && (
+            <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
+              {pendingApprovalsCount}
+            </span>
+          )}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onChangeView('catalog')}

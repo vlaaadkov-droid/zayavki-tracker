@@ -97,7 +97,6 @@ export async function fetchOutgoingApprovals(
   const { data, error } = await client
     .from('request_approvals')
     .select('*')
-    .eq('owner_id', userId)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -258,6 +257,55 @@ export async function decideRequestApproval(
   return {
     approvalId: payload.approvalId ?? approvalId,
     notificationId: payload.notificationId ?? null,
+    requestTitle: payload.requestTitle,
+    decision: payload.decision ?? decision,
+  };
+}
+
+export async function decideOrgRequestDirectly(
+  requestOwnerId: string,
+  requestId: string,
+  decision: 'approved' | 'changes_requested',
+  comment = '',
+  client: SupabaseClient | null = supabaseClient
+): Promise<{
+  approvalId: string;
+  notificationIds: string[];
+  requestTitle?: string;
+  decision: 'approved' | 'changes_requested';
+}> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+
+  const { data, error } = await client.rpc('decide_org_request_directly', {
+    p_request_owner_id: requestOwnerId,
+    p_request_id: requestId,
+    p_decision: decision,
+    p_comment: comment.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Не удалось сохранить решение руководителя');
+  }
+
+  const payload = (data ?? {}) as {
+    approvalId?: string;
+    notificationIds?: string[];
+    requestTitle?: string;
+    decision?: 'approved' | 'changes_requested';
+  };
+
+  const notifIds = Array.isArray(payload.notificationIds)
+    ? payload.notificationIds.filter(Boolean)
+    : [];
+  for (const id of notifIds) {
+    void triggerPushForNotification(id);
+  }
+
+  return {
+    approvalId: payload.approvalId ?? '',
+    notificationIds: notifIds,
     requestTitle: payload.requestTitle,
     decision: payload.decision ?? decision,
   };

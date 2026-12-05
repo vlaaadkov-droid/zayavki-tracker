@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { InspectedWorkbook } from '../services/excelParser';
+import type { InspectedWorkbook, ParsedExcelResult } from '../services/excelParser';
+import { notifyOrgRequestEvent } from '../services/commentService';
 import {
   deleteExcelSourceFile,
   deleteInvoiceFile,
   openInvoiceFileInNewTab,
-  openSharedStorageFile,
   saveExcelSourceFile,
   saveInvoiceFile,
 } from '../services/invoiceFileStore';
+import { getCurrentUserId } from '../services/supabaseClient';
 import {
   applyItemReceiptToggle,
   applyItemReceivedQuantity,
@@ -43,6 +44,22 @@ interface UseRequestsOptions {
   onReloadAll: () => Promise<void>;
 }
 
+export interface PendingExcelImport {
+  parsed: ParsedExcelResult;
+  fileName: string;
+  file: File | null;
+}
+
+export interface ConfirmExcelImportOptions {
+  title: string;
+  siteId?: string | null;
+  urgency: RequestUrgency;
+  assignedBuyerId?: string | null;
+  assignedBuyerName?: string;
+  openEmailAfter?: boolean;
+  onOpenEmailAfter?: (request: ProcurementRequest) => void;
+}
+
 export function useRequests({
   onShowToast,
   onUpsertCatalogFromItems,
@@ -66,6 +83,7 @@ export function useRequests({
     text: string;
   } | null>(null);
   const [inspectedWorkbook, setInspectedWorkbook] = useState<InspectedWorkbook | null>(null);
+  const [pendingExcelImport, setPendingExcelImport] = useState<PendingExcelImport | null>(null);
 
   // Ревизии для защиты от race condition при быстром наборе текста в полях заявки
   const metaRevisionRef = useRef<Map<string, number>>(new Map());
@@ -94,6 +112,19 @@ export function useRequests({
       setIsLoadingRequests(false);
     }
   }, [onShowToast]);
+
+  const loadRequestsSilent = useCallback(async () => {
+    try {
+      const result = await storageService.getAllWithMeta();
+      setRequests(result.requests);
+      setOfflineRequestsInfo({
+        active: result.fromOfflineCache,
+        cachedAt: result.cachedAt,
+      });
+    } catch {
+      // Тихое фоновое обновление не должно мешать работе пользователя
+    }
+  }, []);
 
   const resetRequestsState = useCallback(() => {
     setRequests([]);
@@ -210,6 +241,21 @@ export function useRequests({
           setInvoicePromptRequestId(request.id);
         }
 
+        if (request.orgId) {
+          const ownerId = request.ownerId ?? (await getCurrentUserId()) ?? '';
+          const invParts: string[] = [];
+          if (nextInvoice.number) invParts.push(`№ ${nextInvoice.number}`);
+          if (nextInvoice.amount !== undefined) invParts.push(formatCurrency(nextInvoice.amount));
+          if (ownerId) {
+            void notifyOrgRequestEvent(
+              ownerId,
+              request.id,
+              'invoice_uploaded',
+              invParts.join(' на ') || file.name
+            );
+          }
+        }
+
         if (!parsed.hasTextLayer) {
           setInvoiceParseWarning({
             requestId: request.id,
@@ -283,7 +329,12 @@ export function useRequests({
       const current = request.invoices ?? [];
       const target = current.find((inv) => inv.id === invoiceId);
       if (target) {
-        await deleteInvoiceFile(request.id, target.id, target.storagePath).catch(() => {});
+        await deleteInvoiceFile(
+          request.id,
+          target.id,
+          target.storagePath,
+          request.ownerId
+        ).catch(() => {});
       }
       const nextInvoices = current.filter((inv) => inv.id !== invoiceId);
       await handleSyncRequestInvoices(request, nextInvoices);
@@ -294,8 +345,20 @@ export function useRequests({
   );
 
   const handleOpenInvoiceFile = useCallback(
-    async (requestId: string, invoiceId?: string, storagePath?: string) => {
-      const opened = await openInvoiceFileInNewTab(requestId, invoiceId, storagePath);
+    async (
+      requestId: string,
+      invoiceId?: string,
+      storagePath?: string,
+      ownerId?: string
+    ) => {
+      const resolvedOwnerId =
+        ownerId ?? requests.find((r) => r.id === requestId)?.ownerId;
+      const opened = await openInvoiceFileInNewTab(
+        requestId,
+        invoiceId,
+        storagePath,
+        resolvedOwnerId
+      );
       if (!opened) {
         onShowToast(
           'PDF не найден (возможно, был загружен в другом браузере без облака) — прикрепите файл заново',
@@ -303,7 +366,7 @@ export function useRequests({
         );
       }
     },
-    [onShowToast]
+    [onShowToast, requests]
   );
 
   const handleChangeStatus = useCallback(
@@ -372,13 +435,13 @@ export function useRequests({
       try {
         const target = requests.find((r) => r.id === id);
         await storageService.delete(id, target?.ownerId);
-        await deleteInvoiceFile(id);
+        await deleteInvoiceFile(id, undefined, undefined, target?.ownerId);
         if (target?.excelStoragePath) {
-          await deleteExcelSourceFile(id, target.excelStoragePath).catch(() => {});
+          await deleteExcelSourceFile(id, target.excelStoragePath, target?.ownerId).catch(() => {});
         }
         if (target?.invoices) {
           for (const inv of target.invoices) {
-            await deleteInvoiceFile(id, inv.id, inv.storagePath).catch(() => {});
+            await deleteInvoiceFile(id, inv.id, inv.storagePath, target?.ownerId).catch(() => {});
           }
         }
         setRequests((prev) => prev.filter((r) => r.id !== id));
@@ -396,24 +459,63 @@ export function useRequests({
       try {
         const { parseExcelSheet } = await import('../services/excelParser');
         const parsed = parseExcelSheet(inspected.workbook, sheetName, inspected.fileName);
+        const sourceFile = pendingExcelFileRef.current;
+        pendingExcelFileRef.current = null;
+        setInspectedWorkbook(null);
+        setPendingExcelImport({
+          parsed,
+          fileName: inspected.fileName,
+          file: sourceFile,
+        });
+      } catch (err) {
+        pendingExcelFileRef.current = null;
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось разобрать Excel-файл',
+          'error'
+        );
+      }
+    },
+    [onShowToast]
+  );
+
+  const cancelPendingExcelImport = useCallback(() => {
+    setPendingExcelImport(null);
+  }, []);
+
+  const confirmExcelImport = useCallback(
+    async (options: ConfirmExcelImportOptions): Promise<ProcurementRequest | null> => {
+      if (!pendingExcelImport) return null;
+      const { parsed, fileName, file } = pendingExcelImport;
+      try {
         const created = await storageService.create({
-          title: parsed.title,
+          title: options.title.trim() || parsed.title,
           status: 'waiting_invoice',
           totalAmount: parsed.totalAmount,
-          excelFileName: inspected.fileName,
+          excelFileName: fileName,
+          siteId: options.siteId,
+          urgency: options.urgency,
+          ...(options.assignedBuyerId
+            ? {
+                assignedBuyerId: options.assignedBuyerId,
+                assignedBuyerName: options.assignedBuyerName ?? '',
+              }
+            : {}),
           notes: '',
           items: parsed.items,
         });
+
         let finalCreated = created;
-        const sourceFile = pendingExcelFileRef.current;
-        pendingExcelFileRef.current = null;
-        if (sourceFile) {
+        if (file) {
           try {
-            const storagePath = await saveExcelSourceFile(created.id, sourceFile);
+            const storagePath = await saveExcelSourceFile(
+              created.id,
+              file,
+              created.ownerId
+            );
             if (storagePath) {
               finalCreated = await storageService.updateMeta({
                 ...created,
-                excelFileName: sourceFile.name,
+                excelFileName: file.name,
                 excelStoragePath: storagePath,
               });
             }
@@ -426,22 +528,41 @@ export function useRequests({
             );
           }
         }
+
         await onUpsertCatalogFromItems(parsed.items, finalCreated.createdAt);
         setRequests((prev) => [finalCreated, ...prev]);
         setSelectedId(finalCreated.id);
-        setInspectedWorkbook(null);
+        setPendingExcelImport(null);
         onAfterExcelImport?.();
+
+        if (finalCreated.orgId && finalCreated.ownerId) {
+          const details = `${finalCreated.items.length} поз. · ${formatCurrency(finalCreated.totalAmount)}`;
+          void notifyOrgRequestEvent(
+            finalCreated.ownerId,
+            finalCreated.id,
+            'request_created',
+            details
+          );
+        }
+
         onShowToast(
-          `Импортирована заявка ${finalCreated.id} (${finalCreated.items.length} поз., база пополнена)`
+          `Импортирована заявка ${finalCreated.id} (${finalCreated.items.length} поз., каталог обновлён)`
         );
+
+        if (options.openEmailAfter && options.onOpenEmailAfter) {
+          options.onOpenEmailAfter(finalCreated);
+        }
+
+        return finalCreated;
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось разобрать Excel-файл',
+          err instanceof Error ? err.message : 'Не удалось создать заявку из Excel',
           'error'
         );
+        return null;
       }
     },
-    [onAfterExcelImport, onShowToast, onUpsertCatalogFromItems]
+    [onAfterExcelImport, onShowToast, onUpsertCatalogFromItems, pendingExcelImport]
   );
 
   const handleExcelFile = useCallback(
@@ -564,7 +685,12 @@ export function useRequests({
     async (request: ProcurementRequest) => {
       try {
         if (request.excelStoragePath) {
-          const opened = await openSharedStorageFile(request.excelStoragePath);
+          const opened = await openInvoiceFileInNewTab(
+            request.id,
+            undefined,
+            request.excelStoragePath,
+            request.ownerId
+          );
           if (opened) {
             onShowToast(`Открыт исходный файл ${request.excelFileName || 'Excel'}`);
             return;
@@ -658,8 +784,12 @@ export function useRequests({
     setInvoiceParseWarning,
     inspectedWorkbook,
     setInspectedWorkbook,
+    pendingExcelImport,
+    cancelPendingExcelImport,
+    confirmExcelImport,
     localBackupCount,
     loadRequests,
+    loadRequestsSilent,
     resetRequestsState,
     handleUpdateRequestMeta,
     handleUpdateRequest,

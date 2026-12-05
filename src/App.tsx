@@ -8,6 +8,7 @@ import { CustomSelect } from './components/CustomSelect';
 import { DashboardCards } from './components/DashboardCards';
 import { EmailTemplatesModal } from './components/EmailTemplatesModal';
 import { ExcelDropZone } from './components/ExcelDropZone';
+import { ExcelImportConfirmModal } from './components/ExcelImportConfirmModal';
 import { FilterBar, type BuyerQueueFilter } from './components/FilterBar';
 import { Header } from './components/Header';
 import { ItemEditModal } from './components/ItemEditModal';
@@ -27,7 +28,7 @@ import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
 import { openSharedStorageFile } from './services/invoiceFileStore';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
 import { setActiveOrgContext, storageService } from './services/storageService';
 import type {
   AppView,
@@ -76,6 +77,7 @@ export function App() {
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
   const [emailModalRequest, setEmailModalRequest] = useState<ProcurementRequest | null>(null);
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
+  const [commentsRealtimeVersion, setCommentsRealtimeVersion] = useState(0);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -194,8 +196,12 @@ export function App() {
     setInvoiceParseWarning,
     inspectedWorkbook,
     setInspectedWorkbook,
+    pendingExcelImport,
+    cancelPendingExcelImport,
+    confirmExcelImport,
     localBackupCount,
     loadRequests,
+    loadRequestsSilent,
     resetRequestsState,
     handleUpdateRequest,
     handleUpdateRequestMeta,
@@ -234,8 +240,8 @@ export function App() {
   }, [loadCatalog, loadRequests]);
 
   const handleReloadRequestsOnly = useCallback(async () => {
-    await loadRequests();
-  }, [loadRequests]);
+    await Promise.all([loadRequests(), loadCatalog()]);
+  }, [loadCatalog, loadRequests]);
 
   const {
     outgoingApprovals,
@@ -251,6 +257,7 @@ export function App() {
     refreshApprovalsAndNotifications,
     handleSendForApproval,
     handleDecideApproval,
+    handleDirectDecideApproval,
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
     handleTogglePush,
@@ -320,9 +327,77 @@ export function App() {
   const latestSelectedApproval = useMemo(() => {
     if (!selectedRequest) return null;
     return (
-      outgoingApprovals.find((item) => item.requestId === selectedRequest.id) ?? null
+      outgoingApprovals.find(
+        (item) =>
+          item.requestId === selectedRequest.id &&
+          (!selectedRequest.ownerId || item.ownerId === selectedRequest.ownerId)
+      ) ?? null
     );
   }, [outgoingApprovals, selectedRequest]);
+
+  const canShowApprovalsTab =
+    !organization ||
+    membership?.role === 'director' ||
+    membership?.role === 'admin' ||
+    pendingIncomingCount > 0;
+
+  useEffect(() => {
+    if (activeView === 'approvals' && !canShowApprovalsTab) {
+      setActiveView('requests');
+    }
+  }, [activeView, canShowApprovalsTab]);
+
+  // Автосинхронизация заявок, счетов и комментариев в реальном времени между участниками компании
+  useEffect(() => {
+    if (!authUser?.id || !isSupabaseConfigured || !supabaseClient) return;
+    const client = supabaseClient;
+    let debounceTimer: number | null = null;
+    const scheduleRefresh = () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        void loadRequestsSilent();
+        void refreshApprovalsAndNotifications();
+      }, 600);
+    };
+
+    const channel = client
+      .channel(`team-sync-${authUser.id}-${organization?.id ?? 'personal'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, scheduleRefresh)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'request_invoices' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'request_comments' },
+        () => {
+          setCommentsRealtimeVersion((v) => v + 1);
+          scheduleRefresh();
+        }
+      )
+      .subscribe();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadRequestsSilent();
+      }
+    }, 30_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void loadRequestsSilent();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      void client.removeChannel(channel);
+    };
+  }, [authUser?.id, loadRequestsSilent, organization?.id, refreshApprovalsAndNotifications]);
 
   const handleOpenNotificationTarget = useCallback(
     (notification: { type: string; requestId: string }) => {
@@ -680,13 +755,15 @@ export function App() {
                       >
                         Создать заявку вручную
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleLoadDemoData()}
-                        className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-                      >
-                        Загрузить демо-данные
-                      </button>
+                      {!organization && (
+                        <button
+                          type="button"
+                          onClick={() => void handleLoadDemoData()}
+                          className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                        >
+                          Загрузить демо-данные
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <button
@@ -823,6 +900,9 @@ export function App() {
           isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
           latestApproval={latestSelectedApproval}
           onSendForApproval={handleSendForApproval}
+          onDirectDecideApproval={handleDirectDecideApproval}
+          commentsRealtimeVersion={commentsRealtimeVersion}
+          onNotify={showToast}
           organization={organization}
           orgSites={sites}
           orgMembers={members}
@@ -839,6 +919,21 @@ export function App() {
             }
           }}
           onClose={() => setInspectedWorkbook(null)}
+        />
+
+        <ExcelImportConfirmModal
+          pendingImport={pendingExcelImport}
+          sites={sites}
+          members={members}
+          defaultSiteId={membership?.siteId ?? null}
+          isInOrganization={Boolean(organization)}
+          onConfirm={async (options) => {
+            await confirmExcelImport({
+              ...options,
+              onOpenEmailAfter: (req) => setEmailModalRequest(req),
+            });
+          }}
+          onClose={cancelPendingExcelImport}
         />
 
         <QuickDraftModal
@@ -883,6 +978,7 @@ export function App() {
           localBackupCount={localBackupCount}
           userEmail={authUser?.email ?? null}
           userLoginId={userLoginId}
+          isInOrganization={Boolean(organization)}
           workspacePrefs={workspacePrefs}
           onSignOut={handleSignOut}
           onSaveLoginId={async (nextLoginId) => {

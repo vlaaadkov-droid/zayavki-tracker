@@ -13,7 +13,6 @@ import {
   LogOut,
   Pencil,
   Plus,
-  Send,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -100,6 +99,7 @@ interface SettingsModalProps {
   localBackupCount: number;
   userEmail?: string | null;
   userLoginId?: string | null;
+  isInOrganization?: boolean;
   workspacePrefs?: WorkspacePreferences;
   onSignOut?: () => Promise<void>;
   onSaveLoginId?: (loginId: string) => Promise<boolean>;
@@ -122,6 +122,7 @@ export function SettingsModal({
   localBackupCount,
   userEmail,
   userLoginId,
+  isInOrganization = false,
   workspacePrefs,
   onSignOut,
   onSaveLoginId,
@@ -597,7 +598,18 @@ export function SettingsModal({
             </>
           ) : activeTab === 'profile' ? (
             <>
-              {(() => {
+              {isInOrganization ? (
+                <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-1.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Сотрудники и роли компании
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                    Участники, должности, площадки и роли компании управляются во вкладке{' '}
+                    <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Компания»</strong> —
+                    дублировать список контактов здесь больше не нужно.
+                  </p>
+                </div>
+              ) : (() => {
                 const contactsList = getContactsList(prefsDraft);
                 const contactSelectOptions = contactsList.map((c) => ({
                   value: c.id,
@@ -935,50 +947,6 @@ export function SettingsModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    <Send className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                    <span>Утренний дайджест в Telegram (08:30 пн–пт)</span>
-                  </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    <input
-                      type="checkbox"
-                      checked={prefsDraft.telegramDigestEnabled}
-                      onChange={(e) =>
-                        setPrefsDraft((p) => ({
-                          ...p,
-                          telegramDigestEnabled: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 rounded accent-[#0062CC]"
-                    />
-                    <span>Включён</span>
-                  </label>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                    Telegram Chat ID (можно узнать у @userinfobot)
-                  </label>
-                  <input
-                    type="text"
-                    value={prefsDraft.telegramChatId}
-                    onChange={(e) =>
-                      setPrefsDraft((p) => ({ ...p, telegramChatId: e.target.value }))
-                    }
-                    placeholder="Напр. 123456789"
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                </div>
-
-                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  Для автоотправки через GitHub Actions добавьте секреты{' '}
-                  <code className="font-mono">TELEGRAM_BOT_TOKEN</code> и{' '}
-                  <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> в настройках репозитория.
-                </p>
-              </div>
-
               <button
                 type="button"
                 onClick={handleSaveWorkspacePrefs}
@@ -1059,23 +1027,25 @@ export function SettingsModal({
                 />
               </div>
 
-              <button
-                type="button"
-                disabled={storageBusy}
-                onClick={async () => {
-                  setStorageBusy(true);
-                  try {
-                    await onLoadDemoData();
-                    onClose();
-                  } finally {
-                    setStorageBusy(false);
-                  }
-                }}
-                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-slate-900/20 px-3 py-2 font-medium leading-none text-[#6E6E73] hover:border-[#0062CC] hover:text-[#0062CC] dark:border-white/20 dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:text-[#0A84FF]"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Добавить 4 демо-заявки для проверки интерфейса</span>
-              </button>
+              {!isInOrganization && (
+                <button
+                  type="button"
+                  disabled={storageBusy}
+                  onClick={async () => {
+                    setStorageBusy(true);
+                    try {
+                      await onLoadDemoData();
+                      onClose();
+                    } finally {
+                      setStorageBusy(false);
+                    }
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-slate-900/20 px-3 py-2 font-medium leading-none text-[#6E6E73] hover:border-[#0062CC] hover:text-[#0062CC] dark:border-white/20 dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:text-[#0A84FF]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Добавить 4 демо-заявки для проверки интерфейса</span>
+                </button>
+              )}
 
               <p className="text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                 JSON-бэкап содержит только заявки и позиции — API-ключ ИИ в него не включается.

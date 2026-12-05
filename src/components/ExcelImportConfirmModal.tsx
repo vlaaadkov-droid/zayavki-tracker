@@ -1,0 +1,237 @@
+import { useEffect, useState } from 'react';
+import { FileSpreadsheet, Loader2, Mail, X } from 'lucide-react';
+import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
+import type { ConfirmExcelImportOptions, PendingExcelImport } from '../hooks/useRequests';
+import type { OrganizationMember, OrganizationSite, RequestUrgency } from '../types/procurement';
+import { formatCurrency } from '../utils/formatters';
+import { CustomSelect } from './CustomSelect';
+
+interface ExcelImportConfirmModalProps {
+  pendingImport: PendingExcelImport | null;
+  sites: OrganizationSite[];
+  members: OrganizationMember[];
+  defaultSiteId?: string | null;
+  isInOrganization: boolean;
+  onConfirm: (options: ConfirmExcelImportOptions) => Promise<void>;
+  onClose: () => void;
+}
+
+const INPUT_CLASS =
+  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+
+export function ExcelImportConfirmModal({
+  pendingImport,
+  sites,
+  members,
+  defaultSiteId = null,
+  isInOrganization,
+  onConfirm,
+  onClose,
+}: ExcelImportConfirmModalProps) {
+  const activeSites = sites.filter((s) => !s.isArchived);
+  const buyerMembers = members.filter(
+    (m) => m.isActive && (m.role === 'buyer' || m.role === 'admin')
+  );
+  const defaultBuyer =
+    members.find((m) => m.isActive && m.role === 'buyer') ?? buyerMembers[0] ?? null;
+
+  const [title, setTitle] = useState('');
+  const [siteId, setSiteId] = useState<string>('none');
+  const [urgency, setUrgency] = useState<RequestUrgency>('normal');
+  const [buyerId, setBuyerId] = useState<string>('none');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!pendingImport) return;
+    setTitle(pendingImport.parsed.title);
+    setSiteId(defaultSiteId || activeSites[0]?.id || 'none');
+    setUrgency('normal');
+    setBuyerId(defaultBuyer?.userId || 'none');
+    setIsSaving(false);
+  }, [pendingImport]);
+
+  if (!pendingImport) return null;
+
+  const selectedBuyer = buyerMembers.find((b) => b.userId === buyerId) ?? null;
+  const buyerDisplayName = selectedBuyer
+    ? selectedBuyer.fullName ||
+      (selectedBuyer.loginId ? `@${selectedBuyer.loginId}` : selectedBuyer.email) ||
+      'Снабженец'
+    : '';
+
+  const handleSubmit = async (openEmailAfter: boolean) => {
+    if (isSaving || !title.trim()) return;
+    setIsSaving(true);
+    try {
+      await onConfirm({
+        title: title.trim(),
+        siteId: isInOrganization ? (siteId === 'none' ? null : siteId) : undefined,
+        urgency,
+        assignedBuyerId: isInOrganization ? (buyerId === 'none' ? null : buyerId) : undefined,
+        assignedBuyerName: buyerDisplayName,
+        openEmailAfter,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSaving) onClose();
+      }}
+      className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
+    >
+      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#248A3D] dark:text-[#30D158]" />
+            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              Подтверждение импорта из Excel
+            </h2>
+          </div>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}
+            aria-label="Закрыть окно импорта"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-5">
+          <div className="ios-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
+            <div className="min-w-0">
+              <div className="truncate font-mono text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                {pendingImport.fileName}
+              </div>
+              <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                Лист: {pendingImport.parsed.sheetName}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 tabular-nums">
+              <span className="rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                {pendingImport.parsed.items.length} поз.
+              </span>
+              {pendingImport.parsed.totalAmount > 0 && (
+                <span className="rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.1] dark:text-[#F5F5F7]">
+                  {formatCurrency(pendingImport.parsed.totalAmount)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              Название заявки
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={isSaving}
+              placeholder="Например: Вентиляция птичника №3"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Срочность
+              </label>
+              <CustomSelect<RequestUrgency>
+                variant="field"
+                value={urgency}
+                ariaLabel="Срочность заявки"
+                onChange={setUrgency}
+                options={REQUEST_URGENCY_ORDER.map((u) => ({
+                  value: u,
+                  label: URGENCY_META[u].label,
+                }))}
+              />
+            </div>
+
+            {isInOrganization && activeSites.length > 0 && (
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Площадка
+                </label>
+                <CustomSelect<string>
+                  variant="field"
+                  value={siteId}
+                  ariaLabel="Площадка"
+                  onChange={setSiteId}
+                  options={[
+                    { value: 'none', label: 'Без привязки к площадке' },
+                    ...activeSites.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+
+          {isInOrganization && buyerMembers.length > 0 && (
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Ответственный снабженец (получит уведомление сразу)
+              </label>
+              <CustomSelect<string>
+                variant="field"
+                value={buyerId}
+                ariaLabel="Ответственный снабженец"
+                onChange={setBuyerId}
+                options={[
+                  { value: 'none', label: 'Общая очередь (все снабженцы)' },
+                  ...buyerMembers.map((m) => ({
+                    value: m.userId,
+                    label:
+                      m.fullName ||
+                      (m.loginId ? `@${m.loginId}` : m.email) ||
+                      'Снабженец',
+                  })),
+                ]}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}
+            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+          >
+            Отмена
+          </button>
+          <button
+            type="button"
+            disabled={isSaving || !title.trim()}
+            onClick={() => void handleSubmit(false)}
+            className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-4 text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 disabled:opacity-50 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+          >
+            {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <span>Создать заявку</span>
+          </button>
+          <button
+            type="button"
+            disabled={isSaving || !title.trim()}
+            onClick={() => void handleSubmit(true)}
+            className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-medium disabled:opacity-50"
+          >
+            {isSaving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Mail className="h-3.5 w-3.5" />
+            )}
+            <span>Создать и написать письмо</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

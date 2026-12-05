@@ -3,6 +3,7 @@ import type { CatalogItem, ProcurementRequest, RequestItem } from '../types/proc
 import { createUuid, roundMoney } from '../utils/formatters';
 import { classifyCatalogItemsWithAi, hasAliceConfig, type AiProvider } from './aiEmailService';
 import { readOfflineCatalogCache, saveOfflineCatalogCache } from './offlineCache';
+import { getActiveOrgContext } from './storageService';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export const CATALOG_STORAGE_KEY = 'procurement_catalog_v1';
@@ -486,6 +487,7 @@ export class LocalCatalogAdapter implements CatalogAdapter {
 interface DbCatalogRow {
   id: string;
   user_id?: string;
+  org_id?: string | null;
   dedupe_key: string;
   category: string;
   name: string;
@@ -536,6 +538,7 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
   private mapFromDb(row: DbCatalogRow): CatalogItem {
     return normalizeCatalogItem({
       id: row.id,
+      orgId: row.org_id ?? null,
       dedupeKey: row.dedupe_key,
       category: row.category,
       name: row.name,
@@ -558,10 +561,11 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     });
   }
 
-  private mapToDb(item: CatalogItem, userId: string): DbCatalogRow {
+  private mapToDb(item: CatalogItem, userId: string, orgId: string | null): DbCatalogRow {
     return {
       id: item.id,
       user_id: userId,
+      org_id: orgId,
       dedupe_key: item.dedupeKey,
       category: item.category,
       name: item.name,
@@ -581,24 +585,74 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     };
   }
 
+  private async saveCatalogRows(
+    items: CatalogItem[],
+    existingItems: CatalogItem[],
+    userId: string,
+    orgId: string | null
+  ): Promise<void> {
+    if (items.length === 0) return;
+
+    const existingById = new Map(existingItems.map((item) => [item.id, item]));
+    const existingByDedupe = new Map(existingItems.map((item) => [item.dedupeKey, item]));
+
+    const toInsert: DbCatalogRow[] = [];
+    for (const item of items) {
+      const matched = existingById.get(item.id) ?? existingByDedupe.get(item.dedupeKey);
+      if (matched) {
+        const row = this.mapToDb({ ...item, id: matched.id, orgId }, userId, orgId);
+        const { id: _id, user_id: _uid, ...updateFields } = row;
+        let query = this.client
+          .from('catalog_items')
+          .update(updateFields)
+          .eq('id', matched.id);
+        query = orgId ? query.eq('org_id', orgId) : query.eq('user_id', userId).is('org_id', null);
+        const { error } = await query;
+        if (error) throw new Error(`Supabase catalog: ${error.message}`);
+      } else {
+        toInsert.push(this.mapToDb({ ...item, orgId }, userId, orgId));
+      }
+    }
+
+    if (toInsert.length > 0) {
+      const { error } = await this.client.from('catalog_items').insert(toInsert);
+      if (error) throw new Error(`Supabase catalog: ${error.message}`);
+    }
+  }
+
   async getAllWithMeta(): Promise<LoadCatalogResult> {
     const userId = await getCurrentUserId();
+    const orgCtx = getActiveOrgContext();
+    const orgId = orgCtx.orgId;
+    const cacheScope = userId ? (orgId ? `${userId}__org_${orgId}` : userId) : null;
     try {
-      const { data, error } = await this.client
+      let query = this.client
         .from('catalog_items')
         .select('*')
         .order('usage_count', { ascending: false });
 
+      if (userId) {
+        if (orgId) {
+          query = query.eq('org_id', orgId);
+        } else if (orgCtx.excludeOrgRequests) {
+          query = query.eq('user_id', userId).is('org_id', null);
+        } else {
+          query = query.eq('user_id', userId);
+        }
+      }
+
+      const { data, error } = await query;
+
       if (error) throw new Error(error.message);
       const items = ((data ?? []) as DbCatalogRow[]).map((row) => this.mapFromDb(row));
-      if (userId) {
-        saveOfflineCatalogCache(userId, items);
+      if (cacheScope) {
+        saveOfflineCatalogCache(cacheScope, items);
       }
       return { items, fromOfflineCache: false };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (userId && isCatalogNetworkError(msg)) {
-        const cached = readOfflineCatalogCache(userId);
+      if (cacheScope && isCatalogNetworkError(msg)) {
+        const cached = readOfflineCatalogCache(cacheScope);
         if (cached) {
           return {
             items: cached.data.map((c) => normalizeCatalogItem(c)),
@@ -621,43 +675,35 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     orderedAt: string = new Date().toISOString()
   ): Promise<CatalogItem[]> {
     const userId = await this.requireUserId();
+    const orgId = getActiveOrgContext().orgId;
     const existing = await this.getAll();
     const merged = mergeIntoCatalogList(existing, items, orderedAt);
-    if (merged.length > 0) {
-      const { error } = await this.client
-        .from('catalog_items')
-        .upsert(merged.map((m) => this.mapToDb(m, userId)), {
-          onConflict: 'user_id,dedupe_key',
-        });
-      if (error) throw new Error(`Supabase catalog: ${error.message}`);
-    }
-    return merged;
+    await this.saveCatalogRows(merged, existing, userId, orgId);
+    return merged.map((m) => ({ ...m, orgId }));
   }
 
   async update(item: CatalogItem): Promise<CatalogItem> {
     const userId = await this.requireUserId();
-    const normalized = normalizeCatalogItem(item);
-    const { error } = await this.client
-      .from('catalog_items')
-      .upsert(this.mapToDb(normalized, userId), {
-        onConflict: 'user_id,dedupe_key',
-      });
-    if (error) throw new Error(`Supabase catalog: ${error.message}`);
+    const orgId = item.orgId ?? getActiveOrgContext().orgId;
+    const normalized = normalizeCatalogItem({ ...item, orgId });
+    const existing = await this.getAll();
+    await this.saveCatalogRows([normalized], existing, userId, orgId ?? null);
     return normalized;
   }
 
   async delete(id: string): Promise<void> {
-    const userId = await this.requireUserId();
-    const { error } = await this.client
-      .from('catalog_items')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', userId);
+    const userId = await getCurrentUserId();
+    if (!userId) throw new Error('Требуется вход в аккаунт');
+    const orgId = getActiveOrgContext().orgId;
+    let query = this.client.from('catalog_items').delete().eq('id', id);
+    query = orgId ? query.eq('org_id', orgId) : query.eq('user_id', userId);
+    const { error } = await query;
     if (error) throw new Error(`Supabase catalog: ${error.message}`);
   }
 
   async syncFromRequests(requests: ProcurementRequest[]): Promise<CatalogItem[]> {
     const userId = await this.requireUserId();
+    const orgId = getActiveOrgContext().orgId;
     const existing = await this.getAll();
     const savedMeta = new Map<string, { id: string; favorite: boolean; category: string }>();
     for (const c of existing) {
@@ -674,41 +720,29 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
 
     const finalItems = rebuilt.map((item) => {
       const prev = savedMeta.get(item.dedupeKey);
-      if (!prev) return item;
+      if (!prev) return { ...item, orgId };
       const category =
         prev.category && prev.category !== 'Прочее' ? prev.category : item.category;
-      return { ...item, id: prev.id, favorite: prev.favorite, category };
+      return { ...item, id: prev.id, orgId, favorite: prev.favorite, category };
     });
 
-    if (finalItems.length > 0) {
-      const { error } = await this.client
-        .from('catalog_items')
-        .upsert(finalItems.map((m) => this.mapToDb(m, userId)), {
-          onConflict: 'user_id,dedupe_key',
-        });
-      if (error) throw new Error(`Supabase catalog: ${error.message}`);
-    }
+    await this.saveCatalogRows(finalItems, existing, userId, orgId);
     return finalItems;
   }
 
   async autoCategorizeAll(options?: { useAi?: boolean }): Promise<AutoCategorizeResult> {
     const userId = await this.requireUserId();
+    const orgId = getActiveOrgContext().orgId;
     const list = await this.getAll();
     const { next, changed, usedAiProvider } = await buildAutoCategorizedCatalog(list, options);
 
-    if (changed.length > 0) {
-      const { error } = await this.client
-        .from('catalog_items')
-        .upsert(changed.map((m) => this.mapToDb(m, userId)), {
-          onConflict: 'user_id,dedupe_key',
-        });
-      if (error) throw new Error(`Supabase catalog: ${error.message}`);
-    }
+    await this.saveCatalogRows(changed, list, userId, orgId);
     return { items: next, updatedCount: changed.length, usedAiProvider };
   }
 
   async mergeDuplicates(): Promise<MergeDuplicatesResult> {
     const userId = await this.requireUserId();
+    const orgId = getActiveOrgContext().orgId;
     const list = await this.getAll();
     const groups = findCatalogDuplicateGroups(list);
     if (groups.length === 0) {
@@ -727,22 +761,16 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
     }
 
     if (removedIds.length > 0) {
-      const { error: delErr } = await this.client
+      let delQuery = this.client
         .from('catalog_items')
         .delete()
-        .in('id', removedIds)
-        .eq('user_id', userId);
+        .in('id', removedIds);
+      delQuery = orgId ? delQuery.eq('org_id', orgId) : delQuery.eq('user_id', userId);
+      const { error: delErr } = await delQuery;
       if (delErr) throw new Error(`Supabase catalog: ${delErr.message}`);
     }
 
-    if (keepers.length > 0) {
-      const { error: upErr } = await this.client
-        .from('catalog_items')
-        .upsert(keepers.map((k) => this.mapToDb(k, userId)), {
-          onConflict: 'user_id,dedupe_key',
-        });
-      if (upErr) throw new Error(`Supabase catalog: ${upErr.message}`);
-    }
+    await this.saveCatalogRows(keepers, list, userId, orgId);
 
     const removeSet = new Set(removedIds);
     const next = list
