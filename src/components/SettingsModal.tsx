@@ -254,7 +254,7 @@ export function SettingsModal({
       }}
       className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
-      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.1] px-5 py-3.5 dark:border-white/[0.09]">
           <div className="flex items-center gap-2">
             <Settings className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
@@ -554,10 +554,10 @@ export function SettingsModal({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                      <div className="min-w-0">
                         <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                          От кого ждёте счёт (статус «Жду счёт»)
+                          От кого ждёте счёт («Жду счёт»)
                         </label>
                         <CustomSelect
                           value={activeSupplyId}
@@ -572,9 +572,9 @@ export function SettingsModal({
                         />
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                          Кто согласует заявку («На согласовании»)
+                          Кто согласует («На согласовании»)
                         </label>
                         <CustomSelect
                           value={activeDirectorId}

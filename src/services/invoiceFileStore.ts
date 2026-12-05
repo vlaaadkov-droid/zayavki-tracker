@@ -20,9 +20,15 @@ function sanitizeSegment(segment: string): string {
   return segment.replace(/[^A-Za-z0-9._-]/g, '_');
 }
 
-function getIndexedDbKey(requestId: string, invoiceId?: string): string {
+function getIndexedDbKey(
+  requestId: string,
+  invoiceId?: string,
+  userId?: string | null
+): string {
+  const scope = userId?.trim() ? sanitizeSegment(userId.trim()) : 'local';
   const reqKey = sanitizeSegment(requestId);
-  return invoiceId ? `${reqKey}:${sanitizeSegment(invoiceId)}` : reqKey;
+  const baseKey = invoiceId ? `${reqKey}:${sanitizeSegment(invoiceId)}` : reqKey;
+  return `${scope}:${baseKey}`;
 }
 
 export function buildUserInvoiceStoragePath(
@@ -32,6 +38,22 @@ export function buildUserInvoiceStoragePath(
 ): string {
   const filePart = invoiceId ? sanitizeSegment(invoiceId) : 'invoice';
   return `${userId}/${sanitizeSegment(requestId)}/${filePart}.pdf`;
+}
+
+export async function clearLocalInvoiceFiles(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Ошибка очистки локальных файлов счетов'));
+    });
+    db.close();
+  } catch {
+    // Безопасно игнорируем ошибки закрытого/приватного хранилища
+  }
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -82,8 +104,6 @@ export async function saveInvoiceFile(
   file: File,
   invoiceId?: string
 ): Promise<string | undefined> {
-  await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId), file);
-
   if (supabaseClient) {
     if (
       typeof isUsingYandexProxy === 'function' &&
@@ -100,6 +120,8 @@ export async function saveInvoiceFile(
       throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');
     }
 
+    await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId, userId), file);
+
     const objectPath = buildUserInvoiceStoragePath(userId, requestId, invoiceId);
     const { error } = await supabaseClient.storage
       .from(SUPABASE_BUCKET)
@@ -115,6 +137,8 @@ export async function saveInvoiceFile(
     }
     return objectPath;
   }
+
+  await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId, 'local'), file);
   return undefined;
 }
 
@@ -123,11 +147,15 @@ export async function getInvoiceFile(
   invoiceId?: string
 ): Promise<StoredInvoiceRecord | null> {
   if (typeof indexedDB === 'undefined') return null;
+  const userId = supabaseClient ? await getCurrentUserId() : null;
+  const scope = userId ?? (supabaseClient ? null : 'local');
+  if (!scope) return null;
+
   const db = await openDatabase();
 
   const keys = invoiceId
-    ? [getIndexedDbKey(requestId, invoiceId), getIndexedDbKey(requestId)]
-    : [getIndexedDbKey(requestId)];
+    ? [getIndexedDbKey(requestId, invoiceId, scope), getIndexedDbKey(requestId, undefined, scope)]
+    : [getIndexedDbKey(requestId, undefined, scope)];
 
   let found: StoredInvoiceRecord | null = null;
   for (const key of keys) {
@@ -151,13 +179,16 @@ export async function deleteInvoiceFile(
   invoiceId?: string,
   explicitStoragePath?: string
 ): Promise<void> {
-  if (typeof indexedDB !== 'undefined') {
+  const userId = supabaseClient ? await getCurrentUserId() : null;
+  const scope = userId ?? (supabaseClient ? null : 'local');
+
+  if (typeof indexedDB !== 'undefined' && scope) {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId, invoiceId));
+      tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId, invoiceId, scope));
       if (!invoiceId) {
-        tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId));
+        tx.objectStore(STORE_NAME).delete(getIndexedDbKey(requestId, undefined, scope));
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Ошибка удаления файла счёта'));
@@ -166,7 +197,6 @@ export async function deleteInvoiceFile(
   }
 
   if (supabaseClient) {
-    const userId = await getCurrentUserId();
     if (!userId) return;
 
     const paths = new Set<string>();

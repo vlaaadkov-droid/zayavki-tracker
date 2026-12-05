@@ -3,17 +3,75 @@ import type { Theme } from '../hooks/useTheme';
 import type { EmailContact, WorkspacePreferences } from '../types/procurement';
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
+  clearWorkspacePreferences,
   getWorkspacePreferences,
   normalizeWorkspacePreferences,
   readSavedLocalTheme,
   saveWorkspacePreferences,
 } from '../utils/workspacePrefs';
 import {
+  clearLocalAiSettings,
   getAliceConfig,
   saveAliceConfig,
   type AiProvider,
 } from './aiEmailService';
+import { clearLocalInvoiceFiles } from './invoiceFileStore';
+import { clearAllOfflineCaches } from './offlineCache';
 import { supabaseClient } from './supabaseClient';
+
+export const SETTINGS_OWNER_STORAGE_KEY = 'procurement_settings_owner_uid_v1';
+const LEGACY_REQUESTS_KEY = 'procurement_requests_v1';
+const LEGACY_CATALOG_KEY = 'procurement_catalog_v1';
+
+function getStorage(): Storage | null {
+  try {
+    return typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+      ? (globalThis.localStorage ?? null)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSettingsOwnerUserId(): string | null {
+  try {
+    return getStorage()?.getItem(SETTINGS_OWNER_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSettingsOwnerUserId(userId: string): void {
+  if (!userId) return;
+  try {
+    getStorage()?.setItem(SETTINGS_OWNER_STORAGE_KEY, userId);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearSettingsOwnerUserId(): void {
+  try {
+    getStorage()?.removeItem(SETTINGS_OWNER_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function clearCrossUserBrowserState(): Promise<void> {
+  clearLocalAiSettings();
+  clearWorkspacePreferences();
+  clearAllOfflineCaches();
+  clearSettingsOwnerUserId();
+  try {
+    const storage = getStorage();
+    storage?.removeItem(LEGACY_REQUESTS_KEY);
+    storage?.removeItem(LEGACY_CATALOG_KEY);
+  } catch {
+    // ignore
+  }
+  await clearLocalInvoiceFiles();
+}
 
 export interface UserCloudSettings extends WorkspacePreferences {
   theme: Theme;
@@ -88,12 +146,18 @@ export function extractWorkspacePreferences(settings: WorkspacePreferences): Wor
   return normalizeWorkspacePreferences(settings);
 }
 
-export function applyCloudSettingsLocally(settings: UserCloudSettings): void {
+export function applyCloudSettingsLocally(
+  settings: UserCloudSettings,
+  userId?: string
+): void {
   saveAliceConfig({
     folderId: settings.aliceFolderId,
     apiKey: settings.aliceApiKey,
   });
   saveWorkspacePreferences(settings);
+  if (userId) {
+    setSettingsOwnerUserId(userId);
+  }
 }
 
 export function collectLocalSettings(localTheme: Theme): UserCloudSettings {
@@ -140,7 +204,7 @@ export async function saveUserSettings(
     ...normalizeWorkspacePreferences({ ...currentLocal, ...partial }),
   };
 
-  applyCloudSettingsLocally(merged);
+  applyCloudSettingsLocally(merged, userId || undefined);
 
   if (!client) return merged;
 
@@ -185,10 +249,29 @@ export async function syncSettingsOnLogin(
   localTheme: Theme,
   client: SupabaseClient | null = supabaseClient
 ): Promise<UserCloudSettings> {
+  const previousOwner = getSettingsOwnerUserId();
+  const switchedUserWithoutSignOut = Boolean(previousOwner && previousOwner !== userId);
+  if (switchedUserWithoutSignOut) {
+    await clearCrossUserBrowserState();
+  }
+
   const existing = await fetchUserSettings(userId, client);
   if (existing) {
-    applyCloudSettingsLocally(existing);
+    applyCloudSettingsLocally(existing, userId);
     return existing;
+  }
+
+  if (switchedUserWithoutSignOut) {
+    // Новый пользователь на общем компьютере не должен наследовать локальные ключи предыдущего
+    const cleanInitial: UserCloudSettings = {
+      theme: localTheme,
+      aiProvider: 'alice',
+      aliceFolderId: '',
+      aliceApiKey: '',
+      ...DEFAULT_WORKSPACE_PREFERENCES,
+    };
+    await saveUserSettings(userId, cleanInitial, client);
+    return cleanInitial;
   }
 
   // Первый вход на устройстве: переносим текущие локальные настройки и ключи в облако

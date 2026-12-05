@@ -1,8 +1,6 @@
 import type { User } from '@supabase/supabase-js';
-import { clearWorkspacePreferences } from '../utils/workspacePrefs';
-import { clearLocalAiSettings } from './aiEmailService';
-import { clearAllOfflineCaches } from './offlineCache';
 import { supabaseClient } from './supabaseClient';
+import { clearCrossUserBrowserState } from './userSettingsService';
 
 function translateAuthError(message: string): string {
   const lower = message.toLowerCase();
@@ -71,26 +69,10 @@ export async function signInWithEmail(
 }
 
 export async function signOut(): Promise<void> {
-  clearLocalAiSettings();
-  clearWorkspacePreferences();
-  clearAllOfflineCaches();
+  await clearCrossUserBrowserState();
   if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     throw new Error(translateAuthError(error.message));
-  }
-}
-
-export async function claimLegacyDataIfAny(): Promise<number> {
-  if (!supabaseClient) return 0;
-  try {
-    const { data, error } = await supabaseClient.rpc('claim_legacy_data');
-    if (error) {
-      // Игнорируем, если функция ещё не создана или данные уже привязаны
-      return 0;
-    }
-    return typeof data === 'number' ? data : 0;
-  } catch {
-    return 0;
   }
 }

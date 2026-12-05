@@ -1,12 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signOut } from '../services/authService';
 import {
   clearLocalAiSettings,
   getAliceConfig,
   getSelectedAiProvider,
   saveAliceConfig,
 } from '../services/aiEmailService';
-import { saveUserSettings, syncSettingsOnLogin } from '../services/userSettingsService';
+import {
+  getSettingsOwnerUserId,
+  saveUserSettings,
+  syncSettingsOnLogin,
+} from '../services/userSettingsService';
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
   THEME_STORAGE_KEY,
@@ -17,6 +22,10 @@ function installMemoryLocalStorage() {
   const store = new Map<string, string>();
   Object.defineProperty(globalThis, 'localStorage', {
     value: {
+      get length() {
+        return store.size;
+      },
+      key: (index: number) => Array.from(store.keys())[index] ?? null,
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, val: string) => store.set(key, val),
       removeItem: (key: string) => store.delete(key),
@@ -159,5 +168,54 @@ describe('userSettingsService & local AI cleanup', () => {
     expect(savedPayload.supply_name).toBe('Мария');
     expect(savedPayload.sla_waiting_invoice_warn).toBe(4);
     expect(savedPayload.telegram_digest_enabled).toBe(false);
+  });
+
+  it('не передаёт локальные ключи Алисы от user-1 новому user-2 на общем компьютере без выхода', async () => {
+    const { client: saveClient } = buildMockSupabaseClient(null);
+    await saveUserSettings(
+      'user-1',
+      {
+        aliceFolderId: 'b1gUser1SecretFolder',
+        aliceApiKey: 'AQVNUser1SecretKey',
+        supplyName: 'Личный Контакт User1',
+      },
+      saveClient
+    );
+    expect(getSettingsOwnerUserId()).toBe('user-1');
+
+    const { client: newUserClient, upsertSpy } = buildMockSupabaseClient(null);
+    const syncedUser2 = await syncSettingsOnLogin('user-2', 'dark', newUserClient);
+
+    expect(syncedUser2.aliceFolderId).toBe('');
+    expect(syncedUser2.aliceApiKey).toBe('');
+    expect(syncedUser2.supplyName).toBe(DEFAULT_WORKSPACE_PREFERENCES.supplyName);
+    expect(getAliceConfig()).toEqual({ folderId: '', apiKey: '' });
+    expect(getSettingsOwnerUserId()).toBe('user-2');
+    const [payload] = upsertSpy.mock.calls[0] as [Record<string, unknown>];
+    expect(payload.alice_api_key).toBe('');
+    expect(payload.alice_folder_id).toBe('');
+  });
+
+  it('signOut полностью очищает ключи, владельца, офлайн-кэш и старые локальные бэкапы', async () => {
+    const { client: saveClient } = buildMockSupabaseClient(null);
+    await saveUserSettings(
+      'user-1',
+      {
+        aliceFolderId: 'b1gTemp',
+        aliceApiKey: 'AQVNTempSecret',
+      },
+      saveClient
+    );
+    globalThis.localStorage.setItem('procurement_requests_v1', '[{"id":"REQ-1"}]');
+    globalThis.localStorage.setItem('procurement_catalog_v1', '[{"id":"cat-1"}]');
+    globalThis.localStorage.setItem('procurement_offline_requests_user-1', '{"data":[]}');
+
+    await signOut();
+
+    expect(getAliceConfig()).toEqual({ folderId: '', apiKey: '' });
+    expect(getSettingsOwnerUserId()).toBeNull();
+    expect(globalThis.localStorage.getItem('procurement_requests_v1')).toBeNull();
+    expect(globalThis.localStorage.getItem('procurement_catalog_v1')).toBeNull();
+    expect(globalThis.localStorage.getItem('procurement_offline_requests_user-1')).toBeNull();
   });
 });

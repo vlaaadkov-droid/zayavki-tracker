@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { claimLegacyDataIfAny, signOut } from '../services/authService';
+import { signOut } from '../services/authService';
 import { isSupabaseConfigured, supabaseClient } from '../services/supabaseClient';
 import {
   applyCloudSettingsLocally,
@@ -104,10 +104,6 @@ export function useAuthAndSettings({
     let cancelled = false;
     const bootstrapUserSession = async () => {
       try {
-        const claimed = await claimLegacyDataIfAny();
-        if (claimed > 0 && !cancelled) {
-          onShowToast(`К аккаунту привязаны ваши заявки (${claimed})`, 'info');
-        }
         const synced = await syncSettingsOnLogin(authUserId, latestThemeRef.current);
         if (!cancelled) {
           setTheme(synced.theme);
