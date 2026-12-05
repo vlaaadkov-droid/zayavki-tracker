@@ -17,7 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
-import { useEffect as useApprovalSyncEffect } from 'react';
 import { Clock as ApprovalClockIcon, Loader2, RotateCcw as ApprovalResetIcon } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getContactsList } from '../utils/contacts';
@@ -284,7 +283,7 @@ export function RequestDetailDrawer({
       : (preferred.email?.trim() ?? '');
   };
 
-  useApprovalSyncEffect(() => {
+  useEffect(() => {
     setIsApprovalFormOpen(false);
     setApprovalCommentInput('');
     setDirectApprovalComment('');
@@ -493,6 +492,30 @@ export function RequestDetailDrawer({
     };
   }, []);
 
+  useEffect(() => {
+    const owner = request?.ownerId || currentUserId;
+    if (!isCloudAccount || !owner || !request?.id) {
+      setEmailLogs([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchRequestEmails(owner, request.id)
+      .then((rows) => {
+        if (!cancelled) setEmailLogs(rows);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    currentUserId,
+    emailLogVersion,
+    isCloudAccount,
+    request?.id,
+    request?.ownerId,
+    commentsRealtimeVersion,
+  ]);
+
   if (!request) return null;
 
   const scheduleMetaSave = () => {
@@ -575,17 +598,6 @@ export function RequestDetailDrawer({
       totalAmount: computeItemsTotal(nextItems),
     });
   };
-
-  useApprovalSyncEffect(() => {
-    const owner = request?.ownerId || currentUserId;
-    if (!isCloudAccount || !owner || !request?.id) {
-      setEmailLogs([]);
-      return;
-    }
-    void fetchRequestEmails(owner, request.id)
-      .then(setEmailLogs)
-      .catch(() => {});
-  }, [currentUserId, emailLogVersion, isCloudAccount, request?.id, request?.ownerId, commentsRealtimeVersion]);
 
   const preferredDirectorMember = orgMembers.find(
     (m) =>
