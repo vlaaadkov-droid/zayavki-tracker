@@ -16,6 +16,7 @@ import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
 import { RequestsCardList } from './components/RequestsCardList';
 import { RequestsTable } from './components/RequestsTable';
+import { RoleActionBanner } from './components/RoleActionBanner';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
 import { WelcomeModal } from './components/WelcomeModal';
@@ -28,6 +29,7 @@ import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
 import { openSharedStorageFile } from './services/invoiceFileStore';
+import { hasYandexMailAutoConfig } from './services/mailService';
 import { clearSavedWorkspaceId } from './services/organizationService';
 import {
   createOrgSupplier,
@@ -39,6 +41,7 @@ import { storageService } from './services/storageService';
 import type {
   AppView,
   DashboardFilter,
+  IncomingApprovalItem,
   ListTab,
   OrganizationSupplier,
   ProcurementRequest,
@@ -78,7 +81,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('ai');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('mail');
   const [isQuickDraftOpen, setIsQuickDraftOpen] = useState(false);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
@@ -262,7 +265,6 @@ export function App() {
     outgoingApprovals,
     incomingApprovals,
     notifications,
-    pendingIncomingCount,
     unreadCount,
     isLoadingApprovals,
     pushSupported,
@@ -387,11 +389,58 @@ export function App() {
     [showToast]
   );
 
+  const mergedApprovals = useMemo<IncomingApprovalItem[]>(() => {
+    if (!organization) return incomingApprovals;
+    const existingPendingKeys = new Set(
+      incomingApprovals
+        .filter((item) => item.approval.status === 'pending')
+        .map((item) => `${item.approval.ownerId}:${item.approval.requestId}`)
+    );
+    const fallbackItems: IncomingApprovalItem[] = [];
+    for (const req of requests) {
+      if (req.orgId !== organization.id || req.status !== 'waiting_approval') continue;
+      const ownerId = req.ownerId || authUser?.id || '';
+      const key = `${ownerId}:${req.id}`;
+      if (existingPendingKeys.has(key)) continue;
+      fallbackItems.push({
+        approval: {
+          id: `direct:${ownerId}:${req.id}`,
+          ownerId,
+          requestId: req.id,
+          ownerEmail: req.createdByName || '',
+          approverId: authUser?.id ?? null,
+          approverEmail: authUser?.email ?? '',
+          status: 'pending',
+          requestComment: req.notes || '',
+          decisionComment: '',
+          createdAt: req.statusUpdatedAt || req.createdAt,
+        },
+        request: req,
+      });
+    }
+    return [...incomingApprovals, ...fallbackItems];
+  }, [authUser?.email, authUser?.id, incomingApprovals, organization, requests]);
+
+  const effectivePendingApprovals = useMemo(
+    () => mergedApprovals.filter((item) => item.approval.status === 'pending'),
+    [mergedApprovals]
+  );
+  const effectivePendingApprovalsCount = effectivePendingApprovals.length;
+  const effectivePendingApprovalsAmount = useMemo(
+    () =>
+      effectivePendingApprovals.reduce(
+        (acc, item) =>
+          acc + (item.request?.invoiceAmount ?? item.request?.totalAmount ?? 0),
+        0
+      ),
+    [effectivePendingApprovals]
+  );
+
   const canShowApprovalsTab =
     !organization ||
     membership?.role === 'director' ||
     membership?.role === 'admin' ||
-    pendingIncomingCount > 0;
+    effectivePendingApprovalsCount > 0;
 
   useEffect(() => {
     if (activeView === 'approvals' && !canShowApprovalsTab) {
@@ -683,7 +732,7 @@ export function App() {
           activeView={activeView}
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
-          pendingApprovalsCount={pendingIncomingCount}
+          pendingApprovalsCount={effectivePendingApprovalsCount}
           organizationName={organization?.name ?? null}
           orgRole={membership?.role ?? null}
           storageMode={storageService.mode}
@@ -699,7 +748,7 @@ export function App() {
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
           onOpenNotificationTarget={handleOpenNotificationTarget}
           onOpenSettings={() => {
-            setSettingsTab('ai');
+            setSettingsTab('mail');
             setIsSettingsOpen(true);
           }}
           onTriggerExcelUpload={() => excelInputRef.current?.click()}
@@ -712,27 +761,35 @@ export function App() {
             <div className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Building2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-                <span className="font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Пространство:
-                </span>
-                <div className="min-w-[190px]">
-                  <CustomSelect<string>
-                    value={activeWorkspaceId}
-                    onChange={(id) => {
-                      setSiteFilter('all');
-                      void handleSelectWorkspace(id);
-                    }}
-                    ariaLabel="Выбор активной компании"
-                    variant="pill"
-                    options={[
-                      ...organizations.map((org) => ({
-                        value: org.id,
-                        label: org.name,
-                      })),
-                      { value: 'personal', label: 'Личные заявки' },
-                    ]}
-                  />
-                </div>
+                {isPlatformAdmin || organizations.length > 1 || personalRequestsCount > 0 ? (
+                  <>
+                    <span className="font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Пространство:
+                    </span>
+                    <div className="min-w-[190px]">
+                      <CustomSelect<string>
+                        value={activeWorkspaceId}
+                        onChange={(id) => {
+                          setSiteFilter('all');
+                          void handleSelectWorkspace(id);
+                        }}
+                        ariaLabel="Выбор активной компании"
+                        variant="pill"
+                        options={[
+                          ...organizations.map((org) => ({
+                            value: org.id,
+                            label: org.name,
+                          })),
+                          { value: 'personal', label: 'Личные заявки' },
+                        ]}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {organization?.name || organizations[0].name}
+                  </span>
+                )}
                 {membership && (
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -750,7 +807,9 @@ export function App() {
                   onClick={() => setActiveView('company')}
                   className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                 >
-                  Управление компанией →
+                  {membership?.role === 'admin'
+                    ? 'Управление компанией →'
+                    : 'Коллеги и поставщики →'}
                 </button>
               )}
             </div>
@@ -778,20 +837,51 @@ export function App() {
 
           {activeView === 'requests' ? (
             <>
+              {organization && (
+                <RoleActionBanner
+                  role={membership?.role ?? null}
+                  requests={requests}
+                  currentUserId={authUser?.id ?? null}
+                  pendingApprovalsCount={effectivePendingApprovalsCount}
+                  pendingApprovalsAmount={effectivePendingApprovalsAmount}
+                  hasYandexMailConfigured={hasYandexMailAutoConfig()}
+                  onOpenApprovals={() => setActiveView('approvals')}
+                  onSelectBuyerFilter={(f) => {
+                    setActiveTab('active');
+                    setBuyerFilter(f);
+                  }}
+                  onSelectDashboardFilter={(f) => {
+                    setActiveTab('active');
+                    setDashboardFilter(f);
+                  }}
+                  onTriggerExcelUpload={() => excelInputRef.current?.click()}
+                  onOpenMailSettings={() => {
+                    setSettingsTab('mail');
+                    setIsSettingsOpen(true);
+                  }}
+                  onOpenHelp={() => setIsWelcomeOpen(true)}
+                />
+              )}
+
               <DashboardCards
                 requests={requests}
                 activeFilter={dashboardFilter}
+                isInOrganization={Boolean(organization)}
                 onSelectFilter={(filter) => {
                   setDashboardFilter((prev) => (prev === filter ? 'all' : filter));
                   if (filter !== 'all') setActiveTab('active');
                 }}
               />
 
-              <ExcelDropZone
-                isProcessing={isParsingExcel}
-                onFileSelected={(file) => void handleExcelFile(file)}
-                onTriggerClick={() => excelInputRef.current?.click()}
-              />
+              {(!organization ||
+                membership?.role === 'admin' ||
+                membership?.role === 'initiator') && (
+                <ExcelDropZone
+                  isProcessing={isParsingExcel}
+                  onFileSelected={(file) => void handleExcelFile(file)}
+                  onTriggerClick={() => excelInputRef.current?.click()}
+                />
+              )}
 
               <FilterBar
                 activeTab={activeTab}
@@ -808,9 +898,13 @@ export function App() {
                 onSiteFilterChange={setSiteFilter}
                 urgencyFilter={urgencyFilter}
                 onUrgencyFilterChange={setUrgencyFilter}
-                showBuyerFilter={Boolean(organization)}
+                showBuyerFilter={Boolean(
+                  organization &&
+                    (membership?.role === 'buyer' || membership?.role === 'admin')
+                )}
                 buyerFilter={buyerFilter}
                 onBuyerFilterChange={setBuyerFilter}
+                isInOrganization={Boolean(organization)}
               />
 
               {isLoadingRequests && requests.length === 0 ? (
@@ -875,33 +969,70 @@ export function App() {
                     items={filteredMatches}
                     selectedId={selectedId}
                     sitesMap={sitesMap}
+                    currentUserRole={membership?.role ?? null}
+                    currentUserId={authUser?.id ?? null}
+                    isInOrganization={Boolean(organization)}
                     onSelect={setSelectedId}
                     onAttachInvoice={(req, file) => void handleAttachInvoiceFile(req, file)}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
                       void handleOpenInvoiceFile(reqId, invId, sp)
                     }
+                    onQuickTakeInWork={(req) => {
+                      const ownerId = req.ownerId || authUser?.id;
+                      if (ownerId && authUser?.id) {
+                        void handleAssignBuyer(ownerId, req.id, authUser.id);
+                      }
+                    }}
                   />
                   <RequestsCardList
                     items={filteredMatches}
                     sitesMap={sitesMap}
+                    currentUserRole={membership?.role ?? null}
+                    currentUserId={authUser?.id ?? null}
+                    isInOrganization={Boolean(organization)}
                     onSelect={setSelectedId}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
                       void handleOpenInvoiceFile(reqId, invId, sp)
                     }
+                    onQuickTakeInWork={(req) => {
+                      const ownerId = req.ownerId || authUser?.id;
+                      if (ownerId && authUser?.id) {
+                        void handleAssignBuyer(ownerId, req.id, authUser.id);
+                      }
+                    }}
                   />
                 </>
               )}
             </>
           ) : activeView === 'approvals' ? (
             <ApprovalsView
-              items={incomingApprovals}
+              items={mergedApprovals}
               isLoading={isLoadingApprovals}
               isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
+              currentUserId={authUser?.id ?? null}
+              commentsRealtimeVersion={commentsRealtimeVersion}
               onRefresh={() => void refreshApprovalsAndNotifications()}
-              onDecide={handleDecideApproval}
+              onDecide={async (approvalId, decision, comment) => {
+                if (approvalId.startsWith('direct:')) {
+                  const parts = approvalId.split(':');
+                  const ownerId = parts[1] || '';
+                  const requestId = parts.slice(2).join(':');
+                  const ok = await handleDirectDecideApproval(
+                    ownerId,
+                    requestId,
+                    decision,
+                    comment
+                  );
+                  if (ok) void refreshApprovalsAndNotifications();
+                  return ok;
+                }
+                return handleDecideApproval(approvalId, decision, comment);
+              }}
               onDownloadExcel={(req) => void handleExportExcel(req)}
               onOpenSharedFile={handleOpenSharedStorageFile}
+              onOpenEmailTemplates={(req) => setEmailModalRequest(req)}
               onCopyText={(text, label) => void handleCopyText(text, label)}
+              onNotify={showToast}
               onEditItem={(req, item) => {
                 setItemModalOverrideRequest(req);
                 setEditingItem(item);
@@ -1132,6 +1263,15 @@ export function App() {
           activeRequestsCount={activeCount}
           catalogCount={catalogItems.length}
           userEmail={authUser?.email ?? null}
+          orgRole={membership?.role ?? null}
+          organizationName={organization?.name ?? null}
+          pendingApprovalsCount={effectivePendingApprovalsCount}
+          hasYandexMailConfigured={hasYandexMailAutoConfig()}
+          onOpenMailSettings={() => {
+            setSettingsTab('mail');
+            setIsSettingsOpen(true);
+          }}
+          onOpenApprovals={() => setActiveView('approvals')}
         />
 
         {toast && (

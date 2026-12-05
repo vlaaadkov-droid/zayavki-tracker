@@ -8,12 +8,14 @@ import { isRequestOverdue } from '../utils/sla';
 interface DashboardCardsProps {
   requests: ProcurementRequest[];
   activeFilter: DashboardFilter;
+  isInOrganization?: boolean;
   onSelectFilter: (filter: DashboardFilter) => void;
 }
 
 export function DashboardCards({
   requests,
   activeFilter,
+  isInOrganization = false,
   onSelectFilter,
 }: DashboardCardsProps) {
   const prefs = useWorkspacePrefs();
@@ -38,8 +40,8 @@ export function DashboardCards({
   }[] = [
     {
       id: 'waiting_invoice',
-      title: getStatusMeta('waiting_invoice', prefs).label,
-      subtitle: `Порог > ${prefs.slaWaitingInvoiceWarn} / > ${prefs.slaWaitingInvoiceDanger} дн.`,
+      title: getStatusMeta('waiting_invoice', prefs, isInOrganization).label,
+      subtitle: `Норма до ${prefs.slaWaitingInvoiceWarn} дн.`,
       count: waitingInvoice.length,
       amount: sumAmount(waitingInvoice),
       icon: FileText,
@@ -47,8 +49,8 @@ export function DashboardCards({
     },
     {
       id: 'waiting_approval',
-      title: getStatusMeta('waiting_approval', prefs).label,
-      subtitle: `Порог > ${prefs.slaWaitingApprovalWarn} / > ${prefs.slaWaitingApprovalDanger} дн.`,
+      title: getStatusMeta('waiting_approval', prefs, isInOrganization).label,
+      subtitle: `Норма до ${prefs.slaWaitingApprovalWarn} дн.`,
       count: waitingApproval.length,
       amount: sumAmount(waitingApproval),
       icon: ShieldCheck,
@@ -56,7 +58,7 @@ export function DashboardCards({
     },
     {
       id: 'in_delivery_or_partial',
-      title: 'В пути / Частично',
+      title: 'Согласовано · В пути',
       subtitle: 'Ожидаем поставку',
       count: inDeliveryOrPartial.length,
       amount: sumAmount(inDeliveryOrPartial),
@@ -65,8 +67,8 @@ export function DashboardCards({
     },
     {
       id: 'overdue',
-      title: 'Просрочено',
-      subtitle: 'Превышен SLA этапа',
+      title: 'Задержка по сроку',
+      subtitle: 'Превышен срок этапа',
       count: overdue.length,
       amount: sumAmount(overdue),
       icon: AlertTriangle,

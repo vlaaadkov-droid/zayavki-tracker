@@ -126,7 +126,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   isOpen,
-  initialTab,
+  initialTab = 'mail',
   onClose,
   storageMode,
   requestsCount,
@@ -391,25 +391,6 @@ export function SettingsModal({
           <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 sm:grid-cols-4 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
-              onClick={() => setActiveTab('ai')}
-              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
-                activeTab === 'ai'
-                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>Алиса AI</span>
-              {hasSavedAlice && (
-                <span
-                  title="Ключ сохранён"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setActiveTab('mail')}
               className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
                 activeTab === 'mail'
@@ -437,7 +418,26 @@ export function SettingsModal({
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-              <span>Профиль и SLA</span>
+              <span>Профиль и сроки</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('ai')}
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
+                activeTab === 'ai'
+                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>Алиса AI</span>
+              {hasSavedAlice && (
+                <span
+                  title="Ключ сохранён"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
+                />
+              )}
             </button>
 
             <button
@@ -454,7 +454,7 @@ export function SettingsModal({
               ) : (
                 <HardDrive className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>Бэкап</span>
+              <span>Архив (JSON)</span>
               {storageMode === 'supabase' && localBackupCount > 0 && (
                 <span
                   title={`Есть ${localBackupCount} локальных заявок для переноса`}
@@ -482,7 +482,7 @@ export function SettingsModal({
                           onClick={() =>
                             onCopyText?.(userLoginId, `Логин @${userLoginId} скопирован`)
                           }
-                          title="Нажмите, чтобы скопировать Login ID"
+                          title="Нажмите, чтобы скопировать короткий логин"
                           className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
                         >
                           <span>@{userLoginId}</span>
@@ -496,7 +496,7 @@ export function SettingsModal({
                             setLoginIdDraft(userLoginId);
                             setIsEditingLoginId(true);
                           }}
-                          title="Изменить Login ID"
+                          title="Изменить короткий логин"
                           className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white"
                         >
                           <Pencil className="h-3 w-3" />
@@ -531,7 +531,7 @@ export function SettingsModal({
                       value={loginIdDraft}
                       onChange={(e) => setLoginIdDraft(e.target.value)}
                       spellCheck={false}
-                      placeholder="Ваш Login ID (напр. ivanov_s)"
+                      placeholder="Короткий логин (напр. ivanov_s)"
                       className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                     />
                   </div>
@@ -593,7 +593,7 @@ export function SettingsModal({
                     Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) — работает без VPN.
                     Каждый пользователь указывает собственный <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">Folder ID</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">API-ключ</strong>: запросы оплачиваются строго с вашего личного баланса Yandex Cloud.{' '}
                     {userEmail
-                      ? 'Ключи изолированы политикой RLS внутри вашего аккаунта и недоступны другим пользователям.'
+                      ? 'Ключи хранятся в облаке и доступны только вашему аккаунту.'
                       : 'Ключи хранятся только локально в этом браузере.'}
                   </span>
                 </p>
@@ -745,8 +745,8 @@ export function SettingsModal({
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                  Укажите свой ящик <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">@yandex.ru</strong> и{' '}
-                  <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">пароль приложения</strong>, чтобы отправлять письма с прикреплённым Excel и PDF-счетами прямо с сайта. Данные защищены политикой RLS только для вашего аккаунта.
+                  Укажите свой рабочий ящик (<strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">@yandex.ru</strong> или корпоративный на Яндексе) и{' '}
+                  <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">пароль приложения</strong>, чтобы отправлять письма с прикреплённым Excel и PDF-счетами прямо с сайта. Данные защищены и доступны только вашему аккаунту.
                 </p>
 
                 <button
@@ -1120,7 +1120,7 @@ export function SettingsModal({
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               <div>
                                 <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                                  Логин в приложении (Login ID)
+                                  Короткий логин в приложении (@...)
                                 </label>
                                 <div className="relative">
                                   <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#8E8E93]">
@@ -1160,7 +1160,7 @@ export function SettingsModal({
 
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                  Пороги просрочки (SLA, дней)
+                  Сроки этапов до напоминания (дней)
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
@@ -1265,7 +1265,7 @@ export function SettingsModal({
                 onClick={handleSaveWorkspacePrefs}
                 className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-4 text-xs"
               >
-                <span>Сохранить настройки профиля и SLA</span>
+                <span>Сохранить настройки профиля и сроков</span>
               </button>
             </>
           ) : (
@@ -1274,13 +1274,13 @@ export function SettingsModal({
                 <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Активный режим:{' '}
                   <span className="font-mono text-[#0062CC] dark:text-[#64D2FF]">
-                    {storageMode === 'supabase' ? 'Supabase (PostgreSQL)' : 'localStorage (локально)'}
+                    {storageMode === 'supabase' ? 'Облачное хранилище' : 'Локально в браузере'}
                   </span>
                 </div>
                 <p className="mt-1 text-[#6E6E73] dark:text-[#98989D]">
                   {storageMode === 'supabase'
-                    ? 'Данные синхронизируются между ПК и телефоном через ваш проект Supabase.'
-                    : 'Для синхронизации между ПК и телефоном добавьте VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в .env и выполните supabase/schema.sql.'}
+                    ? 'Заявки, счета и переписка автоматически синхронизируются между ПК и телефоном.'
+                    : 'Данные сохраняются локально в этом браузере.'}
                 </p>
                 <div className="mt-1.5 font-mono text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                   Заявок в текущем хранилище: {requestsCount}
@@ -1304,7 +1304,7 @@ export function SettingsModal({
                 >
                   <div className="flex items-center gap-2">
                     <ArrowRightLeft className="h-4 w-4" />
-                    <span>Перенести локальные заявки в Supabase ({localBackupCount})</span>
+                    <span>Перенести локальные заявки в облако ({localBackupCount})</span>
                   </div>
                 </button>
               )}
@@ -1316,7 +1316,7 @@ export function SettingsModal({
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 py-2 font-medium leading-none text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
                   <Download className="h-4 w-4 text-[#6E6E73] dark:text-[#98989D]" />
-                  <span>Скачать JSON-бэкап</span>
+                  <span>Скачать архив (JSON)</span>
                 </button>
 
                 <button
@@ -1361,7 +1361,7 @@ export function SettingsModal({
               )}
 
               <p className="text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                JSON-бэкап содержит только заявки и позиции — API-ключ ИИ в него не включается.
+                Архив (JSON) содержит только заявки и позиции — пароли и ключи в него не включаются.
               </p>
             </>
           )}

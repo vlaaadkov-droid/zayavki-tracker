@@ -8,11 +8,16 @@ import { getSlaInfo } from '../utils/sla';
 interface StatusBadgeProps {
   status: RequestStatus;
   compact?: boolean;
+  isInOrganization?: boolean;
 }
 
-export function StatusBadge({ status, compact = false }: StatusBadgeProps) {
+export function StatusBadge({
+  status,
+  compact = false,
+  isInOrganization = false,
+}: StatusBadgeProps) {
   const prefs = useWorkspacePrefs();
-  const meta = getStatusMeta(status, prefs);
+  const meta = getStatusMeta(status, prefs, isInOrganization);
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-none whitespace-nowrap ${meta.badgeClass}`}

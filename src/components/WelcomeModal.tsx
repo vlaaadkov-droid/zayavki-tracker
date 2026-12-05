@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  Clock3,
-  FileSpreadsheet,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { ArrowRight, Mail, ShieldCheck, X } from 'lucide-react';
+import { ORG_ROLE_META } from '../constants/organization';
+import type { OrgRole } from '../types/procurement';
+import { getRoleOnboardingConfig, ROLE_CHAIN_STEPS } from '../utils/roleGuides';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 
 interface WelcomeModalProps {
@@ -14,37 +11,13 @@ interface WelcomeModalProps {
   activeRequestsCount: number;
   catalogCount: number;
   userEmail?: string | null;
+  orgRole?: OrgRole | null;
+  organizationName?: string | null;
+  pendingApprovalsCount?: number;
+  hasYandexMailConfigured?: boolean;
+  onOpenMailSettings?: () => void;
+  onOpenApprovals?: () => void;
 }
-
-const HIGHLIGHTS = [
-  {
-    icon: FileSpreadsheet,
-    iconTint: 'text-[#0062CC] dark:text-[#64D2FF]',
-    badgeBg: 'bg-[#0062CC]/10 dark:bg-[#0A84FF]/18',
-    title: 'Excel и счета за секунду',
-    description:
-      'Загружайте спецификации из Excel и прикрепляйте несколько PDF-счетов с распознаванием сумм.',
-    delayMs: 180,
-  },
-  {
-    icon: Clock3,
-    iconTint: 'text-[#248A3D] dark:text-[#30D158]',
-    badgeBg: 'bg-[#34C759]/12 dark:bg-[#30D158]/18',
-    title: 'Контроль сроков и прихода',
-    description:
-      'Таймеры SLA, ожидаемая дата поставки (ETA) и точный учёт частичного прихода по количеству.',
-    delayMs: 260,
-  },
-  {
-    icon: Sparkles,
-    iconTint: 'text-[#AF52DE] dark:text-[#BF5AF2]',
-    badgeBg: 'bg-[#AF52DE]/12 dark:bg-[#BF5AF2]/18',
-    title: 'Деловые письма с Алисой AI',
-    description:
-      'Готовые шаблоны для согласования и поставщиков с умным улучшением текста без VPN.',
-    delayMs: 340,
-  },
-];
 
 export function WelcomeModal({
   isOpen,
@@ -52,6 +25,12 @@ export function WelcomeModal({
   activeRequestsCount,
   catalogCount,
   userEmail,
+  orgRole = null,
+  organizationName = null,
+  pendingApprovalsCount = 0,
+  hasYandexMailConfigured = false,
+  onOpenMailSettings,
+  onOpenApprovals,
 }: WelcomeModalProps) {
   const [isClosing, setIsClosing] = useState(false);
 
@@ -81,6 +60,11 @@ export function WelcomeModal({
 
   if (!isOpen) return null;
 
+  const guide = getRoleOnboardingConfig(organizationName ? orgRole : null);
+  const roleMeta = orgRole ? ORG_ROLE_META[orgRole] : null;
+  const showDirectorApprovalsCta =
+    orgRole === 'director' && pendingApprovalsCount > 0 && Boolean(onOpenApprovals);
+
   return (
     <div
       onClick={(e) => {
@@ -101,14 +85,13 @@ export function WelcomeModal({
         <button
           type="button"
           onClick={handleClose}
-          aria-label="Закрыть приветственное окно"
+          aria-label="Закрыть подсказку"
           className="absolute top-4 right-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white/90 text-[#1C1C1E] transition hover:bg-slate-100 active:scale-[0.96] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="safe-bottom min-h-0 flex-1 overflow-y-auto px-5 pt-7 pb-5 sm:px-7 sm:pt-8 sm:pb-6">
-          {/* Анимированная стеклянная эмблема */}
+        <div className="safe-bottom min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-5 sm:px-7 sm:pt-7 sm:pb-6">
           <div className="flex flex-col items-center text-center">
             <BrandLogoOrbit size="lg" className="welcome-icon-pop" />
 
@@ -116,21 +99,69 @@ export function WelcomeModal({
               size="lg"
               as="h2"
               id="welcome-modal-title"
-              className="welcome-stagger mt-4"
-              style={{ animationDelay: '120ms' }}
+              className="welcome-stagger mt-3.5"
+              style={{ animationDelay: '100ms' }}
             />
 
-            <p
-              className="welcome-stagger mt-3 max-w-md text-[13px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"
-              style={{ animationDelay: '160ms' }}
+            {(organizationName || roleMeta) && (
+              <div
+                className="welcome-stagger mt-2.5 flex flex-wrap items-center justify-center gap-1.5"
+                style={{ animationDelay: '130ms' }}
+              >
+                {organizationName && (
+                  <span className="rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-0.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                    {organizationName}
+                  </span>
+                )}
+                {roleMeta && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleMeta.badgeClass}`}
+                  >
+                    Ваша роль: {roleMeta.label}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <h3
+              className="welcome-stagger mt-3 text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]"
+              style={{ animationDelay: '150ms' }}
             >
-              Удобный рабочий центр для контроля закупок: от спецификации в Excel до оплаты счёта и приёмки на объекте.
+              {guide.headline}
+            </h3>
+            <p
+              className="welcome-stagger mt-1 max-w-md text-[12.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"
+              style={{ animationDelay: '170ms' }}
+            >
+              {guide.summary}
             </p>
+
+            {/* Наглядная цепочка из 5 шагов с подсветкой текущей роли */}
+            <div
+              className="welcome-stagger mt-3.5 flex w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.03] px-2.5 py-2 dark:border-white/[0.09] dark:bg-white/[0.04]"
+              style={{ animationDelay: '190ms' }}
+            >
+              {ROLE_CHAIN_STEPS.map((chainStep, idx) => {
+                const isMine = idx === guide.activeChainStepIndex;
+                return (
+                  <span
+                    key={chainStep.id}
+                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                      isMine
+                        ? 'bg-[#0062CC] font-semibold text-white dark:bg-[#0A84FF]'
+                        : 'text-[#6E6E73] dark:text-[#98989D]'
+                    }`}
+                  >
+                    {chainStep.label}
+                  </span>
+                );
+              })}
+            </div>
 
             {(activeRequestsCount > 0 || catalogCount > 0 || userEmail) && (
               <div
-                className="welcome-stagger mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-1 text-[11px] text-[#6E6E73] tabular-nums dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#98989D]"
-                style={{ animationDelay: '175ms' }}
+                className="welcome-stagger mt-2.5 inline-flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#6E6E73] tabular-nums dark:text-[#98989D]"
+                style={{ animationDelay: '205ms' }}
               >
                 {activeRequestsCount > 0 && (
                   <span>
@@ -145,7 +176,7 @@ export function WelcomeModal({
                 )}
                 {catalogCount > 0 && (
                   <span>
-                    Позиций в каталоге:{' '}
+                    В каталоге:{' '}
                     <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                       {catalogCount}
                     </strong>
@@ -155,47 +186,71 @@ export function WelcomeModal({
             )}
           </div>
 
-          {/* 3 каскадно появляющиеся карточки возможностей */}
-          <div className="mt-5 space-y-2.5">
-            {HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="welcome-stagger ios-card flex items-start gap-3 rounded-2xl p-3.5"
-                  style={{ animationDelay: `${item.delayMs}ms` }}
-                >
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.badgeBg} ${item.iconTint}`}
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      {item.title}
-                    </div>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                      {item.description}
-                    </p>
-                  </div>
+          {/* 3 понятных шага конкретной роли */}
+          <div className="mt-4 space-y-2.5">
+            {guide.steps.map((step, index) => (
+              <div
+                key={step.title}
+                className="welcome-stagger ios-card flex items-start gap-3 rounded-2xl p-3.5"
+                style={{ animationDelay: `${220 + index * 60}ms` }}
+              >
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0062CC] text-xs font-bold text-white dark:bg-[#0A84FF]">
+                  {index + 1}
                 </div>
-              );
-            })}
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {step.title}
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                    {step.description}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Кнопка перехода к работе */}
+          {/* Кнопки перехода к работе и настройки почты */}
           <div
-            className="welcome-stagger mt-5"
-            style={{ animationDelay: '400ms' }}
+            className="welcome-stagger mt-5 space-y-2"
+            style={{ animationDelay: '410ms' }}
           >
-            <button
-              type="button"
-              onClick={handleClose}
-              className="ios-btn-blue inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[0.98]"
-            >
-              <span>Перейти к заявкам</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            {showDirectorApprovalsCta ? (
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  onOpenApprovals?.();
+                }}
+                className="ios-btn-blue inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[0.98]"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Перейти к согласованию ({pendingApprovalsCount})</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleClose}
+                className="ios-btn-blue inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[0.98]"
+              >
+                <span>{guide.primaryCtaLabel}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+
+            {!hasYandexMailConfigured && onOpenMailSettings && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  onOpenMailSettings();
+                }}
+                className="ios-pill-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              >
+                <Mail className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                <span>Подключить Яндекс.Почту (1 мин)</span>
+              </button>
+            )}
           </div>
         </div>
       </section>

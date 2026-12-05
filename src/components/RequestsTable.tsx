@@ -1,26 +1,35 @@
-import { ExternalLink, FileCheck2, FileUp, Mail, PanelRightOpen } from 'lucide-react';
+import { ExternalLink, FileCheck2, FileUp, Mail, PanelRightOpen, UserCheck } from 'lucide-react';
 import { useRef } from 'react';
 import { URGENCY_META } from '../constants/organization';
-import type { ProcurementRequest } from '../types/procurement';
+import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
+import { getNextActionForRequest } from '../utils/roleGuides';
 import { SlaBadge, StatusBadge } from './StatusBadge';
 
 interface RequestsTableProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   selectedId: string | null;
   sitesMap?: Record<string, string>;
+  currentUserRole?: OrgRole | null;
+  currentUserId?: string | null;
+  isInOrganization?: boolean;
   onSelect: (id: string) => void;
   onAttachInvoice: (request: ProcurementRequest, file: File) => void;
   onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
+  onQuickTakeInWork?: (request: ProcurementRequest) => void;
 }
 
 export function RequestsTable({
   items,
   selectedId,
   sitesMap = {},
+  currentUserRole = null,
+  currentUserId = null,
+  isInOrganization = false,
   onSelect,
   onAttachInvoice,
   onOpenInvoiceFile,
+  onQuickTakeInWork,
 }: RequestsTableProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const targetRequestRef = useRef<ProcurementRequest | null>(null);
@@ -75,6 +84,11 @@ export function RequestsTable({
             );
             const firstPdfInvoice = request.invoices?.find((inv) => Boolean(inv.fileName));
             const invoicesCount = request.invoices?.length ?? 0;
+            const nextAction = getNextActionForRequest(request, {
+              role: currentUserRole,
+              currentUserId,
+              isInOrganization,
+            });
 
             return (
               <tr
@@ -106,8 +120,14 @@ export function RequestsTable({
                   {(request.urgency === 'emergency' ||
                     request.urgency === 'urgent' ||
                     (request.siteId && sitesMap[request.siteId]) ||
-                    request.assignedBuyerName) && (
+                    request.assignedBuyerName ||
+                    (isInOrganization && nextAction.isMyTurn)) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {isInOrganization && nextAction.isMyTurn && (
+                        <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                          Ваш ход: {nextAction.shortTag}
+                        </span>
+                      )}
                       {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -137,7 +157,7 @@ export function RequestsTable({
                 </td>
 
                 <td className="px-3 py-3 align-top">
-                  <StatusBadge status={request.status} />
+                  <StatusBadge status={request.status} isInOrganization={isInOrganization} />
                 </td>
 
                 <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
@@ -258,6 +278,18 @@ export function RequestsTable({
                     className="inline-flex items-center justify-end gap-1.5"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {isInOrganization &&
+                      nextAction.kind === 'take_in_work' &&
+                      onQuickTakeInWork && (
+                        <button
+                          type="button"
+                          onClick={() => onQuickTakeInWork(request)}
+                          className="ios-btn-blue inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold leading-none whitespace-nowrap"
+                        >
+                          <UserCheck className="h-3 w-3" />
+                          <span className="leading-none">Взять себе</span>
+                        </button>
+                      )}
                     {request.emailUrl && (
                       <a
                         href={request.emailUrl}

@@ -1,21 +1,30 @@
-import { ChevronRight, FileCheck2, Mail } from 'lucide-react';
+import { ChevronRight, FileCheck2, Mail, UserCheck } from 'lucide-react';
 import { URGENCY_META } from '../constants/organization';
-import type { ProcurementRequest } from '../types/procurement';
+import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatInvoiceDelta } from '../utils/formatters';
+import { getNextActionForRequest } from '../utils/roleGuides';
 import { SlaBadge, StatusBadge } from './StatusBadge';
 
 interface RequestsCardListProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   sitesMap?: Record<string, string>;
+  currentUserRole?: OrgRole | null;
+  currentUserId?: string | null;
+  isInOrganization?: boolean;
   onSelect: (id: string) => void;
   onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
+  onQuickTakeInWork?: (request: ProcurementRequest) => void;
 }
 
 export function RequestsCardList({
   items,
   sitesMap = {},
+  currentUserRole = null,
+  currentUserId = null,
+  isInOrganization = false,
   onSelect,
   onOpenInvoiceFile,
+  onQuickTakeInWork,
 }: RequestsCardListProps) {
   return (
     <div className="space-y-2.5 md:hidden">
@@ -26,6 +35,11 @@ export function RequestsCardList({
         const delta = formatInvoiceDelta(request.totalAmount, request.invoiceAmount);
         const firstPdfInvoice = request.invoices?.find((inv) => Boolean(inv.fileName));
         const invoicesCount = request.invoices?.length ?? 0;
+        const nextAction = getNextActionForRequest(request, {
+          role: currentUserRole,
+          currentUserId,
+          isInOrganization,
+        });
 
         return (
           <div
@@ -67,8 +81,14 @@ export function RequestsCardList({
             {(request.urgency === 'emergency' ||
               request.urgency === 'urgent' ||
               (request.siteId && sitesMap[request.siteId]) ||
-              request.assignedBuyerName) && (
+              request.assignedBuyerName ||
+              (isInOrganization && nextAction.isMyTurn)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {isInOrganization && nextAction.isMyTurn && (
+                  <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                    Ваш ход: {nextAction.shortTag}
+                  </span>
+                )}
                 {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -103,7 +123,7 @@ export function RequestsCardList({
             )}
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge status={request.status} compact />
+              <StatusBadge status={request.status} compact isInOrganization={isInOrganization} />
               <div className="text-right tabular-nums">
                 <span className="font-mono text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   {request.invoiceAmount !== undefined
@@ -161,6 +181,18 @@ export function RequestsCardList({
               </div>
 
               <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                {isInOrganization &&
+                  nextAction.kind === 'take_in_work' &&
+                  onQuickTakeInWork && (
+                    <button
+                      type="button"
+                      onClick={() => onQuickTakeInWork(request)}
+                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>Взять себе</span>
+                    </button>
+                  )}
                 {request.emailUrl && (
                   <a
                     href={request.emailUrl}

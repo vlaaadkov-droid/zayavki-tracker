@@ -3,6 +3,7 @@ import type { RequestStatus } from '../types/procurement';
 
 interface RequestStepperProps {
   status: RequestStatus;
+  currentOwnerHint?: string;
 }
 
 interface StepDef {
@@ -13,7 +14,7 @@ interface StepDef {
 
 const CHAIN_STEPS: readonly StepDef[] = [
   { id: 'created', label: '1. Создана (Инженер)', shortLabel: 'Создана' },
-  { id: 'supply', label: '2. У снабженца (Жду счёт)', shortLabel: 'У снабженца' },
+  { id: 'supply', label: '2. У снабженца (Ждём счёт)', shortLabel: 'У снабженца' },
   { id: 'approval', label: '3. На согласовании', shortLabel: 'Согласование' },
   { id: 'delivery', label: '4. Согласовано · Ждёт поставки', shortLabel: 'Ждёт поставки' },
   { id: 'done', label: '5. Закрыто', shortLabel: 'Закрыто' },
@@ -37,7 +38,7 @@ function statusToStepIndex(status: RequestStatus): number {
   }
 }
 
-export function RequestStepper({ status }: RequestStepperProps) {
+export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps) {
   if (status === 'rejected') {
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-[#FF3B30]/30 bg-[#FF3B30]/[0.08] px-3.5 py-2 text-xs font-medium text-[#C41E14] dark:border-[#FF453A]/35 dark:bg-[#FF453A]/[0.14] dark:text-[#FF6961]">
@@ -96,6 +97,12 @@ export function RequestStepper({ status }: RequestStepperProps) {
           );
         })}
       </div>
+
+      {currentOwnerHint && (
+        <div className="mt-2 border-t border-black/[0.05] pt-1.5 text-center text-[11px] text-[#6E6E73] dark:border-white/[0.06] dark:text-[#98989D]">
+          Сейчас этап: <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">{currentOwnerHint}</strong>
+        </div>
+      )}
     </div>
   );
 }

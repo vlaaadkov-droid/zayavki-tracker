@@ -36,7 +36,8 @@ const NEUTRAL_PILL =
   'bg-slate-900/[0.06] text-[#1C1C1E] border-slate-900/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
 
 export function buildStatusMetaMap(
-  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
+  isInOrganization = false
 ): Record<RequestStatus, StatusMeta> {
   const supplyName = prefs.supplyName.trim() || DEFAULT_WORKSPACE_PREFERENCES.supplyName;
   const directorName = prefs.directorName.trim() || DEFAULT_WORKSPACE_PREFERENCES.directorName;
@@ -49,16 +50,18 @@ export function buildStatusMetaMap(
       dotClass: 'bg-zinc-400 dark:bg-zinc-500',
     },
     waiting_invoice: {
-      label: `Жду счёт (${supplyName})`,
-      shortLabel: 'Жду счёт',
-      responsible: supplyName,
+      label: isInOrganization ? 'У снабженца (ждём счёт)' : `Жду счёт (${supplyName})`,
+      shortLabel: isInOrganization ? 'У снабженца' : 'Жду счёт',
+      responsible: isInOrganization ? undefined : supplyName,
       badgeClass: NEUTRAL_PILL,
       dotClass: 'bg-[#FF9500] dark:bg-[#FF9F0A]',
     },
     waiting_approval: {
-      label: `На согласовании (${directorName})`,
+      label: isInOrganization
+        ? 'На согласовании у руководителя'
+        : `На согласовании (${directorName})`,
       shortLabel: 'Согласование',
-      responsible: directorName,
+      responsible: isInOrganization ? undefined : directorName,
       badgeClass: NEUTRAL_PILL,
       dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
     },
@@ -92,9 +95,10 @@ export function buildStatusMetaMap(
 
 export function getStatusMeta(
   status: RequestStatus,
-  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES
+  prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
+  isInOrganization = false
 ): StatusMeta {
-  return buildStatusMetaMap(prefs)[status];
+  return buildStatusMetaMap(prefs, isInOrganization)[status];
 }
 
 export const STATUS_META: Record<RequestStatus, StatusMeta> = buildStatusMetaMap(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   Copy,
   ExternalLink,
@@ -22,6 +23,7 @@ import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
+import { canDeleteRequest, getNextActionForRequest } from '../utils/roleGuides';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import { summarizeRequestInvoices } from '../services/storageService';
 import type {
@@ -186,7 +188,7 @@ function toInvoiceDraftMap(invoices: RequestInvoice[]): Record<string, InvoiceDr
 export function RequestDetailDrawer({
   request,
   isParsingInvoice,
-  showApprovalPrompt,
+  showApprovalPrompt: _showApprovalPrompt,
   invoiceParseWarning,
   onDismissApprovalPrompt,
   onClose,
@@ -238,6 +240,7 @@ export function RequestDetailDrawer({
   const [isSubmittingDirectDecision, setIsSubmittingDirectDecision] = useState(false);
   const [isAssigningBuyer, setIsAssigningBuyer] = useState(false);
   const [isQuickSendingApproval, setIsQuickSendingApproval] = useState(false);
+  const [showExtraLink, setShowExtraLink] = useState(false);
   const [emailLogs, setEmailLogs] = useState<RequestEmailLog[]>([]);
 
   const allContacts = getContactsList(workspacePrefs);
@@ -447,6 +450,7 @@ export function RequestDetailDrawer({
     setInvoiceDrafts(toInvoiceDraftMap(request?.invoices ?? []));
     setConfirmDeleteId(null);
     setConfirmDeleteInvoiceId(null);
+    setShowExtraLink(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentRequestId]);
 
@@ -545,6 +549,7 @@ export function RequestDetailDrawer({
     onClose();
   };
 
+  const isOrgMode = Boolean(organization && request.orgId);
   const invoices = request.invoices ?? [];
   const invoiceSummary = summarizeRequestInvoices(invoices);
   const invoiceTotalAmount = invoiceSummary.invoiceAmount ?? 0;
@@ -561,6 +566,15 @@ export function RequestDetailDrawer({
     Boolean(request.orgId && onDirectDecideApproval) &&
     (currentUserRole === 'director' || currentUserRole === 'admin') &&
     (request.status === 'waiting_approval' || latestApproval?.status === 'pending');
+
+  const nextAction = getNextActionForRequest(request, {
+    role: currentUserRole,
+    currentUserId,
+    isInOrganization: isOrgMode,
+    latestApprovalStatus: latestApproval?.status ?? null,
+  });
+  const allowDelete = canDeleteRequest(request, currentUserRole, currentUserId, isOrgMode);
+  const firstPdfInvoice = invoices.find((inv) => Boolean(inv.fileName || inv.storagePath));
 
   const quickNext = getQuickNextStatusAction(request.status);
   const slaInfo = getSlaInfo(
@@ -583,7 +597,7 @@ export function RequestDetailDrawer({
 
   const statusOptions = STATUS_ORDER.map((s) => ({
     value: s,
-    label: getStatusMeta(s, workspacePrefs).label,
+    label: getStatusMeta(s, workspacePrefs, isOrgMode).label,
   }));
 
   const handleDeleteItem = (itemId: string) => {
@@ -606,11 +620,6 @@ export function RequestDetailDrawer({
       (m.role === 'director' || m.role === 'admin') &&
       Boolean(m.loginId || m.email)
   );
-  const canQuickSendInvoiceForApproval =
-    isCloudAccount &&
-    Boolean(request.orgId && onSendForApproval) &&
-    invoices.length > 0 &&
-    (request.status === 'waiting_invoice' || request.status === 'draft');
 
   return (
     <div
@@ -654,7 +663,7 @@ export function RequestDetailDrawer({
                 <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                   {request.id}
                 </span>
-                <StatusBadge status={request.status} />
+                <StatusBadge status={request.status} isInOrganization={isOrgMode} />
                 {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
@@ -687,7 +696,7 @@ export function RequestDetailDrawer({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {onSendForApproval && (
+              {!isOrgMode && onSendForApproval && (
                 <button
                   type="button"
                   onClick={() => setIsApprovalFormOpen((prev) => !prev)}
@@ -767,48 +776,50 @@ export function RequestDetailDrawer({
               )}
             </div>
 
-            {confirmDeleteId === request.id ? (
-              <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
-                <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
-                  Удалить заявку?
-                </span>
+            {allowDelete && (
+              confirmDeleteId === request.id ? (
+                <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
+                  <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                    Удалить заявку?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void onDeleteRequest(request.id)}
+                    className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#D70015] dark:bg-[#FF453A]"
+                  >
+                    Да
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                  >
+                    Нет
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => void onDeleteRequest(request.id)}
-                  className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#D70015] dark:bg-[#FF453A]"
+                  onClick={() => setConfirmDeleteId(request.id)}
+                  className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
                 >
-                  Да
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Удалить</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteId(null)}
-                  className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
-                >
-                  Нет
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(request.id)}
-                className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Удалить</span>
-              </button>
+              )
             )}
           </div>
         </header>
 
         {/* Прокручиваемое содержимое */}
         <div className="safe-bottom-lg min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6">
-          {/* Сквозная цепочка этапов заявки (как в 1С) */}
-          <RequestStepper status={request.status} />
+          {/* Сквозная цепочка этапов заявки */}
+          <RequestStepper status={request.status} currentOwnerHint={nextAction.title} />
 
           {/* Мобильный верхний блок: статус, переносимое название и действия внутри скролла */}
           <section className="ios-card space-y-3 rounded-2xl p-4 md:hidden">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={request.status} />
+              <StatusBadge status={request.status} isInOrganization={isOrgMode} />
               {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
@@ -871,7 +882,7 @@ export function RequestDetailDrawer({
                 </button>
               )}
 
-              {onSendForApproval && (
+              {!isOrgMode && onSendForApproval && (
                 <button
                   type="button"
                   onClick={() => setIsApprovalFormOpen((prev) => !prev)}
@@ -892,35 +903,37 @@ export function RequestDetailDrawer({
                 <span>Excel</span>
               </button>
 
-              {confirmDeleteId === request.id ? (
-                <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
-                  <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
-                    Удалить?
-                  </span>
+              {allowDelete && (
+                confirmDeleteId === request.id ? (
+                  <div className="flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3 py-1 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15">
+                    <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                      Удалить?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void onDeleteRequest(request.id)}
+                      className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                    >
+                      Да
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]"
+                    >
+                      Нет
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => void onDeleteRequest(request.id)}
-                    className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                    onClick={() => setConfirmDeleteId(request.id)}
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
                   >
-                    Да
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Удалить</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteId(null)}
-                    className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]"
-                  >
-                    Нет
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteId(request.id)}
-                  className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3.5 text-xs font-medium text-[#D70015] whitespace-nowrap dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Удалить</span>
-                </button>
+                )
               )}
             </div>
           </section>
@@ -1053,8 +1066,8 @@ export function RequestDetailDrawer({
             )}
           </section>
 
-          {/* Прямое согласование руководителем/админом внутри карточки */}
-          {canDirectApproveInCard && onDirectDecideApproval && (
+          {/* Единый блок «Следующий шаг» / прямое согласование руководителем */}
+          {canDirectApproveInCard && onDirectDecideApproval ? (
             <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/[0.04] p-4 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/[0.08]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1063,11 +1076,31 @@ export function RequestDetailDrawer({
                     Требуется решение руководителя
                   </h3>
                 </div>
-                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold text-[#1C1C1E] tabular-nums dark:bg-white/[0.12] dark:text-[#F5F5F7]">
-                  {invoiceTotalAmount > 0
-                    ? `По счёту: ${formatCurrency(invoiceTotalAmount)}`
-                    : `План: ${formatCurrency(itemsTotal)}`}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {firstPdfInvoice && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onOpenInvoiceFile(
+                          request.id,
+                          firstPdfInvoice.id,
+                          firstPdfInvoice.storagePath,
+                          request.ownerId
+                        )
+                      }
+                      className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-[11px] font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Открыть PDF-счёт</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  )}
+                  <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold text-[#1C1C1E] tabular-nums dark:bg-white/[0.12] dark:text-[#F5F5F7]">
+                    {invoiceTotalAmount > 0
+                      ? `По счёту: ${formatCurrency(invoiceTotalAmount)}`
+                      : `План: ${formatCurrency(itemsTotal)}`}
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -1134,6 +1167,179 @@ export function RequestDetailDrawer({
                     <span>На доработку</span>
                   </button>
                 </div>
+              </div>
+            </section>
+          ) : nextAction.isMyTurn && nextAction.buttonLabel ? (
+            <section
+              className={`ios-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                nextAction.tone === 'green'
+                  ? 'border-[#34C759]/30 bg-[#34C759]/[0.06] dark:border-[#30D158]/35 dark:bg-[#30D158]/[0.08]'
+                  : nextAction.tone === 'amber'
+                    ? 'border-[#E5A400]/35 bg-[#FFCC00]/[0.08] dark:border-[#FFD60A]/35 dark:bg-[#FFD60A]/[0.08]'
+                    : 'border-[#0062CC]/25 bg-[#0062CC]/[0.05] dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/[0.09]'
+              }`}
+            >
+              <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-white/[0.12] dark:text-[#64D2FF]">
+                    Ваш следующий шаг
+                  </span>
+                  <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    {nextAction.title}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  {nextAction.description}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {nextAction.kind === 'send_to_supply' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onOpenEmailTemplates(request)}
+                      className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      <span>{nextAction.buttonLabel}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onChangeStatus(request, 'waiting_invoice')}
+                      className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
+                    >
+                      <span>Просто в работу</span>
+                    </button>
+                  </>
+                )}
+
+                {nextAction.kind === 'take_in_work' && onAssignBuyer && currentUserId && (
+                  <button
+                    type="button"
+                    disabled={isAssigningBuyer}
+                    onClick={async () => {
+                      const owner = request.ownerId || currentUserId;
+                      setIsAssigningBuyer(true);
+                      try {
+                        await onAssignBuyer(owner, request.id, currentUserId);
+                      } finally {
+                        setIsAssigningBuyer(false);
+                      }
+                    }}
+                    className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{isAssigningBuyer ? 'Назначаем…' : nextAction.buttonLabel}</span>
+                  </button>
+                )}
+
+                {nextAction.kind === 'attach_invoice' && (
+                  <button
+                    type="button"
+                    disabled={isParsingInvoice}
+                    onClick={() => pdfInputRef.current?.click()}
+                    className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{isParsingInvoice ? 'Распознаём…' : nextAction.buttonLabel}</span>
+                  </button>
+                )}
+
+                {nextAction.kind === 'send_to_director' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isQuickSendingApproval}
+                      onClick={async () => {
+                        if (isOrgMode && onSendForApproval) {
+                          if (!preferredDirectorMember) {
+                            setIsApprovalFormOpen(true);
+                            return;
+                          }
+                          const targetType = preferredDirectorMember.loginId ? 'login' : 'email';
+                          const targetValue = preferredDirectorMember.loginId
+                            ? normalizeLoginId(preferredDirectorMember.loginId)
+                            : (preferredDirectorMember.email ?? '').trim();
+                          if (!targetValue) {
+                            setIsApprovalFormOpen(true);
+                            return;
+                          }
+                          setIsQuickSendingApproval(true);
+                          try {
+                            await onSendForApproval(
+                              request.id,
+                              targetValue,
+                              invoiceSummary.invoiceNumber
+                                ? `Счёт № ${invoiceSummary.invoiceNumber} прикреплён и готов к согласованию`
+                                : 'Счёт прикреплён и готов к согласованию',
+                              targetType,
+                              request.ownerId ?? null
+                            );
+                            onDismissApprovalPrompt();
+                          } finally {
+                            setIsQuickSendingApproval(false);
+                          }
+                        } else {
+                          void onChangeStatus(request, 'waiting_approval');
+                          onDismissApprovalPrompt();
+                        }
+                      }}
+                      className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] disabled:opacity-50 dark:bg-[#30D158] dark:text-[#0B1C0E]"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>
+                        {isQuickSendingApproval ? 'Отправка…' : nextAction.buttonLabel}
+                      </span>
+                    </button>
+                    {isOrgMode && onSendForApproval && (
+                      <button
+                        type="button"
+                        onClick={() => setIsApprovalFormOpen((prev) => !prev)}
+                        className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                      >
+                        Выбрать получателя
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {nextAction.kind === 'director_decide' && (
+                  <button
+                    type="button"
+                    onClick={() => void onChangeStatus(request, 'in_delivery')}
+                    className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Согласовать → В поставку</span>
+                  </button>
+                )}
+
+                {nextAction.kind === 'confirm_receipt' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      flushAllDrafts();
+                      void onToggleAllItemsReceived(request, true);
+                      void onChangeStatus(request, 'completed');
+                    }}
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{nextAction.buttonLabel}</span>
+                  </button>
+                )}
+              </div>
+            </section>
+          ) : (
+            <section className="ios-card flex items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-xs">
+              <div className="min-w-0">
+                <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  {nextAction.title}
+                </span>
+                <span className="ml-2 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  · {nextAction.description}
+                </span>
               </div>
             </section>
           )}
@@ -1431,42 +1637,6 @@ export function RequestDetailDrawer({
             </section>
           )}
 
-          {/* Подсказка согласования после распознавания счёта */}
-          {showApprovalPrompt && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-3 dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
-              <div className="flex items-start gap-2.5 text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFB340]" />
-                <div>
-                  <div className="font-semibold">
-                    Счёт прикреплён — перевести заявку на согласование ({workspacePrefs.directorGreeting})?
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                    Статус станет «На согласовании», а таймер SLA начнёт отсчёт с сегодняшнего дня.
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void onChangeStatus(request, 'waiting_approval');
-                    onDismissApprovalPrompt();
-                  }}
-                  className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
-                >
-                  <span>Перевести</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onDismissApprovalPrompt}
-                  className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
-                >
-                  <span>Позже</span>
-                </button>
-              </div>
-            </div>
-          )}
-
           {invoiceParseWarning && (
             <div className="rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-4 py-2.5 text-xs text-[#B25000] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]">
               {invoiceParseWarning}
@@ -1532,49 +1702,6 @@ export function RequestDetailDrawer({
                   <Plus className="h-3.5 w-3.5" />
                   <span>Добавить счёт</span>
                 </button>
-                {canQuickSendInvoiceForApproval && onSendForApproval && (
-                  <button
-                    type="button"
-                    disabled={isQuickSendingApproval}
-                    onClick={async () => {
-                      if (!preferredDirectorMember) {
-                        setIsApprovalFormOpen(true);
-                        return;
-                      }
-                      const targetType = preferredDirectorMember.loginId ? 'login' : 'email';
-                      const targetValue = preferredDirectorMember.loginId
-                        ? normalizeLoginId(preferredDirectorMember.loginId)
-                        : (preferredDirectorMember.email ?? '').trim();
-                      if (!targetValue) {
-                        setIsApprovalFormOpen(true);
-                        return;
-                      }
-                      setIsQuickSendingApproval(true);
-                      try {
-                        await onSendForApproval(
-                          request.id,
-                          targetValue,
-                          invoiceSummary.invoiceNumber
-                            ? `Счёт № ${invoiceSummary.invoiceNumber} прикреплён и готов к согласованию`
-                            : 'Счёт прикреплён и готов к согласованию',
-                          targetType,
-                          request.ownerId ?? null
-                        );
-                        onDismissApprovalPrompt();
-                      } finally {
-                        setIsQuickSendingApproval(false);
-                      }
-                    }}
-                    className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-semibold text-white transition hover:bg-[#1E7A34] disabled:opacity-50 dark:bg-[#30D158] dark:text-[#0B1C0E]"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>
-                      {isQuickSendingApproval
-                        ? 'Отправка…'
-                        : 'Отправить счёт на согласование'}
-                    </span>
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1825,7 +1952,7 @@ export function RequestDetailDrawer({
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
                 >
                   <CalendarClock className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <span>Ожидаемая дата поставки (ETA)</span>
+                  <span>Плановая дата поставки</span>
                 </label>
                 {expectedDeliveryDateDraft && (
                   <button
@@ -1876,42 +2003,55 @@ export function RequestDetailDrawer({
                 className={FIELD_INPUT_CLASS}
               />
               <div className="text-[11px] text-[#8E8E93]">
-                Если указана, просрочка считается после этой даты вместо {workspacePrefs.slaInDeliveryWarn} дн.
+                Если указать дату, напоминание о задержке сработает после неё.
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="req-email-url"
-                  className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
+              {emailUrlDraft.trim() || showExtraLink ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="req-email-url"
+                      className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
+                    >
+                      Ссылка на письмо / переписку (необязательно)
+                    </label>
+                    {emailUrlDraft.trim() && (
+                      <a
+                        href={emailUrlDraft.trim()}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                      >
+                        <span>Открыть</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <input
+                    id="req-email-url"
+                    type="url"
+                    value={emailUrlDraft}
+                    onChange={(e) => {
+                      setEmailUrlDraft(e.target.value);
+                      scheduleMetaSave();
+                    }}
+                    onBlur={flushMetaDraft}
+                    placeholder="https://mail.yandex.ru/..."
+                    className={FIELD_INPUT_CLASS}
+                  />
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowExtraLink(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6E73] transition hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
                 >
-                  Ссылка на письмо / переписку
-                </label>
-                {emailUrlDraft.trim() && (
-                  <a
-                    href={emailUrlDraft.trim()}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
-                  >
-                    <span>Открыть</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-              <input
-                id="req-email-url"
-                type="url"
-                value={emailUrlDraft}
-                onChange={(e) => {
-                  setEmailUrlDraft(e.target.value);
-                  scheduleMetaSave();
-                }}
-                onBlur={flushMetaDraft}
-                placeholder="https://mail.yandex.ru/..."
-                className={FIELD_INPUT_CLASS}
-              />
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  <span>Добавить ссылку на письмо вручную</span>
+                </button>
+              )}
               <div className="text-[11px] text-[#8E8E93]">
                 Создано: {formatDate(request.createdAt)} · Статус от {formatDate(request.statusUpdatedAt)}
               </div>

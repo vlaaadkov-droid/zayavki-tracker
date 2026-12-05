@@ -1,4 +1,5 @@
-import { FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { FileSpreadsheet, HelpCircle, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -62,6 +63,8 @@ export function Header({
     orgRole === 'director' ||
     orgRole === 'admin' ||
     pendingApprovalsCount > 0;
+  const hideCreateButtons = Boolean(organizationName && orgRole === 'director');
+  const roleLabel = orgRole ? ORG_ROLE_META[orgRole]?.label : null;
 
   const viewSwitcher = (
     <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
@@ -138,7 +141,9 @@ export function Header({
                 <BrandWordmark size="sm" as="h1" />
                 <p className="mt-0.5 hidden pl-1 text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
                   {organizationName
-                    ? `Компания: ${organizationName}`
+                    ? roleLabel
+                      ? `${organizationName} · ${roleLabel}`
+                      : `Компания: ${organizationName}`
                     : 'Оборудование, материалы, счета и каталог'}
                 </p>
               </div>
@@ -163,6 +168,18 @@ export function Header({
               />
             )}
 
+            {onOpenWelcome && (
+              <button
+                type="button"
+                onClick={onOpenWelcome}
+                aria-label="Как пользоваться приложением"
+                title="Как пользоваться приложением"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -179,7 +196,7 @@ export function Header({
               aria-label="Настройки"
               title={
                 storageMode === 'supabase'
-                  ? 'Настройки · Supabase подключён'
+                  ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
               className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
@@ -197,24 +214,28 @@ export function Header({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={onTriggerExcelUpload}
-              className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
-              <span>Загрузить Excel</span>
-            </button>
+            {!hideCreateButtons && (
+              <>
+                <button
+                  type="button"
+                  onClick={onTriggerExcelUpload}
+                  className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
+                  <span>Загрузить Excel</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={onOpenQuickDraft}
-              aria-label="Создать новую заявку"
-              className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] transition active:scale-[0.98]"
-            >
-              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span className="hidden sm:inline">Новая заявка</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={onOpenQuickDraft}
+                  aria-label="Создать новую заявку"
+                  className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] transition active:scale-[0.98]"
+                >
+                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <span className="hidden sm:inline">Новая заявка</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 

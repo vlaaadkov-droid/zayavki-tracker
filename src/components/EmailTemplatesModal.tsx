@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ChevronDown,
   Copy,
   ExternalLink,
   FileSpreadsheet,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ORG_ROLE_META } from '../constants/organization';
 import { CustomSelect } from './CustomSelect';
 import {
   hasAliceConfig,
@@ -144,6 +146,7 @@ export function EmailTemplatesModal({
 
   const [activeImproveMode, setActiveImproveMode] = useState<'auto' | 'custom' | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [showAiSection, setShowAiSection] = useState(false);
 
   const isImproving = activeImproveMode !== null;
 
@@ -183,6 +186,7 @@ export function EmailTemplatesModal({
     setCustomInstruction('');
     setPreviousBody(null);
     setAiError(null);
+    setShowAiSection(false);
     setSendError(null);
     setIsAddSupplierOpen(false);
     setNewSupName('');
@@ -587,7 +591,7 @@ export function EmailTemplatesModal({
           <div className="flex items-center gap-2 min-w-0">
             <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Шаблоны писем · {request.id}
+              Отправить письмо · {request.id}
             </h2>
           </div>
           <button
@@ -711,13 +715,13 @@ export function EmailTemplatesModal({
 
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Копия — CC (руководителю в копию)
+                  Копия (руководителю)
                 </label>
                 <input
                   type="text"
                   value={ccEmailsInput}
                   onChange={(e) => setCcEmailsInput(e.target.value)}
-                  placeholder="director@yandex.ru"
+                  placeholder="director@company.ru"
                   className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                 />
               </div>
@@ -736,6 +740,7 @@ export function EmailTemplatesModal({
                       const inTo = toEmailsList.includes(mail);
                       const inCc = ccEmailsList.includes(mail);
                       const label = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
+                      const roleShort = ORG_ROLE_META[m.role]?.shortLabel;
                       return (
                         <div
                           key={m.userId}
@@ -751,10 +756,11 @@ export function EmailTemplatesModal({
                             }`}
                           >
                             {label}
+                            {roleShort ? ` · ${roleShort}` : ''}
                           </button>
                           <button
                             type="button"
-                            title="Добавить / убрать из копии (CC)"
+                            title="Добавить или убрать из копии"
                             onClick={() => toggleEmailInField(ccEmailsInput, setCcEmailsInput, mail)}
                             className={`border-l border-slate-900/[0.1] px-2 py-1 text-[10px] font-semibold transition dark:border-white/[0.1] ${
                               inCc
@@ -762,7 +768,7 @@ export function EmailTemplatesModal({
                                 : 'text-[#6E6E73] hover:bg-slate-100 dark:text-[#98989D] dark:hover:bg-white/[0.1]'
                             }`}
                           >
-                            CC
+                            + Копия
                           </button>
                         </div>
                       );
@@ -1114,85 +1120,107 @@ export function EmailTemplatesModal({
               className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
 
-            {/* Вторая строка: задача для ИИ + кнопки действий */}
-            <div className="mt-3">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Задача для Алисы AI (необязательно)
-                </label>
-                <span className="hidden sm:inline text-[11px] text-[#8E8E93]">
-                  Ctrl + Enter — применить задачу
-                </span>
-              </div>
-              <textarea
-                rows={2}
-                value={customInstruction}
-                onChange={(e) => {
-                  setCustomInstruction(e.target.value);
-                  if (aiError) setAiError(null);
-                }}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && body.trim() && customInstruction.trim()) {
-                    e.preventDefault();
-                    void handleImproveWithAi('custom');
-                  }
-                }}
-                placeholder="Например: сделай короче и строже, добавь маркированный список позиций, попроси ответить сегодня до 16:00..."
-                className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-              />
-
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {/* Вторая строка: задача для ИИ (свёрнута, если Алиса не подключена) */}
+            {!hasAliceReady && !showAiSection ? (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.03]">
                 <button
                   type="button"
-                  disabled={isImproving || !body.trim() || !customInstruction.trim()}
-                  onClick={() => void handleImproveWithAi('custom')}
-                  className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  onClick={() => setShowAiSection(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
                 >
-                  {activeImproveMode === 'custom' && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  <span>
-                    {activeImproveMode === 'custom' ? 'Применяем...' : 'Применить задачу'}
-                  </span>
+                  <Sparkles className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <span>Улучшить текст с Алисой AI (по желанию)</span>
+                  <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-
                 <button
                   type="button"
-                  disabled={isImproving || !body.trim()}
-                  onClick={() => void handleImproveWithAi('auto')}
-                  className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
+                  onClick={onOpenAiSettings}
+                  className="text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                 >
-                  {activeImproveMode === 'auto' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {activeImproveMode === 'auto'
-                      ? 'Улучшаем...'
-                      : 'Улучшить с Алисой AI'}
-                  </span>
+                  Подключить ключ
                 </button>
               </div>
-              {sendError && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{sendError}</span>
-                  </div>
-                  {onOpenMailSettings && (
-                    <button
-                      type="button"
-                      onClick={onOpenMailSettings}
-                      className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#D70015] hover:bg-white dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
-                    >
-                      <Settings className="h-3 w-3" />
-                      <span>Настройки почты</span>
-                    </button>
-                  )}
+            ) : (
+              <div className="mt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    Задача для Алисы AI (необязательно)
+                  </label>
+                  <span className="hidden sm:inline text-[11px] text-[#8E8E93]">
+                    Ctrl + Enter — применить задачу
+                  </span>
                 </div>
-              )}
-            </div>
+                <textarea
+                  rows={2}
+                  value={customInstruction}
+                  onChange={(e) => {
+                    setCustomInstruction(e.target.value);
+                    if (aiError) setAiError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && body.trim() && customInstruction.trim()) {
+                      e.preventDefault();
+                      void handleImproveWithAi('custom');
+                    }
+                  }}
+                  placeholder="Например: сделай короче и строже, добавь маркированный список позиций, попроси ответить сегодня до 16:00..."
+                  className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                />
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isImproving || !body.trim() || !customInstruction.trim()}
+                    onClick={() => void handleImproveWithAi('custom')}
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  >
+                    {activeImproveMode === 'custom' && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {activeImproveMode === 'custom' ? 'Применяем...' : 'Применить задачу'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isImproving || !body.trim()}
+                    onClick={() => void handleImproveWithAi('auto')}
+                    className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {activeImproveMode === 'auto' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {activeImproveMode === 'auto'
+                        ? 'Улучшаем...'
+                        : 'Улучшить с Алисой AI'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {sendError && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{sendError}</span>
+                </div>
+                {onOpenMailSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenMailSettings}
+                    className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#D70015] hover:bg-white dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
+                  >
+                    <Settings className="h-3 w-3" />
+                    <span>Настройки почты</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

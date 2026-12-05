@@ -26,11 +26,14 @@ import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters'
 import { formatApprovalOwnerLabel } from '../utils/loginId';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
+import { RequestCommentsSection } from './RequestCommentsSection';
 
 interface ApprovalsViewProps {
   items: IncomingApprovalItem[];
   isLoading: boolean;
   isCloudAccount: boolean;
+  currentUserId?: string | null;
+  commentsRealtimeVersion?: number;
   onRefresh: () => void;
   onDecide: (
     approvalId: string,
@@ -39,9 +42,11 @@ interface ApprovalsViewProps {
   ) => Promise<boolean>;
   onDownloadExcel: (request: ProcurementRequest) => void;
   onOpenSharedFile: (storagePath: string) => Promise<void>;
+  onOpenEmailTemplates?: (request: ProcurementRequest) => void;
   onCopyText: (text: string, label: string) => void;
   onEditItem?: (request: ProcurementRequest, item: RequestItem) => void;
   onDeleteItem?: (request: ProcurementRequest, itemId: string) => void;
+  onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
 type ApprovalsSubTab = 'pending' | 'reviewed';
@@ -77,13 +82,17 @@ export function ApprovalsView({
   items,
   isLoading,
   isCloudAccount,
+  currentUserId = null,
+  commentsRealtimeVersion = 0,
   onRefresh,
   onDecide,
   onDownloadExcel,
   onOpenSharedFile,
+  onOpenEmailTemplates,
   onCopyText,
   onEditItem,
   onDeleteItem,
+  onNotify,
 }: ApprovalsViewProps) {
   const [subTab, setSubTab] = useState<ApprovalsSubTab>('pending');
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
@@ -158,8 +167,8 @@ export function ApprovalsView({
             </h2>
           </div>
           <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-            Здесь отображаются только заявки, которые коллеги отправили по вашему логину или
-            email аккаунта. Позиции, суммы, счета и исходный Excel открыты для просмотра.
+            Все заявки компании, ожидающие вашего согласования: позиции, суммы, PDF-счета,
+            переписка команды и исходный Excel.
           </p>
         </div>
 
@@ -510,20 +519,32 @@ export function ApprovalsView({
                         </h4>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleDownloadOriginalOrExport(selectedItem.request!)
-                        }
-                        className="ios-pill-btn inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium"
-                      >
-                        <Download className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
-                        <span>
-                          {selectedItem.request.excelFileName
-                            ? `Скачать ${selectedItem.request.excelFileName}`
-                            : 'Сформировать и скачать Excel'}
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onOpenEmailTemplates && selectedItem.request && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenEmailTemplates(selectedItem.request!)}
+                            className="ios-pill-btn inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-[#0062CC] dark:text-[#64D2FF]"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            <span>Письмо</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadOriginalOrExport(selectedItem.request!)
+                          }
+                          className="ios-pill-btn inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium"
+                        >
+                          <Download className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
+                          <span>
+                            {selectedItem.request.excelFileName
+                              ? `Скачать ${selectedItem.request.excelFileName}`
+                              : 'Сформировать и скачать Excel'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     {(!selectedItem.request.invoices ||
@@ -577,6 +598,19 @@ export function ApprovalsView({
                       </div>
                     )}
                   </div>
+
+                  {/* Живая лента комментариев команды */}
+                  <RequestCommentsSection
+                    requestId={selectedItem.request.id}
+                    requestOwnerId={selectedItem.request.ownerId}
+                    currentUserId={currentUserId}
+                    isCloudAccount={isCloudAccount}
+                    legacyNotes={selectedItem.request.notes}
+                    onChangeLegacyNotes={() => {}}
+                    onBlurLegacyNotes={() => {}}
+                    realtimeVersion={commentsRealtimeVersion}
+                    onNotify={onNotify}
+                  />
 
                   {/* Таблица позиций (редактируемая для корпоративных заявок с историей правок) */}
                   {(() => {

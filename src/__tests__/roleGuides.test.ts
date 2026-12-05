@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { buildStatusMetaMap } from '../constants/statuses';
+import type { ProcurementRequest, RequestStatus } from '../types/procurement';
+import {
+  canDeleteRequest,
+  getNextActionForRequest,
+  getRoleOnboardingConfig,
+} from '../utils/roleGuides';
+import { DEFAULT_WORKSPACE_PREFERENCES } from '../utils/workspacePrefs';
+
+function makeRequest(
+  overrides: Partial<ProcurementRequest> = {}
+): ProcurementRequest {
+  return {
+    id: 'REQ-2026-200',
+    ownerId: 'user-initiator',
+    orgId: 'org-1',
+    title: 'Насос подпитки котла',
+    status: 'waiting_invoice',
+    statusUpdatedAt: '2026-12-05T10:00:00Z',
+    createdAt: '2026-12-05T09:00:00Z',
+    totalAmount: 25000,
+    notes: '',
+    statusHistory: [],
+    items: [],
+    invoices: [],
+    ...overrides,
+  };
+}
+
+describe('roleGuides onboarding, next actions, delete guard & status labels', () => {
+  it('provides 3 role-specific onboarding steps for every role and null fallback', () => {
+    const roles = ['initiator', 'buyer', 'director', 'admin', null] as const;
+    for (const role of roles) {
+      const cfg = getRoleOnboardingConfig(role);
+      expect(cfg.steps).toHaveLength(3);
+      expect(cfg.headline.length).toBeGreaterThan(5);
+      expect(cfg.summary.length).toBeGreaterThan(10);
+      expect(cfg.activeChainStepIndex).toBeGreaterThanOrEqual(0);
+      expect(cfg.activeChainStepIndex).toBeLessThanOrEqual(4);
+    }
+    expect(getRoleOnboardingConfig('buyer').activeChainStepIndex).toBe(1);
+    expect(getRoleOnboardingConfig('director').activeChainStepIndex).toBe(2);
+  });
+
+  it('guides buyer through take_in_work -> attach_invoice -> send_to_director', () => {
+    const unassigned = makeRequest({
+      status: 'waiting_invoice',
+      assignedBuyerId: null,
+      invoices: [],
+    });
+    const step1 = getNextActionForRequest(unassigned, {
+      role: 'buyer',
+      currentUserId: 'user-buyer',
+      isInOrganization: true,
+    });
+    expect(step1.kind).toBe('take_in_work');
+    expect(step1.isMyTurn).toBe(true);
+
+    const assignedNoInvoice = makeRequest({
+      status: 'waiting_invoice',
+      assignedBuyerId: 'user-buyer',
+      invoices: [],
+    });
+    const step2 = getNextActionForRequest(assignedNoInvoice, {
+      role: 'buyer',
+      currentUserId: 'user-buyer',
+      isInOrganization: true,
+    });
+    expect(step2.kind).toBe('attach_invoice');
+    expect(step2.isMyTurn).toBe(true);
+
+    const assignedWithInvoice = makeRequest({
+      status: 'waiting_invoice',
+      assignedBuyerId: 'user-buyer',
+      invoices: [
+        {
+          id: 'inv-1',
+          number: '123',
+          supplier: 'Агромакс',
+          amount: 25000,
+          paymentStatus: 'unpaid',
+          createdAt: '2026-12-05T11:00:00Z',
+        },
+      ],
+    });
+    const step3 = getNextActionForRequest(assignedWithInvoice, {
+      role: 'buyer',
+      currentUserId: 'user-buyer',
+      isInOrganization: true,
+    });
+    expect(step3.kind).toBe('send_to_director');
+    expect(step3.isMyTurn).toBe(true);
+    expect(step3.tone).toBe('green');
+  });
+
+  it('guides director only when status is waiting_approval and initiator for draft/delivery', () => {
+    const waitingInvoice = makeRequest({ status: 'waiting_invoice' });
+    expect(
+      getNextActionForRequest(waitingInvoice, {
+        role: 'director',
+        currentUserId: 'user-dir',
+        isInOrganization: true,
+      }).isMyTurn
+    ).toBe(false);
+
+    const waitingApproval = makeRequest({ status: 'waiting_approval' });
+    const dirAction = getNextActionForRequest(waitingApproval, {
+      role: 'director',
+      currentUserId: 'user-dir',
+      isInOrganization: true,
+    });
+    expect(dirAction.kind).toBe('director_decide');
+    expect(dirAction.isMyTurn).toBe(true);
+
+    const buyerSeeingApproval = getNextActionForRequest(waitingApproval, {
+      role: 'buyer',
+      currentUserId: 'user-buyer',
+      isInOrganization: true,
+    });
+    expect(buyerSeeingApproval.kind).toBe('waiting_other');
+    expect(buyerSeeingApproval.isMyTurn).toBe(false);
+
+    const draft = makeRequest({ status: 'draft' });
+    expect(
+      getNextActionForRequest(draft, {
+        role: 'initiator',
+        currentUserId: 'user-initiator',
+        isInOrganization: true,
+      }).kind
+    ).toBe('send_to_supply');
+
+    const inDelivery = makeRequest({ status: 'in_delivery' });
+    expect(
+      getNextActionForRequest(inDelivery, {
+        role: 'initiator',
+        currentUserId: 'user-initiator',
+        isInOrganization: true,
+      }).kind
+    ).toBe('confirm_receipt');
+
+    for (const terminal of ['completed', 'rejected'] as RequestStatus[]) {
+      const action = getNextActionForRequest(makeRequest({ status: terminal }), {
+        role: 'admin',
+        currentUserId: 'user-admin',
+        isInOrganization: true,
+      });
+      expect(action.isMyTurn).toBe(false);
+    }
+  });
+
+  it('restricts deletion in org mode to admins or initiator own drafts', () => {
+    const activeReq = makeRequest({ status: 'waiting_invoice', ownerId: 'user-initiator' });
+    expect(canDeleteRequest(activeReq, 'admin', 'user-admin', true)).toBe(true);
+    expect(canDeleteRequest(activeReq, 'buyer', 'user-buyer', true)).toBe(false);
+    expect(canDeleteRequest(activeReq, 'director', 'user-dir', true)).toBe(false);
+    expect(canDeleteRequest(activeReq, 'initiator', 'user-initiator', true)).toBe(false);
+
+    const ownDraft = makeRequest({ status: 'draft', ownerId: 'user-initiator' });
+    expect(canDeleteRequest(ownDraft, 'initiator', 'user-initiator', true)).toBe(true);
+    expect(canDeleteRequest(ownDraft, 'buyer', 'user-buyer', true)).toBe(false);
+
+    // Personal workspace allows deleting
+    expect(canDeleteRequest(activeReq, null, 'user-1', false)).toBe(true);
+  });
+
+  it('uses neutral team labels in org mode and keeps personal contact names outside org mode', () => {
+    const orgMap = buildStatusMetaMap(DEFAULT_WORKSPACE_PREFERENCES, true);
+    expect(orgMap.waiting_invoice.label).toBe('У снабженца (ждём счёт)');
+    expect(orgMap.waiting_approval.label).toBe('На согласовании у руководителя');
+
+    const personalMap = buildStatusMetaMap(DEFAULT_WORKSPACE_PREFERENCES, false);
+    expect(personalMap.waiting_invoice.label).toBe('Жду счёт (Антон)');
+  });
+});

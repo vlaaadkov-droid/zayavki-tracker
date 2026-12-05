@@ -30,6 +30,7 @@ interface FilterBarProps {
   showBuyerFilter?: boolean;
   buyerFilter?: BuyerQueueFilter;
   onBuyerFilterChange?: (filter: BuyerQueueFilter) => void;
+  isInOrganization?: boolean;
 }
 
 export function FilterBar({
@@ -50,6 +51,7 @@ export function FilterBar({
   showBuyerFilter = false,
   buyerFilter = 'all',
   onBuyerFilterChange,
+  isInOrganization = false,
 }: FilterBarProps) {
   const prefs = useWorkspacePrefs();
   const tabs: { id: ListTab; label: string; count: number }[] = [
@@ -122,7 +124,7 @@ export function FilterBar({
               { value: 'all', label: 'Все статусы' },
               ...STATUS_ORDER.map((status) => ({
                 value: status,
-                label: getStatusMeta(status, prefs).label,
+                label: getStatusMeta(status, prefs, isInOrganization).label,
               })),
             ]}
           />

@@ -1,0 +1,382 @@
+import type {
+  ApprovalStatus,
+  OrgRole,
+  ProcurementRequest,
+} from '../types/procurement';
+
+export interface RoleOnboardingStep {
+  title: string;
+  description: string;
+}
+
+export interface RoleOnboardingConfig {
+  roleLabel: string;
+  headline: string;
+  summary: string;
+  activeChainStepIndex: number;
+  steps: RoleOnboardingStep[];
+  primaryCtaLabel: string;
+}
+
+export type NextActionKind =
+  | 'send_to_supply'
+  | 'take_in_work'
+  | 'attach_invoice'
+  | 'send_to_director'
+  | 'director_decide'
+  | 'confirm_receipt'
+  | 'waiting_other'
+  | 'completed'
+  | 'rejected';
+
+export interface RequestNextAction {
+  kind: NextActionKind;
+  isMyTurn: boolean;
+  shortTag: string;
+  title: string;
+  description: string;
+  buttonLabel?: string;
+  tone: 'blue' | 'green' | 'amber' | 'neutral' | 'red';
+}
+
+export interface NextActionContext {
+  role: OrgRole | null;
+  currentUserId: string | null;
+  isInOrganization: boolean;
+  latestApprovalStatus?: ApprovalStatus | null;
+}
+
+export const ROLE_CHAIN_STEPS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'created', label: '1. Инженер' },
+  { id: 'supply', label: '2. Снабженец' },
+  { id: 'director', label: '3. Руководитель' },
+  { id: 'delivery', label: '4. Поставка' },
+  { id: 'done', label: '5. Приёмка' },
+];
+
+export function getRoleOnboardingConfig(
+  role: OrgRole | null | undefined
+): RoleOnboardingConfig {
+  switch (role) {
+    case 'buyer':
+      return {
+        roleLabel: 'Снабженец',
+        headline: 'Как работать снабженцу',
+        summary:
+          'Вы видите заявки всех площадок компании, берёте их в работу, прикрепляете счета и отправляете руководителю.',
+        activeChainStepIndex: 1,
+        steps: [
+          {
+            title: 'Возьмите свободную заявку в работу',
+            description:
+              'Нажмите «Свободные» или кнопку «Взять себе» прямо в списке, чтобы коллеги видели, кто занимается закупкой.',
+          },
+          {
+            title: 'Прикрепите счёт от поставщика',
+            description:
+              'Откройте заявку и загрузите PDF или скан счёта — программа сама считает номер, поставщика и сумму.',
+          },
+          {
+            title: 'Отправьте счёт руководителю',
+            description:
+              'Нажмите одну зелёную кнопку «Отправить счёт руководителю» — ему сразу придёт уведомление в приложении (и письмо при необходимости).',
+          },
+        ],
+        primaryCtaLabel: 'Перейти к очереди заявок',
+      };
+
+    case 'director':
+      return {
+        roleLabel: 'Руководитель',
+        headline: 'Как согласовывать заявки',
+        summary:
+          'Все заявки, готовые к оплате, собраны для вас во вкладке «Согласование». Остаётся проверить суммы и нажать одну кнопку.',
+        activeChainStepIndex: 2,
+        steps: [
+          {
+            title: 'Откройте вкладку «Согласование»',
+            description:
+              'Красная цифра на вкладке показывает, сколько заявок и счетов сейчас ждут вашего решения.',
+          },
+          {
+            title: 'Проверьте счёт и позиции',
+            description:
+              'Внутри карточки открывается исходный PDF-счёт, таблица позиций и переписка. При необходимости можно поправить количество или убрать лишнее.',
+          },
+          {
+            title: 'Нажмите «Согласовать оплату» или «На доработку»',
+            description:
+              'После согласования заявка перейдёт в жёлтый статус «Согласовано · В пути», и сотрудники увидят разрешение на оплату.',
+          },
+        ],
+        primaryCtaLabel: 'Понятно, начать работу',
+      };
+
+    case 'initiator':
+      return {
+        roleLabel: 'Сотрудник площадки',
+        headline: 'Как подавать заявки и принимать товар',
+        summary:
+          'Загружайте заявки из Excel за пару секунд, отслеживайте статус по шагам и отмечайте приход на площадке.',
+        activeChainStepIndex: 0,
+        steps: [
+          {
+            title: 'Загрузите файл Excel с заявкой',
+            description:
+              'Перетащите .xlsx файл на главный экран или нажмите «Новая заявка» — выберите площадку и срочность.',
+          },
+          {
+            title: 'Отправьте заявку снабженцу',
+            description:
+              'Нажмите «Письмо» — адреса получателя и копии подставятся автоматически, а файл Excel приложится сам.',
+          },
+          {
+            title: 'Отметьте получение товара',
+            description:
+              'Когда поставка согласована и приехала на площадку, отметьте полученные позиции и закройте заявку.',
+          },
+        ],
+        primaryCtaLabel: 'Перейти к заявкам',
+      };
+
+    case 'admin':
+    default:
+      return {
+        roleLabel: role === 'admin' ? 'Администратор' : 'Личный режим',
+        headline: 'Как устроена работа в приложении',
+        summary:
+          'Весь путь закупки виден на одном экране: от заявки в Excel и прикреплённого счёта до согласования и отметки прихода.',
+        activeChainStepIndex: 0,
+        steps: [
+          {
+            title: 'Создайте заявку из Excel и отправьте по почте',
+            description:
+              'Загрузите спецификацию .xlsx и отправьте письмо снабженцу и руководителю в копию прямо из карточки.',
+          },
+          {
+            title: 'Снабженец крепит счёт и передаёт на подпись',
+            description:
+              'После загрузки PDF-счёта карточка подскажет отправить его руководителю в одно нажатие.',
+          },
+          {
+            title: 'Руководитель согласовывает, площадка принимает',
+            description:
+              'Согласованные заявки отмечаются жёлтым цветом «В пути» до полной приёмки позиций.',
+          },
+        ],
+        primaryCtaLabel: 'Перейти к заявкам',
+      };
+  }
+}
+
+export function getNextActionForRequest(
+  request: ProcurementRequest,
+  ctx: NextActionContext
+): RequestNextAction {
+  const hasInvoices = (request.invoices?.length ?? 0) > 0;
+  const { role, currentUserId, isInOrganization, latestApprovalStatus } = ctx;
+
+  if (request.status === 'rejected') {
+    return {
+      kind: 'rejected',
+      isMyTurn: false,
+      shortTag: 'Отклонена',
+      title: 'Заявка отклонена',
+      description: 'Закупка по этой заявке остановлена.',
+      tone: 'red',
+    };
+  }
+
+  if (request.status === 'completed') {
+    return {
+      kind: 'completed',
+      isMyTurn: false,
+      shortTag: 'Закрыта',
+      title: 'Заявка выполнена',
+      description: 'Все позиции получены, заявка перенесена в архив.',
+      tone: 'green',
+    };
+  }
+
+  if (request.status === 'draft') {
+    const canSend =
+      !isInOrganization ||
+      role === 'initiator' ||
+      role === 'admin' ||
+      Boolean(currentUserId && request.ownerId === currentUserId);
+
+    if (canSend) {
+      return {
+        kind: 'send_to_supply',
+        isMyTurn: true,
+        shortTag: 'Отправить в работу',
+        title: 'Отправьте заявку снабженцу',
+        description:
+          'Нажмите кнопку ниже, чтобы отправить письмо с прикреплённым Excel снабженцу и перевести заявку в работу.',
+        buttonLabel: 'Отправить снабженцу (Письмо + Excel)',
+        tone: 'blue',
+      };
+    }
+
+    return {
+      kind: 'waiting_other',
+      isMyTurn: false,
+      shortTag: 'Черновик у автора',
+      title: 'Заявка ещё в черновике',
+      description: 'Ожидаем, когда инициатор оформит и отправит заявку в работу.',
+      tone: 'neutral',
+    };
+  }
+
+  if (request.status === 'waiting_invoice') {
+    if (isInOrganization) {
+      if (role === 'buyer' && !request.assignedBuyerId) {
+        return {
+          kind: 'take_in_work',
+          isMyTurn: true,
+          shortTag: 'Взять в работу',
+          title: 'Заявка свободна — возьмите её в работу',
+          description:
+            'Нажмите «Взять заявку себе», чтобы коллеги видели ответственного снабженца.',
+          buttonLabel: 'Взять заявку себе',
+          tone: 'blue',
+        };
+      }
+
+      if (role === 'buyer' || role === 'admin') {
+        if (!hasInvoices) {
+          return {
+            kind: 'attach_invoice',
+            isMyTurn: true,
+            shortTag: 'Прикрепить счёт',
+            title:
+              latestApprovalStatus === 'changes_requested'
+                ? 'Руководитель вернул заявку на доработку'
+                : 'Прикрепите счёт от поставщика',
+            description:
+              latestApprovalStatus === 'changes_requested'
+                ? 'Скорректируйте позиции или загрузите обновлённый PDF-счёт, затем отправьте повторно.'
+                : 'Загрузите PDF или скан счёта — номер, поставщик и сумма подставятся автоматически.',
+            buttonLabel: 'Прикрепить PDF / скан счёта',
+            tone: 'blue',
+          };
+        }
+
+        return {
+          kind: 'send_to_director',
+          isMyTurn: true,
+          shortTag: 'Отправить руководителю',
+          title: 'Счёт прикреплён — можно отправлять на согласование',
+          description:
+            'Руководитель сразу получит уведомление и увидит счёт во вкладке «Согласование».',
+          buttonLabel: 'Отправить счёт руководителю',
+          tone: 'green',
+        };
+      }
+
+      return {
+        kind: 'waiting_other',
+        isMyTurn: false,
+        shortTag: request.assignedBuyerName ? 'У снабженца' : 'Ждёт снабженца',
+        title: request.assignedBuyerName
+          ? `В работе у снабженца: ${request.assignedBuyerName}`
+          : 'Заявка в очереди у снабженцев',
+        description: hasInvoices
+          ? 'Счёт уже загружен — ждём передачи на согласование руководителю.'
+          : 'Сейчас снабженец запрашивает счёт у поставщика.',
+        tone: 'neutral',
+      };
+    }
+
+    if (!hasInvoices) {
+      return {
+        kind: 'attach_invoice',
+        isMyTurn: true,
+        shortTag: 'Прикрепить счёт',
+        title: 'Прикрепите счёт от поставщика',
+        description:
+          'Загрузите PDF или скан счёта, чтобы сверить сумму и передать на согласование.',
+        buttonLabel: 'Прикрепить PDF / скан счёта',
+        tone: 'blue',
+      };
+    }
+
+    return {
+      kind: 'send_to_director',
+      isMyTurn: true,
+      shortTag: 'На согласование',
+      title: 'Счёт прикреплён — переведите заявку на согласование',
+      description: 'После подтверждения заявка перейдёт к руководителю.',
+      buttonLabel: 'Перевести на согласование',
+      tone: 'green',
+    };
+  }
+
+  if (request.status === 'waiting_approval') {
+    if (!isInOrganization || role === 'director' || role === 'admin') {
+      return {
+        kind: 'director_decide',
+        isMyTurn: true,
+        shortTag: 'Согласовать',
+        title: 'Требуется решение руководителя',
+        description:
+          'Проверьте прикреплённый счёт и позиции ниже, затем согласуйте оплату или верните на доработку.',
+        buttonLabel: 'Согласовать оплату',
+        tone: 'blue',
+      };
+    }
+
+    return {
+      kind: 'waiting_other',
+      isMyTurn: false,
+      shortTag: 'У руководителя',
+      title: 'Заявка на согласовании у руководителя',
+      description:
+        'Ждём решения руководителя по оплате. Как только он согласует, заявка перейдёт в поставку.',
+      tone: 'neutral',
+    };
+  }
+
+  // 'in_delivery' | 'partial'
+  if (!isInOrganization || role === 'initiator' || role === 'buyer' || role === 'admin') {
+    return {
+      kind: 'confirm_receipt',
+      isMyTurn: true,
+      shortTag: 'Отметить приход',
+      title:
+        request.status === 'partial'
+          ? 'Получена часть позиций — отметьте остаток при доставке'
+          : 'Счёт согласован — ожидается поставка',
+      description:
+        'Когда товар приедет на площадку, отметьте позиции в таблице ниже или закройте заявку полностью.',
+      buttonLabel: 'Всё получено — закрыть заявку',
+      tone: 'amber',
+    };
+  }
+
+  return {
+    kind: 'waiting_other',
+    isMyTurn: false,
+    shortTag: 'Ждёт поставки',
+    title: 'Согласовано, ждём доставку на площадку',
+    description: 'Ответственные отметят получение позиций после прихода груза.',
+    tone: 'amber',
+  };
+}
+
+export function canDeleteRequest(
+  request: ProcurementRequest,
+  role: OrgRole | null,
+  currentUserId: string | null,
+  isInOrganization: boolean
+): boolean {
+  if (!isInOrganization) return true;
+  if (role === 'admin') return true;
+  if (
+    request.status === 'draft' &&
+    Boolean(currentUserId && request.ownerId === currentUserId)
+  ) {
+    return true;
+  }
+  return false;
+}
