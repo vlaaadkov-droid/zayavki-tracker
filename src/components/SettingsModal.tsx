@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   Download,
@@ -162,6 +163,7 @@ export function SettingsModal({
   const [mailFnUrlInput, setMailFnUrlInput] = useState('');
   const [hasSavedMail, setHasSavedMail] = useState(false);
   const [showMailPass, setShowMailPass] = useState(false);
+  const [showMailAdvanced, setShowMailAdvanced] = useState(false);
   const [isTestingMail, setIsTestingMail] = useState(false);
   const [mailTestResult, setMailTestResult] = useState<{
     ok: boolean;
@@ -196,6 +198,7 @@ export function SettingsModal({
     setMailFnUrlInput(savedMail.functionUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL);
     setHasSavedMail(hasYandexMailAutoConfig(savedMail));
     setShowMailPass(false);
+    setShowMailAdvanced(false);
     setMailTestResult(null);
     setGuideMode(null);
     setPrefsDraft(
@@ -801,21 +804,54 @@ export function SettingsModal({
                     </div>
                   </div>
 
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      URL функции Yandex Cloud (уже подключён по умолчанию — менять не нужно)
-                    </label>
-                    <input
-                      type="url"
-                      value={mailFnUrlInput}
-                      onChange={(e) => {
-                        setMailFnUrlInput(e.target.value);
-                        if (mailTestResult) setMailTestResult(null);
-                      }}
-                      placeholder={DEFAULT_YANDEX_MAIL_FUNCTION_URL}
-                      spellCheck={false}
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-                    />
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowMailAdvanced((prev) => !prev)}
+                      aria-expanded={showMailAdvanced}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6E73] transition hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                    >
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${showMailAdvanced ? 'rotate-180' : ''}`}
+                      />
+                      <span>Дополнительные настройки сервера отправки</span>
+                    </button>
+
+                    {showMailAdvanced && (
+                      <div className="mt-2 space-y-2 rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                            URL функции Yandex Cloud (уже подключён по умолчанию)
+                          </label>
+                          {mailFnUrlInput.trim() !== DEFAULT_YANDEX_MAIL_FUNCTION_URL && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMailFnUrlInput(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
+                                if (mailTestResult) setMailTestResult(null);
+                              }}
+                              className="text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                            >
+                              Вернуть по умолчанию
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="url"
+                          value={mailFnUrlInput}
+                          onChange={(e) => {
+                            setMailFnUrlInput(e.target.value);
+                            if (mailTestResult) setMailTestResult(null);
+                          }}
+                          placeholder={DEFAULT_YANDEX_MAIL_FUNCTION_URL}
+                          spellCheck={false}
+                          className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                        />
+                        <p className="text-[10.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                          Общий бесплатный шлюз уже настроен для всей компании — менять это поле обычно не нужно.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
