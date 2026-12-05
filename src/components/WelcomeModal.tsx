@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
-  ClipboardList,
   Clock3,
   FileSpreadsheet,
   Sparkles,
@@ -113,33 +112,32 @@ export function WelcomeModal({
             <div className="relative flex items-center justify-center">
               <div
                 aria-hidden="true"
-                className="welcome-glow-pulse absolute h-24 w-24 rounded-full bg-[#0062CC]/25 blur-xl dark:bg-[#0A84FF]/30"
+                className="welcome-glow-pulse absolute h-24 w-24 rounded-full bg-[#007AFF]/25 blur-xl dark:bg-[#0A84FF]/30"
               />
-              <div className="welcome-icon-pop relative flex h-16 w-16 items-center justify-center rounded-2xl border border-[#0062CC]/25 bg-gradient-to-br from-[#007AFF] to-[#0051A8] text-white shadow-lg dark:border-[#64D2FF]/25">
-                <ClipboardList className="h-8 w-8" />
-                <span className="absolute -top-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-white/60 bg-white text-[#0062CC] shadow-sm dark:border-zinc-900 dark:bg-zinc-900 dark:text-[#64D2FF]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
+              <div className="welcome-icon-pop relative h-16 w-16 overflow-hidden rounded-2xl border border-slate-900/[0.1] shadow-lg dark:border-white/[0.18]">
+                <img
+                  src="./icons/icon-192.png"
+                  alt="Иконка Трекер заявок"
+                  className="h-full w-full object-cover"
+                />
               </div>
-            </div>
-
-            <div
-              className="welcome-stagger mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0062CC]/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
-              style={{ animationDelay: '100ms' }}
-            >
-              <span>Трекер заявок</span>
             </div>
 
             <h2
               id="welcome-modal-title"
-              className="welcome-stagger mt-2.5 text-2xl font-bold tracking-tight text-[#1C1C1E] sm:text-[26px] dark:text-[#F5F5F7]"
-              style={{ animationDelay: '140ms' }}
+              className="welcome-stagger mt-4 inline-flex items-center gap-2 rounded-full border border-[#007AFF]/20 bg-gradient-to-b from-white/95 to-[#ECF3FF]/85 px-4 py-1.5 shadow-[0_10px_24px_-12px_rgba(0,98,204,0.22),inset_0_1px_0_rgba(255,255,255,1)] dark:border-white/[0.18] dark:from-white/[0.12] dark:to-white/[0.04] dark:shadow-[0_10px_26px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]"
+              style={{ animationDelay: '120ms' }}
             >
-              Добро пожаловать!
+              <span className="pl-1 text-[21px] font-bold tracking-[-0.025em] text-[#1C1C1E] sm:text-[23px] dark:text-[#F5F5F7]">
+                Трекер
+              </span>
+              <span className="rounded-full bg-gradient-to-b from-[#1A88FF] to-[#0062CC] px-3.5 py-0.5 text-[19px] font-bold tracking-[-0.02em] text-white shadow-[0_4px_12px_rgba(0,98,204,0.32)] sm:text-[21px] dark:from-[#3395FF] dark:to-[#0A84FF] dark:shadow-[0_4px_14px_rgba(10,132,255,0.45)]">
+                заявок
+              </span>
             </h2>
 
             <p
-              className="welcome-stagger mt-1.5 max-w-md text-[13px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"
+              className="welcome-stagger mt-3 max-w-md text-[13px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"
               style={{ animationDelay: '160ms' }}
             >
               Удобный рабочий центр для контроля закупок: от спецификации в Excel до оплаты счёта и приёмки на объекте.
