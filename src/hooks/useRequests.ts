@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { InspectedWorkbook, ParsedExcelResult } from '../services/excelParser';
-import { notifyOrgRequestEvent } from '../services/commentService';
+import { addRequestComment, notifyOrgRequestEvent } from '../services/commentService';
 import {
   deleteExcelSourceFile,
   deleteInvoiceFile,
@@ -656,18 +656,50 @@ export function useRequests({
   );
 
   const handleSaveItemFromModal = useCallback(
-    async (item: RequestItem, saveToCatalog: boolean) => {
-      if (!selectedRequest) return;
-      const exists = selectedRequest.items.some((i) => i.id === item.id);
+    async (
+      item: RequestItem,
+      saveToCatalog: boolean,
+      overrideRequest?: ProcurementRequest
+    ) => {
+      const targetRequest = overrideRequest ?? selectedRequest;
+      if (!targetRequest) return;
+      const prevItem = targetRequest.items.find((i) => i.id === item.id);
+      const exists = Boolean(prevItem);
       const nextItems = exists
-        ? selectedRequest.items.map((i) => (i.id === item.id ? item : i))
-        : [...selectedRequest.items, item];
+        ? targetRequest.items.map((i) => (i.id === item.id ? item : i))
+        : [...targetRequest.items, item];
       const nextTotal = computeItemsTotal(nextItems);
       await handleUpdateRequest({
-        ...selectedRequest,
+        ...targetRequest,
         items: nextItems,
         totalAmount: nextTotal,
       });
+
+      if (targetRequest.orgId && targetRequest.ownerId) {
+        let logText: string;
+        if (!prevItem) {
+          logText = `Добавлена позиция «${item.name}» (${item.quantity} ${item.unit})`;
+        } else {
+          const diffs: string[] = [];
+          if (prevItem.quantity !== item.quantity) {
+            diffs.push(`кол-во ${prevItem.quantity} → ${item.quantity} ${item.unit}`);
+          }
+          if (prevItem.price !== item.price) {
+            diffs.push(`цена ${formatCurrency(prevItem.price)} → ${formatCurrency(item.price)}`);
+          }
+          if (prevItem.name !== item.name) {
+            diffs.push(`название «${item.name}»`);
+          }
+          logText =
+            diffs.length > 0
+              ? `Скорректирована позиция «${item.name}»: ${diffs.join(', ')}`
+              : `Обновлена позиция «${item.name}»`;
+        }
+        void addRequestComment(targetRequest.ownerId, targetRequest.id, logText, 'system').catch(
+          () => {}
+        );
+      }
+
       if (saveToCatalog) {
         try {
           await onUpsertCatalogFromItems([item]);
@@ -687,6 +719,30 @@ export function useRequests({
       }
     },
     [handleUpdateRequest, onShowToast, onUpsertCatalogFromItems, selectedRequest]
+  );
+
+  const handleDeleteRequestItem = useCallback(
+    async (request: ProcurementRequest, itemId: string) => {
+      const removed = request.items.find((i) => i.id === itemId);
+      const nextItems = request.items.filter((i) => i.id !== itemId);
+      await handleUpdateRequest({
+        ...request,
+        items: nextItems,
+        totalAmount: computeItemsTotal(nextItems),
+      });
+      if (removed && request.orgId && request.ownerId) {
+        void addRequestComment(
+          request.ownerId,
+          request.id,
+          `Убрана позиция «${removed.name}» (${removed.quantity} ${removed.unit})`,
+          'system'
+        ).catch(() => {});
+      }
+      if (removed) {
+        onShowToast(`Позиция «${removed.name}» удалена`, 'info');
+      }
+    },
+    [handleUpdateRequest, onShowToast]
   );
 
   const handleExportExcel = useCallback(
@@ -816,6 +872,7 @@ export function useRequests({
     handleCreateQuickDraft,
     handleCreateRequestFromCatalog,
     handleSaveItemFromModal,
+    handleDeleteRequestItem,
     handleExportExcel,
     handleExportJson,
     handleImportJson,

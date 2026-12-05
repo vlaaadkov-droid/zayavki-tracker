@@ -1,0 +1,9 @@
+{
+  "name": "send-yandex-mail",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Бесплатная Yandex Cloud Function для отправки писем с вложениями (Excel/PDF) через smtp.yandex.ru:465",
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  }
+}

@@ -105,13 +105,36 @@ export function buildRequestWorkbook(request: ProcurementRequest): XLSX.WorkBook
   return wb;
 }
 
+export function buildRequestExcelFilename(request: ProcurementRequest): string {
+  const safeBase =
+    request.title
+      .trim()
+      .replace(/[\\/:*?"<>|]/g, '')
+      .replace(/\s+/g, '_') || request.id;
+  return `${safeBase}.xlsx`;
+}
+
 export function exportRequestToExcel(request: ProcurementRequest): string {
   const wb = buildRequestWorkbook(request);
-  const safeBase = request.title
-    .trim()
-    .replace(/[\\/:*?"<>|]/g, '')
-    .replace(/\s+/g, '_') || request.id;
-  const fileName = `${safeBase}.xlsx`;
+  const fileName = buildRequestExcelFilename(request);
   XLSX.writeFile(wb, fileName);
   return fileName;
+}
+
+export function buildRequestExcelBase64(request: ProcurementRequest): {
+  filename: string;
+  contentBase64: string;
+  contentType: string;
+} {
+  const wb = buildRequestWorkbook(request);
+  const contentBase64 = XLSX.write(wb, {
+    type: 'base64',
+    bookType: 'xlsx',
+  }) as string;
+  return {
+    filename: buildRequestExcelFilename(request),
+    contentBase64,
+    contentType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  };
 }

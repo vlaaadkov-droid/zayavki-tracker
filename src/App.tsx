@@ -29,12 +29,18 @@ import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
 import { openSharedStorageFile } from './services/invoiceFileStore';
 import { clearSavedWorkspaceId } from './services/organizationService';
+import {
+  createOrgSupplier,
+  deleteOrgSupplier,
+  fetchOrgSuppliers,
+} from './services/supplierService';
 import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
 import { storageService } from './services/storageService';
 import type {
   AppView,
   DashboardFilter,
   ListTab,
+  OrganizationSupplier,
   ProcurementRequest,
   RequestItem,
   RequestStatus,
@@ -76,9 +82,13 @@ export function App() {
   const [isQuickDraftOpen, setIsQuickDraftOpen] = useState(false);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
+  const [itemModalOverrideRequest, setItemModalOverrideRequest] =
+    useState<ProcurementRequest | null>(null);
   const [emailModalRequest, setEmailModalRequest] = useState<ProcurementRequest | null>(null);
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
   const [commentsRealtimeVersion, setCommentsRealtimeVersion] = useState(0);
+  const [emailLogVersion, setEmailLogVersion] = useState(0);
+  const [suppliers, setSuppliers] = useState<OrganizationSupplier[]>([]);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -224,6 +234,7 @@ export function App() {
     handleCreateQuickDraft,
     handleCreateRequestFromCatalog,
     handleSaveItemFromModal,
+    handleDeleteRequestItem,
     handleExportExcel,
     handleExportJson,
     handleImportJson,
@@ -321,6 +332,61 @@ export function App() {
     );
   }, [outgoingApprovals, selectedRequest]);
 
+  useEffect(() => {
+    if (!authUser?.id || !organization?.id || !isSupabaseConfigured) {
+      setSuppliers([]);
+      return;
+    }
+    void fetchOrgSuppliers(organization.id)
+      .then(setSuppliers)
+      .catch(() => {});
+  }, [authUser?.id, organization?.id]);
+
+  const handleAddOrgSupplier = useCallback(
+    async (params: {
+      name: string;
+      email?: string;
+      contactName?: string;
+      phone?: string;
+    }): Promise<OrganizationSupplier | null> => {
+      if (!organization?.id) return null;
+      try {
+        const created = await createOrgSupplier({
+          orgId: organization.id,
+          ...params,
+        });
+        setSuppliers((prev) =>
+          [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+        );
+        showToast(`Поставщик «${created.name}» добавлен`, 'success');
+        return created;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Не удалось добавить поставщика',
+          'error'
+        );
+        return null;
+      }
+    },
+    [organization?.id, showToast]
+  );
+
+  const handleDeleteOrgSupplier = useCallback(
+    async (supplierId: string) => {
+      try {
+        await deleteOrgSupplier(supplierId);
+        setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
+        showToast('Поставщик удалён', 'info');
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Не удалось удалить поставщика',
+          'error'
+        );
+      }
+    },
+    [showToast]
+  );
+
   const canShowApprovalsTab =
     !organization ||
     membership?.role === 'director' ||
@@ -360,6 +426,24 @@ export function App() {
         () => {
           setCommentsRealtimeVersion((v) => v + 1);
           scheduleRefresh();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'request_emails' },
+        () => {
+          setEmailLogVersion((v) => v + 1);
+          setCommentsRealtimeVersion((v) => v + 1);
+          scheduleRefresh();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'organization_suppliers' },
+        () => {
+          if (organization?.id) {
+            void fetchOrgSuppliers(organization.id).then(setSuppliers).catch(() => {});
+          }
         }
       )
       .subscribe();
@@ -818,6 +902,15 @@ export function App() {
               onDownloadExcel={(req) => void handleExportExcel(req)}
               onOpenSharedFile={handleOpenSharedStorageFile}
               onCopyText={(text, label) => void handleCopyText(text, label)}
+              onEditItem={(req, item) => {
+                setItemModalOverrideRequest(req);
+                setEditingItem(item);
+                setIsItemModalOpen(true);
+              }}
+              onDeleteItem={async (req, itemId) => {
+                await handleDeleteRequestItem(req, itemId);
+                void refreshApprovalsAndNotifications();
+              }}
             />
           ) : activeView === 'company' ? (
             <CompanyView
@@ -843,6 +936,9 @@ export function App() {
               onAddSite={handleAddSite}
               onRenameSite={handleRenameSite}
               onToggleSiteArchive={handleToggleSiteArchive}
+              suppliers={suppliers}
+              onAddSupplier={async (params) => Boolean(await handleAddOrgSupplier(params))}
+              onDeleteSupplier={handleDeleteOrgSupplier}
               onMigratePersonalRequests={handleMigratePersonalRequests}
               onCopyText={(text, label) => void handleCopyText(text, label)}
             />
@@ -884,6 +980,7 @@ export function App() {
           onToggleItemReceived={handleToggleItemReceived}
           onToggleAllItemsReceived={handleToggleAllItemsReceived}
           onDeleteRequest={handleDeleteRequest}
+          onDeleteItem={handleDeleteRequestItem}
           onAttachInvoiceFile={handleAttachInvoiceFile}
           onAddManualInvoice={handleAddManualInvoice}
           onUpdateInvoice={handleUpdateInvoice}
@@ -905,6 +1002,7 @@ export function App() {
           onSendForApproval={handleSendForApproval}
           onDirectDecideApproval={handleDirectDecideApproval}
           commentsRealtimeVersion={commentsRealtimeVersion}
+          emailLogVersion={emailLogVersion}
           onNotify={showToast}
           organization={organization}
           orgSites={sites}
@@ -954,8 +1052,19 @@ export function App() {
           onClose={() => {
             setIsItemModalOpen(false);
             setEditingItem(null);
+            setItemModalOverrideRequest(null);
           }}
-          onSave={(item, saveToCatalog) => void handleSaveItemFromModal(item, saveToCatalog)}
+          onSave={async (item, saveToCatalog) => {
+            await handleSaveItemFromModal(
+              item,
+              saveToCatalog,
+              itemModalOverrideRequest ?? undefined
+            );
+            if (itemModalOverrideRequest) {
+              void refreshApprovalsAndNotifications();
+            }
+            setItemModalOverrideRequest(null);
+          }}
         />
 
         <EmailTemplatesModal
@@ -968,8 +1077,24 @@ export function App() {
             setSettingsTab('ai');
             setIsSettingsOpen(true);
           }}
+          onOpenMailSettings={() => {
+            setEmailModalRequest(null);
+            setSettingsTab('mail');
+            setIsSettingsOpen(true);
+          }}
           onSaveWorkspacePrefs={handleCloudSettingsChange}
           aiKeyVersion={aiKeyVersion}
+          orgMembers={members}
+          orgSuppliers={suppliers}
+          currentUserId={authUser?.id ?? null}
+          currentUserEmail={authUser?.email ?? null}
+          onAddSupplier={organization ? handleAddOrgSupplier : undefined}
+          onEmailLogged={() => {
+            setEmailLogVersion((v) => v + 1);
+            setCommentsRealtimeVersion((v) => v + 1);
+          }}
+          onExportExcel={(req) => void handleExportExcel(req)}
+          onNotify={showToast}
         />
 
         <SettingsModal

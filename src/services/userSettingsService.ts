@@ -16,6 +16,11 @@ import {
   type AiProvider,
 } from './aiEmailService';
 import { clearLocalInvoiceFiles } from './invoiceFileStore';
+import {
+  clearLocalYandexMailConfig,
+  getYandexMailConfig,
+  saveYandexMailConfig,
+} from './mailService';
 import { clearAllOfflineCaches } from './offlineCache';
 import { clearSavedWorkspaceId } from './organizationService';
 import { supabaseClient } from './supabaseClient';
@@ -61,6 +66,7 @@ export function clearSettingsOwnerUserId(): void {
 
 export async function clearCrossUserBrowserState(): Promise<void> {
   clearLocalAiSettings();
+  clearLocalYandexMailConfig();
   clearWorkspacePreferences();
   clearAllOfflineCaches();
   clearSettingsOwnerUserId();
@@ -80,6 +86,9 @@ export interface UserCloudSettings extends WorkspacePreferences {
   aiProvider: AiProvider;
   aliceFolderId: string;
   aliceApiKey: string;
+  yandexMailAddress: string;
+  yandexMailAppPassword: string;
+  yandexMailFunctionUrl: string;
 }
 
 interface DbUserSettingsRow {
@@ -90,6 +99,9 @@ interface DbUserSettingsRow {
   alice_folder_id: string;
   alice_api_key: string;
   openrouter_api_key?: string;
+  yandex_mail_address?: string;
+  yandex_mail_app_password?: string;
+  yandex_mail_function_url?: string;
   supply_name?: string;
   supply_greeting?: string;
   director_name?: string;
@@ -140,6 +152,9 @@ function fromDbRow(row: DbUserSettingsRow): UserCloudSettings {
     aiProvider: 'alice',
     aliceFolderId: row.alice_folder_id ?? '',
     aliceApiKey: row.alice_api_key ?? '',
+    yandexMailAddress: row.yandex_mail_address ?? '',
+    yandexMailAppPassword: row.yandex_mail_app_password ?? '',
+    yandexMailFunctionUrl: row.yandex_mail_function_url ?? '',
     ...prefs,
   };
 }
@@ -156,6 +171,11 @@ export function applyCloudSettingsLocally(
     folderId: settings.aliceFolderId,
     apiKey: settings.aliceApiKey,
   });
+  saveYandexMailConfig({
+    address: settings.yandexMailAddress,
+    appPassword: settings.yandexMailAppPassword,
+    functionUrl: settings.yandexMailFunctionUrl,
+  });
   saveWorkspacePreferences(settings);
   if (userId) {
     setSettingsOwnerUserId(userId);
@@ -164,12 +184,16 @@ export function applyCloudSettingsLocally(
 
 export function collectLocalSettings(localTheme: Theme): UserCloudSettings {
   const alice = getAliceConfig();
+  const mail = getYandexMailConfig();
   const prefs = getWorkspacePreferences();
   return {
     theme: localTheme,
     aiProvider: 'alice',
     aliceFolderId: alice.folderId,
     aliceApiKey: alice.apiKey,
+    yandexMailAddress: mail.address,
+    yandexMailAppPassword: mail.appPassword,
+    yandexMailFunctionUrl: mail.functionUrl,
     ...prefs,
   };
 }
@@ -219,6 +243,9 @@ export async function saveUserSettings(
       alice_folder_id: merged.aliceFolderId,
       alice_api_key: merged.aliceApiKey,
       openrouter_api_key: '',
+      yandex_mail_address: merged.yandexMailAddress,
+      yandex_mail_app_password: merged.yandexMailAppPassword,
+      yandex_mail_function_url: merged.yandexMailFunctionUrl,
       supply_name: merged.supplyName,
       supply_greeting: merged.supplyGreeting,
       director_name: merged.directorName,
@@ -270,6 +297,9 @@ export async function syncSettingsOnLogin(
       aiProvider: 'alice',
       aliceFolderId: '',
       aliceApiKey: '',
+      yandexMailAddress: '',
+      yandexMailAppPassword: '',
+      yandexMailFunctionUrl: '',
       ...DEFAULT_WORKSPACE_PREFERENCES,
     };
     await saveUserSettings(userId, cleanInitial, client);

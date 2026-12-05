@@ -380,3 +380,30 @@ export async function openInvoiceFileInNewTab(
     throw err;
   }
 }
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export async function downloadStorageFileAsBase64(
+  storagePath: string
+): Promise<{ contentBase64: string; contentType: string } | null> {
+  if (!supabaseClient || !storagePath.trim()) return null;
+  const { data, error } = await supabaseClient.storage
+    .from(SUPABASE_BUCKET)
+    .download(storagePath.trim());
+  if (error || !data) {
+    return null;
+  }
+  const contentBase64 = await blobToBase64(data);
+  return {
+    contentBase64,
+    contentType: data.type || 'application/octet-stream',
+  };
+}

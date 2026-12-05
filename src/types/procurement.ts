@@ -252,6 +252,42 @@ export interface RequestComment {
   createdAt: string;
 }
 
+export interface OrganizationSupplier {
+  id: string;
+  orgId: string;
+  name: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  notes: string;
+  createdAt: string;
+}
+
+export type EmailDeliveryMode = 'smtp_auto' | 'yandex_compose' | 'manual_copy';
+
+export interface RequestEmailLog {
+  id: string;
+  requestOwnerId: string;
+  requestId: string;
+  orgId?: string | null;
+  senderId: string;
+  senderName: string;
+  senderEmail: string;
+  toEmails: string[];
+  ccEmails: string[];
+  subject: string;
+  body: string;
+  attachments: string[];
+  deliveryMode: EmailDeliveryMode;
+  createdAt: string;
+}
+
+export interface YandexMailConfig {
+  address: string;
+  appPassword: string;
+  functionUrl: string;
+}
+
 export interface WorkspacePreferences {
   supplyName: string;
   supplyGreeting: string;

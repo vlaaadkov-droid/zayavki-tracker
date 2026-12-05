@@ -65,8 +65,9 @@ export function buildStatusMetaMap(
     in_delivery: {
       label: 'Согласовано / В пути',
       shortLabel: 'В пути',
-      badgeClass: NEUTRAL_PILL,
-      dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
+      badgeClass:
+        'bg-[#FFCC00]/18 text-[#8C6500] border-[#FFCC00]/45 dark:bg-[#FFD60A]/18 dark:text-[#FFD60A] dark:border-[#FFD60A]/35',
+      dotClass: 'bg-[#E5A400] dark:bg-[#FFD60A]',
     },
     partial: {
       label: 'Частично получено',

@@ -20,6 +20,7 @@ import type {
   ApprovalStatus,
   IncomingApprovalItem,
   ProcurementRequest,
+  RequestItem,
 } from '../types/procurement';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
 import { formatApprovalOwnerLabel } from '../utils/loginId';
@@ -39,6 +40,8 @@ interface ApprovalsViewProps {
   onDownloadExcel: (request: ProcurementRequest) => void;
   onOpenSharedFile: (storagePath: string) => Promise<void>;
   onCopyText: (text: string, label: string) => void;
+  onEditItem?: (request: ProcurementRequest, item: RequestItem) => void;
+  onDeleteItem?: (request: ProcurementRequest, itemId: string) => void;
 }
 
 type ApprovalsSubTab = 'pending' | 'reviewed';
@@ -69,7 +72,6 @@ const APPROVAL_BADGE_MAP: Record<
 
 const noopToggle = () => {};
 const noopChangeQty = () => {};
-const noopItemAction = () => {};
 
 export function ApprovalsView({
   items,
@@ -80,6 +82,8 @@ export function ApprovalsView({
   onDownloadExcel,
   onOpenSharedFile,
   onCopyText,
+  onEditItem,
+  onDeleteItem,
 }: ApprovalsViewProps) {
   const [subTab, setSubTab] = useState<ApprovalsSubTab>('pending');
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
@@ -574,35 +578,49 @@ export function ApprovalsView({
                     )}
                   </div>
 
-                  {/* Таблица позиций (только чтение) */}
-                  <div className="space-y-2.5">
-                    <h4 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      Позиции заявки ({selectedItem.request.items.length})
-                    </h4>
+                  {/* Таблица позиций (редактируемая для корпоративных заявок с историей правок) */}
+                  {(() => {
+                    const currentReq = selectedItem.request!;
+                    const canEditItems =
+                      Boolean(currentReq.orgId) && Boolean(onEditItem || onDeleteItem);
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                            Позиции заявки ({currentReq.items.length})
+                          </h4>
+                          {canEditItems && (
+                            <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                              Любые корректировки позиций сохраняются в истории для команды
+                            </span>
+                          )}
+                        </div>
 
-                    <ItemsDesktopTable
-                      items={selectedItem.request.items}
-                      allItemsCount={selectedItem.request.items.length}
-                      receivedItemsCount={0}
-                      readOnly
-                      onToggleReceived={noopToggle}
-                      onChangeReceivedQuantity={noopChangeQty}
-                      onToggleAllReceived={noopToggle}
-                      onEditItem={noopItemAction}
-                      onDeleteItem={noopItemAction}
-                      onCopyText={onCopyText}
-                    />
+                        <ItemsDesktopTable
+                          items={currentReq.items}
+                          allItemsCount={currentReq.items.length}
+                          receivedItemsCount={0}
+                          readOnly={!canEditItems}
+                          onToggleReceived={noopToggle}
+                          onChangeReceivedQuantity={noopChangeQty}
+                          onToggleAllReceived={noopToggle}
+                          onEditItem={(item) => onEditItem?.(currentReq, item)}
+                          onDeleteItem={(itemId) => onDeleteItem?.(currentReq, itemId)}
+                          onCopyText={onCopyText}
+                        />
 
-                    <ItemsMobileList
-                      items={selectedItem.request.items}
-                      readOnly
-                      onToggleReceived={noopToggle}
-                      onChangeReceivedQuantity={noopChangeQty}
-                      onEditItem={noopItemAction}
-                      onDeleteItem={noopItemAction}
-                      onCopyText={onCopyText}
-                    />
-                  </div>
+                        <ItemsMobileList
+                          items={currentReq.items}
+                          readOnly={!canEditItems}
+                          onToggleReceived={noopToggle}
+                          onChangeReceivedQuantity={noopChangeQty}
+                          onEditItem={(item) => onEditItem?.(currentReq, item)}
+                          onDeleteItem={(itemId) => onDeleteItem?.(currentReq, itemId)}
+                          onCopyText={onCopyText}
+                        />
+                      </div>
+                    );
+                  })()}
                 </>
               )}
             </div>

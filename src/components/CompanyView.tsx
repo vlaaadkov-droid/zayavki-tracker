@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Store,
   Trash2,
   UserPlus,
   Users,
@@ -28,6 +29,7 @@ import type {
   OrganizationMember,
   OrganizationSite,
   OrganizationSummary,
+  OrganizationSupplier,
   OrgRole,
 } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
@@ -77,6 +79,14 @@ interface CompanyViewProps {
   onAddSite: (name: string, code: string) => Promise<boolean>;
   onRenameSite?: (siteId: string, name: string) => Promise<boolean>;
   onToggleSiteArchive: (siteId: string, isArchived: boolean) => Promise<void>;
+  suppliers?: OrganizationSupplier[];
+  onAddSupplier?: (params: {
+    name: string;
+    email?: string;
+    contactName?: string;
+    phone?: string;
+  }) => Promise<boolean>;
+  onDeleteSupplier?: (supplierId: string) => Promise<void>;
   onMigratePersonalRequests: (defaultSiteId?: string | null) => Promise<void>;
   onCopyText: (text: string, label: string) => void;
 }
@@ -107,6 +117,9 @@ export function CompanyView({
   onAddSite,
   onRenameSite,
   onToggleSiteArchive,
+  suppliers = [],
+  onAddSupplier,
+  onDeleteSupplier,
   onMigratePersonalRequests,
   onCopyText,
 }: CompanyViewProps) {
@@ -135,6 +148,12 @@ export function CompanyView({
 
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
+
+  const [supName, setSupName] = useState('');
+  const [supEmail, setSupEmail] = useState('');
+  const [supContact, setSupContact] = useState('');
+  const [supPhone, setSupPhone] = useState('');
+  const [isAddingSupplier, setIsAddingSupplier] = useState(false);
 
   const isOrgAdmin = membership?.role === 'admin';
   const activeSites = sites.filter((s) => !s.isArchived);
@@ -972,6 +991,132 @@ export function CompanyView({
           )}
         </div>
       </div>
+
+      {/* Общий справочник поставщиков и дилеров компании */}
+      {onAddSupplier && (
+        <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Store className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+              <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                Поставщики и дилеры ({suppliers.length})
+              </h3>
+            </div>
+            <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              Доступны всем участникам компании при отправке писем
+            </span>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!supName.trim() || isAddingSupplier) return;
+              setIsAddingSupplier(true);
+              try {
+                const ok = await onAddSupplier({
+                  name: supName,
+                  email: supEmail,
+                  contactName: supContact,
+                  phone: supPhone,
+                });
+                if (ok) {
+                  setSupName('');
+                  setSupEmail('');
+                  setSupContact('');
+                  setSupPhone('');
+                }
+              } finally {
+                setIsAddingSupplier(false);
+              }
+            }}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-5"
+          >
+            <input
+              type="text"
+              value={supName}
+              onChange={(e) => setSupName(e.target.value)}
+              placeholder="Напр.: Агромакс"
+              className={INPUT_CLASS}
+            />
+            <input
+              type="email"
+              value={supEmail}
+              onChange={(e) => setSupEmail(e.target.value)}
+              placeholder="E-mail (sales@agromax.ru)"
+              className={INPUT_CLASS}
+            />
+            <input
+              type="text"
+              value={supContact}
+              onChange={(e) => setSupContact(e.target.value)}
+              placeholder="Контактное лицо"
+              className={INPUT_CLASS}
+            />
+            <input
+              type="text"
+              value={supPhone}
+              onChange={(e) => setSupPhone(e.target.value)}
+              placeholder="Телефон"
+              className={INPUT_CLASS}
+            />
+            <button
+              type="submit"
+              disabled={isAddingSupplier || !supName.trim()}
+              className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] disabled:opacity-50 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Добавить</span>
+            </button>
+          </form>
+
+          {suppliers.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[11px] text-[#6E6E73] dark:border-white/[0.12] dark:text-[#98989D]">
+              Добавьте постоянных поставщиков и дилеров (например, Агромакс, Топикс, Триол),
+              чтобы выбирать их в 1 клик при отправке заявки на почту.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {suppliers.map((sup) => (
+                <div
+                  key={sup.id}
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-xs dark:border-white/[0.09] dark:bg-white/[0.035]"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                      {sup.name}
+                    </div>
+                    {sup.email && (
+                      <button
+                        type="button"
+                        onClick={() => onCopyText(sup.email, `E-mail ${sup.name} скопирован`)}
+                        className="block truncate font-mono text-[11px] text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                      >
+                        {sup.email}
+                      </button>
+                    )}
+                    {(sup.contactName || sup.phone) && (
+                      <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        {[sup.contactName, sup.phone].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
+                  </div>
+
+                  {onDeleteSupplier && (
+                    <button
+                      type="button"
+                      onClick={() => void onDeleteSupplier(sup.id)}
+                      title="Удалить поставщика"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

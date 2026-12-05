@@ -49,7 +49,10 @@ import { CustomSelect } from './CustomSelect';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
 import { RequestCommentsSection } from './RequestCommentsSection';
+import { RequestStepper } from './RequestStepper';
 import { StatusBadge } from './StatusBadge';
+import { fetchRequestEmails } from '../services/mailService';
+import type { RequestEmailLog } from '../types/procurement';
 
 interface RequestDetailDrawerProps {
   request: ProcurementRequest | null;
@@ -73,6 +76,7 @@ interface RequestDetailDrawerProps {
   ) => Promise<void>;
   onToggleAllItemsReceived: (request: ProcurementRequest, received: boolean) => Promise<void>;
   onDeleteRequest: (id: string) => Promise<void>;
+  onDeleteItem?: (request: ProcurementRequest, itemId: string) => Promise<void>;
   onAttachInvoiceFile: (
     request: ProcurementRequest,
     file: File,
@@ -112,6 +116,7 @@ interface RequestDetailDrawerProps {
     comment: string
   ) => Promise<boolean>;
   commentsRealtimeVersion?: number;
+  emailLogVersion?: number;
   onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
   organization?: Organization | null;
   orgSites?: OrganizationSite[];
@@ -193,6 +198,7 @@ export function RequestDetailDrawer({
   onToggleItemReceived,
   onToggleAllItemsReceived,
   onDeleteRequest,
+  onDeleteItem,
   onAttachInvoiceFile,
   onAddManualInvoice,
   onUpdateInvoice,
@@ -208,6 +214,7 @@ export function RequestDetailDrawer({
   onSendForApproval,
   onDirectDecideApproval,
   commentsRealtimeVersion = 0,
+  emailLogVersion = 0,
   onNotify,
   organization = null,
   orgSites = [],
@@ -231,6 +238,8 @@ export function RequestDetailDrawer({
   const [directApprovalComment, setDirectApprovalComment] = useState('');
   const [isSubmittingDirectDecision, setIsSubmittingDirectDecision] = useState(false);
   const [isAssigningBuyer, setIsAssigningBuyer] = useState(false);
+  const [isQuickSendingApproval, setIsQuickSendingApproval] = useState(false);
+  const [emailLogs, setEmailLogs] = useState<RequestEmailLog[]>([]);
 
   const allContacts = getContactsList(workspacePrefs);
   const orgDirectorLoginChips = orgMembers
@@ -280,6 +289,7 @@ export function RequestDetailDrawer({
     setApprovalCommentInput('');
     setDirectApprovalComment('');
     setIsSubmittingDirectDecision(false);
+    setIsQuickSendingApproval(false);
     const list = getContactsList(workspacePrefs);
     const director =
       list.find((c) => c.id === workspacePrefs.directorContactId) ??
@@ -554,6 +564,10 @@ export function RequestDetailDrawer({
   }));
 
   const handleDeleteItem = (itemId: string) => {
+    if (onDeleteItem) {
+      void onDeleteItem(request, itemId);
+      return;
+    }
     const nextItems = request.items.filter((i) => i.id !== itemId);
     void onUpdateRequest({
       ...request,
@@ -561,6 +575,30 @@ export function RequestDetailDrawer({
       totalAmount: computeItemsTotal(nextItems),
     });
   };
+
+  useApprovalSyncEffect(() => {
+    const owner = request?.ownerId || currentUserId;
+    if (!isCloudAccount || !owner || !request?.id) {
+      setEmailLogs([]);
+      return;
+    }
+    void fetchRequestEmails(owner, request.id)
+      .then(setEmailLogs)
+      .catch(() => {});
+  }, [currentUserId, emailLogVersion, isCloudAccount, request?.id, request?.ownerId, commentsRealtimeVersion]);
+
+  const preferredDirectorMember = orgMembers.find(
+    (m) =>
+      m.isActive &&
+      m.userId !== currentUserId &&
+      (m.role === 'director' || m.role === 'admin') &&
+      Boolean(m.loginId || m.email)
+  );
+  const canQuickSendInvoiceForApproval =
+    isCloudAccount &&
+    Boolean(request.orgId && onSendForApproval) &&
+    invoices.length > 0 &&
+    (request.status === 'waiting_invoice' || request.status === 'draft');
 
   return (
     <div
@@ -752,6 +790,9 @@ export function RequestDetailDrawer({
 
         {/* Прокручиваемое содержимое */}
         <div className="safe-bottom-lg min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6">
+          {/* Сквозная цепочка этапов заявки (как в 1С) */}
+          <RequestStepper status={request.status} />
+
           {/* Мобильный верхний блок: статус, переносимое название и действия внутри скролла */}
           <section className="ios-card space-y-3 rounded-2xl p-4 md:hidden">
             <div className="flex flex-wrap items-center gap-2">
@@ -1479,6 +1520,49 @@ export function RequestDetailDrawer({
                   <Plus className="h-3.5 w-3.5" />
                   <span>Добавить счёт</span>
                 </button>
+                {canQuickSendInvoiceForApproval && onSendForApproval && (
+                  <button
+                    type="button"
+                    disabled={isQuickSendingApproval}
+                    onClick={async () => {
+                      if (!preferredDirectorMember) {
+                        setIsApprovalFormOpen(true);
+                        return;
+                      }
+                      const targetType = preferredDirectorMember.loginId ? 'login' : 'email';
+                      const targetValue = preferredDirectorMember.loginId
+                        ? normalizeLoginId(preferredDirectorMember.loginId)
+                        : (preferredDirectorMember.email ?? '').trim();
+                      if (!targetValue) {
+                        setIsApprovalFormOpen(true);
+                        return;
+                      }
+                      setIsQuickSendingApproval(true);
+                      try {
+                        await onSendForApproval(
+                          request.id,
+                          targetValue,
+                          invoiceSummary.invoiceNumber
+                            ? `Счёт № ${invoiceSummary.invoiceNumber} прикреплён и готов к согласованию`
+                            : 'Счёт прикреплён и готов к согласованию',
+                          targetType,
+                          request.ownerId ?? null
+                        );
+                        onDismissApprovalPrompt();
+                      } finally {
+                        setIsQuickSendingApproval(false);
+                      }
+                    }}
+                    className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-semibold text-white transition hover:bg-[#1E7A34] disabled:opacity-50 dark:bg-[#30D158] dark:text-[#0B1C0E]"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>
+                      {isQuickSendingApproval
+                        ? 'Отправка…'
+                        : 'Отправить счёт на согласование'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1821,6 +1905,43 @@ export function RequestDetailDrawer({
               </div>
             </div>
           </section>
+
+          {/* Журнал отправленных писем */}
+          {emailLogs.length > 0 && (
+            <section className="ios-card space-y-2.5 rounded-2xl p-4">
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Журнал писем по заявке ({emailLogs.length})
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {emailLogs.slice(0, 5).map((log) => (
+                  <div
+                    key={log.id}
+                    className="rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-[11px] dark:border-white/[0.09] dark:bg-white/[0.035]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        {log.subject}
+                      </span>
+                      <span className="text-[#8E8E93] tabular-nums">
+                        {formatApprovalDateTime(log.createdAt)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[#6E6E73] dark:text-[#98989D]">
+                      <span>От: {log.senderName}</span>
+                      {log.toEmails.length > 0 && <span>Кому: {log.toEmails.join(', ')}</span>}
+                      {log.ccEmails.length > 0 && <span>Копия: {log.ccEmails.join(', ')}</span>}
+                      {log.attachments.length > 0 && (
+                        <span>Вложения: {log.attachments.join(', ')}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Живая лента комментариев и событий */}
           <RequestCommentsSection

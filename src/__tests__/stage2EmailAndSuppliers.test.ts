@@ -1,0 +1,267 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { mockTriggerPush } = vi.hoisted(() => ({
+  mockTriggerPush: vi.fn(async () => {}),
+}));
+
+vi.mock('../services/supabaseClient', () => ({
+  supabaseClient: null,
+  isSupabaseConfigured: false,
+  getCurrentUserId: vi.fn(async () => 'user-1'),
+  getCurrentAccessToken: vi.fn(async () => 'jwt-token'),
+  getEffectiveSupabaseUrl: vi.fn(() => 'https://example.supabase.co'),
+  isUsingYandexProxy: () => false,
+}));
+
+vi.mock('../services/pushService', () => ({
+  triggerPushForNotification: mockTriggerPush,
+}));
+
+import { buildRequestExcelBase64 } from '../services/excelExporter';
+import {
+  buildYandexComposeUrl,
+  clearLocalYandexMailConfig,
+  ensureRequestTagInSubject,
+  getYandexMailConfig,
+  hasYandexMailAutoConfig,
+  logRequestEmail,
+  saveYandexMailConfig,
+  sendYandexSmtpEmail,
+} from '../services/mailService';
+import { createOrgSupplier, fetchOrgSuppliers } from '../services/supplierService';
+import { clearCrossUserBrowserState, saveUserSettings } from '../services/userSettingsService';
+
+function installMemoryLocalStorage() {
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      get length() {
+        return store.size;
+      },
+      key: (index: number) => Array.from(store.keys())[index] ?? null,
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, val: string) => store.set(key, val),
+      removeItem: (key: string) => store.delete(key),
+      clear: () => store.clear(),
+    },
+    configurable: true,
+  });
+}
+
+describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installMemoryLocalStorage();
+  });
+
+  it('adds [REQ-...] tag cleanly and builds Yandex compose URL with CC', () => {
+    expect(ensureRequestTagInSubject('Заявка в работу: Щит', 'REQ-2026-005')).toBe(
+      'Заявка в работу: Щит [REQ-2026-005]'
+    );
+    expect(
+      ensureRequestTagInSubject('Заявка в работу [REQ-2026-005]', 'REQ-2026-005')
+    ).toBe('Заявка в работу [REQ-2026-005]');
+
+    const url = buildYandexComposeUrl({
+      to: ['anton@yandex.ru', 'sales@agromax.ru'],
+      cc: ['director@yandex.ru'],
+      subject: 'Заявка [REQ-2026-005]',
+      body: 'Добрый день!',
+    });
+    expect(url).toContain('https://mail.yandex.ru/compose?');
+    expect(url).toContain('to=anton%40yandex.ru%2Csales%40agromax.ru');
+    expect(url).toContain('cc=director%40yandex.ru');
+    expect(url).toContain('REQ-2026-005');
+  });
+
+  it('builds base64 xlsx payload for direct email attachment', () => {
+    const res = buildRequestExcelBase64({
+      id: 'REQ-2026-005',
+      title: 'Щит АЗС',
+      status: 'waiting_invoice',
+      statusUpdatedAt: '2026-12-05T10:00:00Z',
+      createdAt: '2026-12-05T10:00:00Z',
+      totalAmount: 15000,
+      notes: '',
+      statusHistory: [],
+      items: [
+        {
+          id: 'item-1',
+          section: 'Электрика',
+          name: 'Автомат 16А',
+          specs: 'C16',
+          model: 'ABB',
+          manufacturer: 'ABB',
+          unit: 'шт',
+          quantity: 3,
+          article: 'ART-16',
+          link: '',
+          price: 5000,
+          sum: 15000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+    });
+
+    expect(res.filename).toBe('Щит_АЗС.xlsx');
+    expect(res.contentBase64.length).toBeGreaterThan(100);
+    expect(res.contentType).toContain('spreadsheetml.sheet');
+  });
+
+  it('stores and clears Yandex Mail credentials and syncs them with user_settings', async () => {
+    saveYandexMailConfig({
+      address: 'vlad@yandex.ru',
+      appPassword: 'app-pass-16chars',
+      functionUrl: 'https://functions.yandexcloud.net/fn123/',
+    });
+    expect(hasYandexMailAutoConfig()).toBe(true);
+    expect(getYandexMailConfig()).toEqual({
+      address: 'vlad@yandex.ru',
+      appPassword: 'app-pass-16chars',
+      functionUrl: 'https://functions.yandexcloud.net/fn123',
+    });
+
+    const upsertSpy = vi.fn().mockResolvedValue({ error: null });
+    const mockClient = {
+      from: vi.fn(() => ({ upsert: upsertSpy })),
+    } as unknown as SupabaseClient;
+
+    await saveUserSettings(
+      'user-1',
+      { yandexMailAddress: 'vlad@yandex.ru' },
+      mockClient
+    );
+    expect(upsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        yandex_mail_address: 'vlad@yandex.ru',
+        yandex_mail_app_password: 'app-pass-16chars',
+        yandex_mail_function_url: 'https://functions.yandexcloud.net/fn123',
+      }),
+      { onConflict: 'user_id' }
+    );
+
+    await clearCrossUserBrowserState();
+    clearLocalYandexMailConfig();
+    expect(hasYandexMailAutoConfig()).toBe(false);
+  });
+
+  it('calls supplierService, sendYandexSmtpEmail and logRequestEmail with push trigger', async () => {
+    const orderSpy = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'sup-1',
+          org_id: 'org-1',
+          name: 'Агромакс',
+          contact_name: 'Иван',
+          email: 'sales@agromax.ru',
+          phone: '+7 900 000-00-00',
+          notes: '',
+          created_at: '2026-12-05T10:00:00Z',
+        },
+      ],
+      error: null,
+    });
+    const eqSpy = vi.fn(() => ({ order: orderSpy }));
+    const selectListSpy = vi.fn(() => ({ eq: eqSpy }));
+
+    const singleSpy = vi.fn().mockResolvedValue({
+      data: {
+        id: 'sup-2',
+        org_id: 'org-1',
+        name: 'Топикс',
+        contact_name: '',
+        email: 'info@topiks.ru',
+        phone: '',
+        notes: '',
+        created_at: '2026-12-05T11:00:00Z',
+      },
+      error: null,
+    });
+    const selectCreatedSpy = vi.fn(() => ({ single: singleSpy }));
+    const insertSpy = vi.fn(() => ({ select: selectCreatedSpy }));
+
+    const rpcSpy = vi.fn().mockResolvedValue({
+      data: {
+        emailLog: {
+          id: 'log-1',
+          requestOwnerId: 'owner-1',
+          requestId: 'REQ-2026-005',
+          orgId: 'org-1',
+          senderId: 'user-1',
+          senderName: 'Влад',
+          senderEmail: 'vlad@yandex.ru',
+          toEmails: ['sales@agromax.ru'],
+          ccEmails: ['director@yandex.ru'],
+          subject: 'Заявка [REQ-2026-005]',
+          body: 'Тест',
+          attachments: ['Щит_АЗС.xlsx'],
+          deliveryMode: 'smtp_auto',
+          createdAt: '2026-12-05T12:00:00Z',
+        },
+        notificationIds: ['notif-mail-1'],
+      },
+      error: null,
+    });
+
+    const client = {
+      from: vi.fn(() => ({
+        select: selectListSpy,
+        insert: insertSpy,
+      })),
+      rpc: rpcSpy,
+    } as unknown as SupabaseClient;
+
+    const list = await fetchOrgSuppliers('org-1', client);
+    expect(list[0].name).toBe('Агромакс');
+
+    const created = await createOrgSupplier(
+      { orgId: 'org-1', name: 'Топикс', email: 'info@topiks.ru' },
+      client
+    );
+    expect(created.name).toBe('Топикс');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, messageId: '<msg-1@yandex.ru>' }),
+      }))
+    );
+
+    try {
+      const smtpRes = await sendYandexSmtpEmail({
+        to: ['sales@agromax.ru'],
+        cc: ['director@yandex.ru'],
+        subject: 'Заявка [REQ-2026-005]',
+        text: 'Прошу выставить счёт',
+        config: {
+          address: 'vlad@yandex.ru',
+          appPassword: 'secret-app-password',
+          functionUrl: 'https://functions.yandexcloud.net/fn123',
+        },
+      });
+      expect(smtpRes.messageId).toBe('<msg-1@yandex.ru>');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const logRes = await logRequestEmail(
+      {
+        requestOwnerId: 'owner-1',
+        requestId: 'REQ-2026-005',
+        toEmails: ['sales@agromax.ru'],
+        ccEmails: ['director@yandex.ru'],
+        subject: 'Заявка [REQ-2026-005]',
+        body: 'Прошу выставить счёт',
+        attachments: ['Щит_АЗС.xlsx'],
+        deliveryMode: 'smtp_auto',
+      },
+      client
+    );
+    expect(logRes?.id).toBe('log-1');
+    expect(mockTriggerPush).toHaveBeenCalledWith('notif-mail-1');
+  });
+});

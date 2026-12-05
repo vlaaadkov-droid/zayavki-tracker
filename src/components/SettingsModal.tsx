@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowRightLeft,
+  BookOpen,
   CheckCircle2,
   Copy,
   Database,
@@ -11,6 +12,7 @@ import {
   HardDrive,
   Loader2,
   LogOut,
+  Mail,
   Pencil,
   Plus,
   Settings,
@@ -24,12 +26,19 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CustomSelect } from './CustomSelect';
+import { SetupGuideModal, type SetupGuideMode } from './SetupGuideModal';
 import {
   getAliceConfig,
   hasAliceConfig,
   saveAliceConfig,
   testAliceApiKey,
 } from '../services/aiEmailService';
+import {
+  getYandexMailConfig,
+  hasYandexMailAutoConfig,
+  saveYandexMailConfig,
+  testYandexMailConnection,
+} from '../services/mailService';
 import type { UserCloudSettings } from '../services/userSettingsService';
 import type {
   ContactRolePreset,
@@ -88,7 +97,7 @@ function applyContactsToDraft(
   };
 }
 
-export type SettingsTab = 'ai' | 'profile' | 'storage';
+export type SettingsTab = 'ai' | 'mail' | 'profile' | 'storage';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -147,6 +156,19 @@ export function SettingsModal({
     message: string;
   } | null>(null);
 
+  const [mailAddressInput, setMailAddressInput] = useState('');
+  const [mailPasswordInput, setMailPasswordInput] = useState('');
+  const [mailFnUrlInput, setMailFnUrlInput] = useState('');
+  const [hasSavedMail, setHasSavedMail] = useState(false);
+  const [showMailPass, setShowMailPass] = useState(false);
+  const [isTestingMail, setIsTestingMail] = useState(false);
+  const [mailTestResult, setMailTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const [guideMode, setGuideMode] = useState<SetupGuideMode | null>(null);
+
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
 
@@ -166,6 +188,15 @@ export function SettingsModal({
     setHasSavedAlice(hasAliceConfig());
     setShowAliceKey(false);
     setAliceTestResult(null);
+
+    const savedMail = getYandexMailConfig();
+    setMailAddressInput(savedMail.address || userEmail || '');
+    setMailPasswordInput(savedMail.appPassword);
+    setMailFnUrlInput(savedMail.functionUrl);
+    setHasSavedMail(hasYandexMailAutoConfig(savedMail));
+    setShowMailPass(false);
+    setMailTestResult(null);
+    setGuideMode(null);
     setPrefsDraft(
       normalizeWorkspacePreferences(workspacePrefs ?? getWorkspacePreferences())
     );
@@ -238,6 +269,71 @@ export function SettingsModal({
     }
   };
 
+  const handleSaveYandexMail = () => {
+    const address = mailAddressInput.trim().toLowerCase();
+    const appPassword = mailPasswordInput.trim();
+    const functionUrl = mailFnUrlInput.trim().replace(/\/$/, '');
+    saveYandexMailConfig({ address, appPassword, functionUrl });
+    const configured = hasYandexMailAutoConfig({ address, appPassword, functionUrl });
+    setHasSavedMail(configured);
+    setMailTestResult(null);
+    onCloudSettingsChange?.({
+      yandexMailAddress: address,
+      yandexMailAppPassword: appPassword,
+      yandexMailFunctionUrl: functionUrl,
+    });
+    if (configured) {
+      onNotify?.(
+        userEmail
+          ? 'Настройки Яндекс.Почты сохранены и синхронизированы с аккаунтом'
+          : 'Настройки Яндекс.Почты сохранены в этом браузере',
+        'success'
+      );
+    } else if (address || appPassword || functionUrl) {
+      onNotify?.(
+        'Для автоотправки укажите адрес @yandex.ru, пароль приложения и URL функции',
+        'info'
+      );
+    } else {
+      onNotify?.('Настройки Яндекс.Почты очищены', 'info');
+    }
+  };
+
+  const handleRemoveYandexMail = () => {
+    saveYandexMailConfig({ address: '', appPassword: '', functionUrl: '' });
+    setMailAddressInput(userEmail || '');
+    setMailPasswordInput('');
+    setMailFnUrlInput('');
+    setHasSavedMail(false);
+    setMailTestResult(null);
+    onCloudSettingsChange?.({
+      yandexMailAddress: '',
+      yandexMailAppPassword: '',
+      yandexMailFunctionUrl: '',
+    });
+    onNotify?.('Настройки Яндекс.Почты удалены', 'info');
+  };
+
+  const handleTestYandexMail = async () => {
+    setIsTestingMail(true);
+    setMailTestResult(null);
+    try {
+      const msg = await testYandexMailConnection({
+        address: mailAddressInput.trim().toLowerCase(),
+        appPassword: mailPasswordInput.trim(),
+        functionUrl: mailFnUrlInput.trim().replace(/\/$/, ''),
+      });
+      setMailTestResult({ ok: true, message: msg });
+    } catch (err) {
+      setMailTestResult({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Не удалось подключиться к Яндекс.Почте',
+      });
+    } finally {
+      setIsTestingMail(false);
+    }
+  };
+
   const handleImportFile = async (file: File | undefined) => {
     if (!file) return;
     setStorageBusy(true);
@@ -255,7 +351,7 @@ export function SettingsModal({
     onCloudSettingsChange?.(clean);
     onNotify?.(
       userEmail
-        ? 'Настройки профиля, SLA и Telegram сохранены и синхронизированы'
+        ? 'Настройки профиля и SLA сохранены и синхронизированы'
         : 'Настройки профиля и SLA сохранены в этом браузере',
       'success'
     );
@@ -287,7 +383,7 @@ export function SettingsModal({
         </div>
 
         <div className="shrink-0 px-5 pt-3.5 pb-2">
-          <div className="grid grid-cols-3 gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 sm:grid-cols-4 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
               onClick={() => setActiveTab('ai')}
@@ -298,10 +394,29 @@ export function SettingsModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>ИИ и письма</span>
+              <span>Алиса AI</span>
               {hasSavedAlice && (
                 <span
                   title="Ключ сохранён"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('mail')}
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition ${
+                activeTab === 'mail'
+                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5 shrink-0" />
+              <span>Почта</span>
+              {hasSavedMail && (
+                <span
+                  title="Яндекс.Почта подключена"
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
                 />
               )}
@@ -584,16 +699,176 @@ export function SettingsModal({
                     <li>Выпустите API-ключ для этого сервисного аккаунта.</li>
                     <li>Укажите свои <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">Folder ID</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">API-ключ</strong> выше и нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить»</strong>.</li>
                   </ol>
-                  <a
-                    href="https://console.yandex.cloud/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ios-pill-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
-                  >
-                    <span>Yandex Cloud</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGuideMode('alice')}
+                      className="ios-pill-btn inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>Полная инструкция для новичков</span>
+                    </button>
+                    <a
+                      href="https://console.yandex.cloud/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ios-pill-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    >
+                      <span>Yandex Cloud</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
+              </div>
+            </>
+          ) : activeTab === 'mail' ? (
+            <>
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Яндекс.Почта (отправка заявок и Excel)
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      hasSavedMail
+                        ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                        : 'bg-slate-900/[0.07] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D]'
+                    }`}
+                  >
+                    {hasSavedMail ? 'Автоотправка подключена' : 'Через веб-почту (базовый)'}
+                  </span>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  Укажите свой ящик <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">@yandex.ru</strong> и{' '}
+                  <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">пароль приложения</strong>, чтобы отправлять письма с прикреплённым Excel и PDF-счетами прямо с сайта. Данные защищены политикой RLS только для вашего аккаунта.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setGuideMode('yandex_mail')}
+                  className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
+                </button>
+
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Адрес Яндекс.Почты
+                    </label>
+                    <input
+                      type="email"
+                      value={mailAddressInput}
+                      onChange={(e) => {
+                        setMailAddressInput(e.target.value);
+                        if (mailTestResult) setMailTestResult(null);
+                      }}
+                      placeholder="name@yandex.ru"
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Пароль приложения Яндекс.Почты (16 символов)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showMailPass ? 'text' : 'password'}
+                        name="yandex_mail_app_password"
+                        value={mailPasswordInput}
+                        onChange={(e) => {
+                          setMailPasswordInput(e.target.value);
+                          if (mailTestResult) setMailTestResult(null);
+                        }}
+                        placeholder="abcd..."
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowMailPass((v) => !v)}
+                        aria-label={showMailPass ? 'Скрыть пароль' : 'Показать пароль'}
+                        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                      >
+                        {showMailPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      URL бесплатной функции Yandex Cloud (send-yandex-mail)
+                    </label>
+                    <input
+                      type="url"
+                      value={mailFnUrlInput}
+                      onChange={(e) => {
+                        setMailFnUrlInput(e.target.value);
+                        if (mailTestResult) setMailTestResult(null);
+                      }}
+                      placeholder="https://functions.yandexcloud.net/..."
+                      spellCheck={false}
+                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveYandexMail}
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs"
+                  >
+                    <span>Сохранить</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={
+                      isTestingMail ||
+                      !mailAddressInput.trim() ||
+                      !mailPasswordInput.trim() ||
+                      !mailFnUrlInput.trim()
+                    }
+                    onClick={() => void handleTestYandexMail()}
+                    className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  >
+                    {isTestingMail && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{isTestingMail ? 'Проверяем...' : 'Проверить подключение'}</span>
+                  </button>
+
+                  {hasSavedMail && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveYandexMail}
+                      className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Удалить</span>
+                    </button>
+                  )}
+                </div>
+
+                {mailTestResult && (
+                  <div
+                    className={`flex items-start gap-2 rounded-2xl border px-3 py-2.5 text-xs ${
+                      mailTestResult.ok
+                        ? 'border-[#34C759]/30 bg-[#34C759]/10 text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/15 dark:text-[#30D158]'
+                        : 'border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]'
+                    }`}
+                  >
+                    {mailTestResult.ok ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    )}
+                    <span>{mailTestResult.message}</span>
+                  </div>
+                )}
               </div>
             </>
           ) : activeTab === 'profile' ? (
@@ -1054,6 +1329,11 @@ export function SettingsModal({
           )}
         </div>
       </div>
+      <SetupGuideModal
+        isOpen={guideMode !== null}
+        mode={guideMode ?? 'alice'}
+        onClose={() => setGuideMode(null)}
+      />
     </div>
   );
 }
