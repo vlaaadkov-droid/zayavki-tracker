@@ -33,8 +33,12 @@ import type {
 import { formatDate } from './utils/formatters';
 import { searchRequests } from './utils/search';
 import { isRequestOverdue } from './utils/sla';
-
-const WELCOME_SESSION_KEY = 'procurement_welcome_seen_v1';
+import {
+  getPendingSignupWelcomeEmail,
+  hasSeenWelcomeForUser,
+  markWelcomeSeenForUser,
+  shouldAutoOpenWelcome,
+} from './utils/welcome';
 
 interface ToastState {
   id: number;
@@ -60,22 +64,7 @@ export function App() {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
   const [emailModalRequest, setEmailModalRequest] = useState<ProcurementRequest | null>(null);
-  const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
-    try {
-      return !sessionStorage.getItem(WELCOME_SESSION_KEY);
-    } catch {
-      return true;
-    }
-  });
-
-  const handleCloseWelcome = useCallback(() => {
-    try {
-      sessionStorage.setItem(WELCOME_SESSION_KEY, '1');
-    } catch {
-      // Игнорируем ограничения приватного режима
-    }
-    setIsWelcomeOpen(false);
-  }, []);
+  const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -136,6 +125,29 @@ export function App() {
     onSessionReady: handleSessionReady,
     onSignedOutReset: handleSignedOutReset,
   });
+
+  const handleCloseWelcome = useCallback(() => {
+    if (authUser?.id) {
+      markWelcomeSeenForUser(authUser.id);
+    }
+    setIsWelcomeOpen(false);
+  }, [authUser?.id]);
+
+  useEffect(() => {
+    if (isAuthChecking || !authUser?.id) return;
+    if (
+      shouldAutoOpenWelcome({
+        userId: authUser.id,
+        userEmail: authUser.email,
+        createdAt: authUser.created_at,
+        pendingSignupEmail: getPendingSignupWelcomeEmail(),
+        alreadySeen: hasSeenWelcomeForUser(authUser.id),
+      })
+    ) {
+      markWelcomeSeenForUser(authUser.id);
+      setIsWelcomeOpen(true);
+    }
+  }, [authUser?.created_at, authUser?.email, authUser?.id, isAuthChecking]);
 
   const {
     catalogItems,

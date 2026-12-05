@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import type { Theme } from '../hooks/useTheme';
 import { signInWithEmail, signUpWithEmail } from '../services/authService';
+import { markPendingSignupWelcome } from '../utils/welcome';
 
 interface AuthScreenProps {
   theme: Theme;
@@ -59,6 +60,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
         await signInWithEmail(email, password);
       } else {
         const res = await signUpWithEmail(email, password);
+        markPendingSignupWelcome(email);
         if (res.needsEmailConfirmation) {
           setInfo(
             'Аккаунт создан! Подтвердите почту по ссылке из письма, затем войдите.'
