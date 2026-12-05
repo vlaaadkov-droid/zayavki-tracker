@@ -76,6 +76,14 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     expect(getSavedWorkspaceId()).toBe('org-123');
     clearSavedWorkspaceId();
     expect(getSavedWorkspaceId()).toBeNull();
+
+    setSavedWorkspaceId('personal', 'user-a');
+    setSavedWorkspaceId('org-lipetsk', 'user-b');
+    expect(getSavedWorkspaceId('user-a')).toBe('personal');
+    expect(getSavedWorkspaceId('user-b')).toBe('org-lipetsk');
+    clearSavedWorkspaceId('user-a');
+    expect(getSavedWorkspaceId('user-a')).toBeNull();
+    expect(getSavedWorkspaceId('user-b')).toBe('org-lipetsk');
   });
 
   it('maps corporate fields in mapDbRequestRow', () => {

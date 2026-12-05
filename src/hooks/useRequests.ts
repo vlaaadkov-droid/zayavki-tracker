@@ -88,6 +88,7 @@ export function useRequests({
   // Ревизии для защиты от race condition при быстром наборе текста в полях заявки
   const metaRevisionRef = useRef<Map<string, number>>(new Map());
   const pendingExcelFileRef = useRef<File | null>(null);
+  const loadGenRef = useRef(0);
 
   const selectedRequest = useMemo(
     () => requests.find((r) => r.id === selectedId) ?? null,
@@ -95,27 +96,34 @@ export function useRequests({
   );
 
   const loadRequests = useCallback(async () => {
+    const gen = ++loadGenRef.current;
     setIsLoadingRequests(true);
     try {
       const result = await storageService.getAllWithMeta();
+      if (gen !== loadGenRef.current) return;
       setRequests(result.requests);
       setOfflineRequestsInfo({
         active: result.fromOfflineCache,
         cachedAt: result.cachedAt,
       });
     } catch (err) {
+      if (gen !== loadGenRef.current) return;
       onShowToast(
         err instanceof Error ? err.message : 'Ошибка загрузки заявок',
         'error'
       );
     } finally {
-      setIsLoadingRequests(false);
+      if (gen === loadGenRef.current) {
+        setIsLoadingRequests(false);
+      }
     }
   }, [onShowToast]);
 
   const loadRequestsSilent = useCallback(async () => {
+    const gen = ++loadGenRef.current;
     try {
       const result = await storageService.getAllWithMeta();
+      if (gen !== loadGenRef.current) return;
       setRequests(result.requests);
       setOfflineRequestsInfo({
         active: result.fromOfflineCache,

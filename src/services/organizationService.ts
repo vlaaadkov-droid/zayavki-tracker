@@ -34,28 +34,42 @@ function getStorage(): Storage | null {
   }
 }
 
-export function getSavedWorkspaceId(): string | null {
+function buildWorkspaceStorageKey(userId?: string | null): string {
+  const cleanUser = userId?.trim();
+  return cleanUser
+    ? `${ACTIVE_WORKSPACE_STORAGE_KEY}_${cleanUser}`
+    : ACTIVE_WORKSPACE_STORAGE_KEY;
+}
+
+export function getSavedWorkspaceId(userId?: string | null): string | null {
   try {
-    const raw = getStorage()?.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    const raw = getStorage()?.getItem(buildWorkspaceStorageKey(userId));
     return raw ? raw.trim() : null;
   } catch {
     return null;
   }
 }
 
-export function setSavedWorkspaceId(workspaceId: string): void {
+export function setSavedWorkspaceId(
+  workspaceId: string,
+  userId?: string | null
+): void {
   const clean = workspaceId.trim();
   if (!clean) return;
   try {
-    getStorage()?.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, clean);
+    getStorage()?.setItem(buildWorkspaceStorageKey(userId), clean);
   } catch {
     // ignore
   }
 }
 
-export function clearSavedWorkspaceId(): void {
+export function clearSavedWorkspaceId(userId?: string | null): void {
   try {
-    getStorage()?.removeItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    const storage = getStorage();
+    if (userId?.trim()) {
+      storage?.removeItem(buildWorkspaceStorageKey(userId));
+    }
+    storage?.removeItem(ACTIVE_WORKSPACE_STORAGE_KEY);
   } catch {
     // ignore
   }

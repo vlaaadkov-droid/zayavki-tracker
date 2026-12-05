@@ -16,7 +16,7 @@ import {
   updateOrgMember,
   updateOrgSite,
 } from '../services/organizationService';
-import { setActiveOrgContext } from '../services/storageService';
+import { getActiveOrgContext, setActiveOrgContext } from '../services/storageService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import type {
   OrgRole,
@@ -36,6 +36,7 @@ const EMPTY_CONTEXT: OrganizationContextData = {
 
 interface UseOrganizationOptions {
   authUserId: string | null;
+  fallbackActorName?: string;
   onShowToast: (
     message: string,
     tone?: 'info' | 'success' | 'error'
@@ -45,19 +46,21 @@ interface UseOrganizationOptions {
 
 export function useOrganization({
   authUserId,
+  fallbackActorName = '',
   onShowToast,
   onOrgRequestsChanged,
 }: UseOrganizationOptions) {
   const [context, setContext] = useState<OrganizationContextData>(EMPTY_CONTEXT);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
-    () => getSavedWorkspaceId() || ''
-  );
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>('');
   const [isLoadingOrg, setIsLoadingOrg] = useState(false);
 
   const activeWorkspaceRef = useRef(activeWorkspaceId);
   activeWorkspaceRef.current = activeWorkspaceId;
 
   const lastSyncedStorageOrgRef = useRef<string | null>(null);
+  const initializedForUserRef = useRef<string | null>(null);
+  const fallbackActorNameRef = useRef(fallbackActorName);
+  fallbackActorNameRef.current = fallbackActorName;
 
   const syncStorageContext = useCallback(
     (
@@ -74,18 +77,31 @@ export function useOrganization({
         orgId: effectiveOrgId,
         excludeOrgRequests: explicitPersonal,
         defaultSiteId: explicitPersonal ? null : (next.membership?.siteId ?? null),
-        actorName: next.membership?.fullName || '',
+        actorName: next.membership?.fullName || fallbackActorNameRef.current || '',
       });
       return { changedOrg };
     },
     []
   );
 
+  useEffect(() => {
+    if (!authUserId || context.membership?.fullName) return;
+    const current = getActiveOrgContext();
+    if (current.actorName !== fallbackActorName) {
+      setActiveOrgContext({
+        ...current,
+        actorName: fallbackActorName,
+      });
+    }
+  }, [authUserId, context.membership?.fullName, fallbackActorName]);
+
   const refreshOrganization = useCallback(
     async (overrideWorkspaceId?: string) => {
       if (!authUserId || !isSupabaseConfigured) {
         setContext(EMPTY_CONTEXT);
+        setActiveWorkspaceId('');
         lastSyncedStorageOrgRef.current = null;
+        initializedForUserRef.current = null;
         setActiveOrgContext({
           orgId: null,
           excludeOrgRequests: false,
@@ -97,10 +113,14 @@ export function useOrganization({
 
       setIsLoadingOrg(true);
       try {
+        const isInitialForUser = initializedForUserRef.current !== authUserId;
+        const savedForUser = getSavedWorkspaceId(authUserId);
         let targetWorkspace =
           overrideWorkspaceId !== undefined
             ? overrideWorkspaceId
-            : activeWorkspaceRef.current;
+            : isInitialForUser
+              ? (savedForUser || '')
+              : activeWorkspaceRef.current;
 
         const pendingInvite = getPendingInviteCode();
         let acceptedNewInvite = false;
@@ -116,7 +136,7 @@ export function useOrganization({
             if (accepted.orgId) {
               targetWorkspace = accepted.orgId;
               setActiveWorkspaceId(accepted.orgId);
-              setSavedWorkspaceId(accepted.orgId);
+              setSavedWorkspaceId(accepted.orgId, authUserId);
             }
             acceptedNewInvite = true;
             onShowToast(
@@ -138,25 +158,34 @@ export function useOrganization({
           targetWorkspace && targetWorkspace !== 'personal' ? targetWorkspace : null;
         const next = await fetchMyOrganizationContext(preferredOrgId);
 
+        const explicitPersonalRequested =
+          overrideWorkspaceId === 'personal' ||
+          (overrideWorkspaceId === undefined && savedForUser === 'personal');
+
         let resolvedWorkspace = targetWorkspace;
-        if (targetWorkspace === 'personal' && next.organizations.length > 0) {
+        if (explicitPersonalRequested && next.organizations.length > 0) {
           resolvedWorkspace = 'personal';
         } else if (next.organization) {
           resolvedWorkspace = next.organization.id;
-          setSavedWorkspaceId(next.organization.id);
+          setSavedWorkspaceId(next.organization.id, authUserId);
         } else {
           resolvedWorkspace = 'personal';
         }
 
+        initializedForUserRef.current = authUserId;
         setActiveWorkspaceId(resolvedWorkspace);
         setContext(next);
         const { changedOrg } = syncStorageContext(next, resolvedWorkspace);
 
-        if (acceptedNewInvite || changedOrg || overrideWorkspaceId !== undefined) {
+        if (isInitialForUser || acceptedNewInvite || changedOrg || overrideWorkspaceId !== undefined) {
           await onOrgRequestsChanged?.();
         }
       } catch {
-        // Игнорируем ошибку до накатки SQL-миграции
+        // Если RPC недоступен (например, офлайн), всё равно разрешаем первичную загрузку кеша заявок
+        if (initializedForUserRef.current !== authUserId) {
+          initializedForUserRef.current = authUserId;
+          await onOrgRequestsChanged?.();
+        }
       } finally {
         setIsLoadingOrg(false);
       }
@@ -167,7 +196,9 @@ export function useOrganization({
   useEffect(() => {
     if (!authUserId || !isSupabaseConfigured) {
       setContext(EMPTY_CONTEXT);
+      setActiveWorkspaceId('');
       lastSyncedStorageOrgRef.current = null;
+      initializedForUserRef.current = null;
       return;
     }
     void refreshOrganization();
@@ -177,10 +208,10 @@ export function useOrganization({
     async (workspaceId: string) => {
       const clean = workspaceId || 'personal';
       setActiveWorkspaceId(clean);
-      setSavedWorkspaceId(clean);
+      setSavedWorkspaceId(clean, authUserId);
       await refreshOrganization(clean);
     },
-    [refreshOrganization]
+    [authUserId, refreshOrganization]
   );
 
   const handleCreateOrganization = useCallback(
@@ -189,7 +220,7 @@ export function useOrganization({
         const res = await createOrganization(name, fullName, position);
         if (res.orgId) {
           setActiveWorkspaceId(res.orgId);
-          setSavedWorkspaceId(res.orgId);
+          setSavedWorkspaceId(res.orgId, authUserId);
         }
         await refreshOrganization(res.orgId || undefined);
         onShowToast(`Компания «${res.name}» создана`, 'success');
@@ -202,7 +233,7 @@ export function useOrganization({
         return false;
       }
     },
-    [onShowToast, refreshOrganization]
+    [authUserId, onShowToast, refreshOrganization]
   );
 
   const handleJoinByInviteCode = useCallback(
@@ -212,7 +243,7 @@ export function useOrganization({
         clearPendingInviteCode();
         if (res.orgId) {
           setActiveWorkspaceId(res.orgId);
-          setSavedWorkspaceId(res.orgId);
+          setSavedWorkspaceId(res.orgId, authUserId);
         }
         await refreshOrganization(res.orgId || undefined);
         onShowToast(`Добро пожаловать в компанию «${res.orgName}»!`, 'success');
@@ -225,7 +256,7 @@ export function useOrganization({
         return false;
       }
     },
-    [onShowToast, refreshOrganization]
+    [authUserId, onShowToast, refreshOrganization]
   );
 
   const handleCreateInvite = useCallback(

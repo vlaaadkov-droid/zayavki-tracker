@@ -28,8 +28,9 @@ import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
 import { openSharedStorageFile } from './services/invoiceFileStore';
+import { clearSavedWorkspaceId } from './services/organizationService';
 import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
-import { setActiveOrgContext, storageService } from './services/storageService';
+import { storageService } from './services/storageService';
 import type {
   AppView,
   DashboardFilter,
@@ -115,10 +116,13 @@ export function App() {
   const resetCatalogRef = useRef<() => void>(() => {});
 
   const handleSessionReady = useCallback(async () => {
-    await loadAllRef.current();
+    if (!isSupabaseConfigured) {
+      await loadAllRef.current();
+    }
   }, []);
 
   const handleSignedOutReset = useCallback(() => {
+    clearSavedWorkspaceId();
     resetRequestsRef.current();
     resetCatalogRef.current();
   }, []);
@@ -293,28 +297,10 @@ export function App() {
     handleAssignBuyer,
   } = useOrganization({
     authUserId: authUser?.id ?? null,
+    fallbackActorName: userLoginId ? `@${userLoginId}` : authUser?.email ?? '',
     onShowToast: showToast,
     onOrgRequestsChanged: handleReloadRequestsOnly,
   });
-
-  useEffect(() => {
-    setActiveOrgContext({
-      orgId: isPersonalMode ? null : (organization?.id ?? null),
-      excludeOrgRequests: isPersonalMode && organizations.length > 0,
-      defaultSiteId: isPersonalMode ? null : (membership?.siteId ?? null),
-      actorName:
-        membership?.fullName ||
-        (userLoginId ? `@${userLoginId}` : authUser?.email ?? ''),
-    });
-  }, [
-    authUser?.email,
-    isPersonalMode,
-    membership?.fullName,
-    membership?.siteId,
-    organization?.id,
-    organizations.length,
-    userLoginId,
-  ]);
 
   const sitesMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -400,17 +386,34 @@ export function App() {
   }, [authUser?.id, loadRequestsSilent, organization?.id, refreshApprovalsAndNotifications]);
 
   const handleOpenNotificationTarget = useCallback(
-    (notification: { type: string; requestId: string }) => {
+    async (notification: { type: string; requestId: string }) => {
       if (notification.type === 'approval_requested') {
         setActiveView('approvals');
         return;
       }
+      if (isPersonalMode && organizations.length > 0) {
+        await handleSelectWorkspace(organizations[0].id);
+      }
       setActiveView('requests');
+      setSearchQuery('');
+      setDashboardFilter('all');
+      setStatusFilter('all');
+      setSiteFilter('all');
+      setUrgencyFilter('all');
+      setBuyerFilter('all');
+      setActiveTab('all');
+      void loadRequestsSilent();
       if (notification.requestId) {
         setSelectedId(notification.requestId);
       }
     },
-    [setSelectedId]
+    [
+      handleSelectWorkspace,
+      isPersonalMode,
+      loadRequestsSilent,
+      organizations,
+      setSelectedId,
+    ]
   );
 
   const handleOpenSharedStorageFile = useCallback(
