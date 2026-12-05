@@ -28,9 +28,21 @@ function isAllowedOrigin(origin) {
   return false;
 }
 
+function getHeader(headers, name) {
+  if (!headers || typeof headers !== 'object') return '';
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target && v != null) {
+      return Array.isArray(v) ? String(v[0] ?? '') : String(v);
+    }
+  }
+  return '';
+}
+
 function buildCorsHeaders(origin, allowed) {
   const headers = {
-    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+    'Access-Control-Allow-Headers':
+      'authorization, apikey, content-type, x-client-info, x-supabase-auth',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
@@ -38,6 +50,16 @@ function buildCorsHeaders(origin, allowed) {
     headers['Access-Control-Allow-Origin'] = origin.trim().replace(/\/$/, '');
   }
   return headers;
+}
+
+function formatSmtpError(err, prefix) {
+  const raw = err instanceof Error ? err.message : '';
+  const isAuthError =
+    /\b535\b|5\.7\.8|invalid user or password|authentication failed|auth/i.test(raw);
+  if (isAuthError) {
+    return `${prefix}: Яндекс отклонил логин или пароль (${raw}). Проверьте: 1) указан именно 16-значный пароль приложения (тип «Почта»), а не основной пароль; 2) в настройках Яндекс.Почты включён доступ «С сервера imap.yandex.ru по протоколу IMAP».`;
+  }
+  return raw ? `${prefix}: ${raw}` : prefix;
 }
 
 function respond(statusCode, data, corsHeaders) {
@@ -58,9 +80,9 @@ async function verifyOptionalSupabaseJwt(headers) {
     return true;
   }
 
-  const authHeader = headers.authorization || headers.Authorization || '';
-  const match = String(authHeader).match(/^Bearer\s+(.+)$/i);
-  const token = match?.[1]?.trim();
+  const rawToken =
+    getHeader(headers, 'x-supabase-auth') || getHeader(headers, 'authorization');
+  const token = rawToken.replace(/^Bearer\s+/i, '').trim();
   if (!token) return false;
 
   try {
@@ -70,6 +92,7 @@ async function verifyOptionalSupabaseJwt(headers) {
         Authorization: `Bearer ${token}`,
         apikey: supabaseAnonKey,
       },
+      signal: AbortSignal.timeout(8000),
     });
     return res.ok;
   } catch {
@@ -79,7 +102,7 @@ async function verifyOptionalSupabaseJwt(headers) {
 
 export async function handler(event) {
   const rawHeaders = event?.headers || {};
-  const origin = rawHeaders.origin || rawHeaders.Origin || null;
+  const origin = getHeader(rawHeaders, 'origin') || null;
   const allowed = isAllowedOrigin(origin);
   const corsHeaders = buildCorsHeaders(origin, allowed);
 
@@ -147,10 +170,7 @@ export async function handler(event) {
       return respond(
         400,
         {
-          error:
-            err instanceof Error
-              ? `Не удалось подключиться к Яндекс.Почте: ${err.message}`
-              : 'Ошибка проверки SMTP Яндекс.Почты',
+          error: formatSmtpError(err, 'Не удалось подключиться к Яндекс.Почте'),
         },
         corsHeaders
       );
@@ -220,10 +240,7 @@ export async function handler(event) {
     return respond(
       500,
       {
-        error:
-          err instanceof Error
-            ? `Ошибка отправки через Яндекс.Почту: ${err.message}`
-            : 'Не удалось отправить письмо через Яндекс.Почту',
+        error: formatSmtpError(err, 'Не удалось отправить письмо через Яндекс.Почту'),
       },
       corsHeaders
     );

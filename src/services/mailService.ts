@@ -139,7 +139,7 @@ export async function testYandexMailConnection(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token ? { 'X-Supabase-Auth': token } : {}),
     },
     body: JSON.stringify({
       action: 'test',
@@ -152,9 +152,12 @@ export async function testYandexMailConnection(
     ok?: boolean;
     message?: string;
     error?: string;
+    errorMessage?: string;
   };
   if (!response.ok || !data.ok) {
-    throw new Error(data.error || `Ошибка проверки почты (HTTP ${response.status})`);
+    throw new Error(
+      data.error || data.errorMessage || `Ошибка проверки почты (HTTP ${response.status})`
+    );
   }
   return data.message || 'Яндекс.Почта успешно подключена!';
 }
@@ -180,7 +183,7 @@ export async function sendYandexSmtpEmail(params: {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token ? { 'X-Supabase-Auth': token } : {}),
     },
     body: JSON.stringify({
       action: 'send',
@@ -199,9 +202,12 @@ export async function sendYandexSmtpEmail(params: {
     ok?: boolean;
     messageId?: string | null;
     error?: string;
+    errorMessage?: string;
   };
   if (!response.ok || !data.ok) {
-    throw new Error(data.error || `Не удалось отправить письмо (HTTP ${response.status})`);
+    throw new Error(
+      data.error || data.errorMessage || `Не удалось отправить письмо (HTTP ${response.status})`
+    );
   }
   return { messageId: data.messageId ?? null };
 }

@@ -227,14 +227,12 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     );
     expect(created.name).toBe('Топикс');
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ ok: true, messageId: '<msg-1@yandex.ru>' }),
-      }))
-    );
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, messageId: '<msg-1@yandex.ru>' }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
 
     try {
       const smtpRes = await sendYandexSmtpEmail({
@@ -249,6 +247,11 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
         },
       });
       expect(smtpRes.messageId).toBe('<msg-1@yandex.ru>');
+      const fetchInit = (fetchSpy.mock.calls[0] as unknown[] | undefined)?.[1] as
+        | { headers?: Record<string, string> }
+        | undefined;
+      expect(fetchInit?.headers?.['X-Supabase-Auth']).toBe('jwt-token');
+      expect(fetchInit?.headers?.Authorization).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }
