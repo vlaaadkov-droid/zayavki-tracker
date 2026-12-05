@@ -210,4 +210,15 @@ describe('aiEmailService (Alice AI only)', () => {
       id3: 'Датчики и автоматика',
     });
   });
+
+  it('инструктирует Алису AI не спрашивать руководителя про запуск в оплату', () => {
+    const prompt = buildEmailImprovePrompt({
+      subject: 'Напоминание о согласовании: Теплогенераторы',
+      body: 'Сергей Александрович, добрый день!',
+      recipientType: 'director',
+    });
+
+    expect(prompt).toContain('НЕ пиши от лица автора «можем ли запускать в оплату»');
+    expect(prompt).toContain('удалось ли согласовать счёт?');
+  });
 });

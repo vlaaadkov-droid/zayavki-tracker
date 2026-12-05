@@ -277,7 +277,8 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const clause = formatInvoiceClause(req);
       const daysClause = days > 0 ? ` — направлял ${days} дн. назад` : '';
-      return `${director}, добрый день! Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, можем запускать в оплату?`;
+      const isMultiple = (req.invoices?.length ?? 0) > 1;
+      return `${director}, добрый день! Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, удалось ли согласовать ${isMultiple ? 'счета' : 'счёт'}?`;
     },
     getMissingFields: getMissingInvoiceFields,
   },

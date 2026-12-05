@@ -111,6 +111,11 @@ describe('applyToggleAllItemsReceived & email templates', () => {
     expect(text).toContain('Сергей Александрович, добрый день!');
     expect(text).toContain('УТ-004812');
     expect(text.replace(/\u00a0/g, ' ')).toContain('45 900 ₽');
+
+    const nudgeTpl = EMAIL_TEMPLATES.find((t) => t.id === 'director_nudge')!;
+    const nudgeText = nudgeTpl.buildBody(BASE_REQUEST);
+    expect(nudgeText).toContain('удалось ли согласовать счёт?');
+    expect(nudgeText).not.toContain('запускать в оплату');
   });
 
   it('включает детальный список недопоставленных позиций с остатками в anton_partial и использует кастомные имена', () => {
