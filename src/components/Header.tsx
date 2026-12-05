@@ -1,4 +1,5 @@
-import { ClipboardList, FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import type { AppView, StorageMode } from '../types/procurement';
 
@@ -66,16 +67,12 @@ export function Header({
               type="button"
               onClick={onOpenWelcome}
               title="Показать приветственное окно"
-              className="group flex items-center gap-2.5 min-w-0 rounded-2xl pr-1.5 text-left transition hover:opacity-85 active:scale-[0.98]"
+              className="group flex items-center gap-2.5 min-w-0 rounded-2xl pr-1 text-left transition hover:opacity-90 active:scale-[0.98]"
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] transition group-hover:border-[#0062CC]/30 group-hover:bg-[#0062CC]/10 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:group-hover:border-[#0A84FF]/35 dark:group-hover:bg-[#0A84FF]/15">
-                <ClipboardList className="h-5 w-5" />
-              </div>
+              <BrandLogoOrbit size="sm" />
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-semibold tracking-tight text-[#1C1C1E] sm:text-base dark:text-[#F5F5F7]">
-                  Трекер заявок
-                </h1>
-                <p className="hidden text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
+                <BrandWordmark size="sm" as="h1" />
+                <p className="mt-0.5 hidden pl-1 text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
                   Оборудование, материалы, счета и каталог
                 </p>
               </div>

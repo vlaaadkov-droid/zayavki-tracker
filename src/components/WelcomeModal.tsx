@@ -6,6 +6,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 
 interface WelcomeModalProps {
   isOpen: boolean;
@@ -109,32 +110,15 @@ export function WelcomeModal({
         <div className="safe-bottom min-h-0 flex-1 overflow-y-auto px-5 pt-7 pb-5 sm:px-7 sm:pt-8 sm:pb-6">
           {/* Анимированная стеклянная эмблема */}
           <div className="flex flex-col items-center text-center">
-            <div className="relative flex items-center justify-center">
-              <div
-                aria-hidden="true"
-                className="welcome-glow-pulse absolute h-24 w-24 rounded-full bg-[#007AFF]/25 blur-xl dark:bg-[#0A84FF]/30"
-              />
-              <div className="welcome-icon-pop relative h-16 w-16 overflow-hidden rounded-2xl border border-slate-900/[0.1] shadow-lg dark:border-white/[0.18]">
-                <img
-                  src="./icons/icon-192.png"
-                  alt="Иконка Трекер заявок"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
+            <BrandLogoOrbit size="lg" className="welcome-icon-pop" />
 
-            <h2
+            <BrandWordmark
+              size="lg"
+              as="h2"
               id="welcome-modal-title"
-              className="welcome-stagger mt-4 inline-flex items-center gap-2 rounded-full border border-[#007AFF]/20 bg-gradient-to-b from-white/95 to-[#ECF3FF]/85 px-4 py-1.5 shadow-[0_10px_24px_-12px_rgba(0,98,204,0.22),inset_0_1px_0_rgba(255,255,255,1)] dark:border-white/[0.18] dark:from-white/[0.12] dark:to-white/[0.04] dark:shadow-[0_10px_26px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]"
+              className="welcome-stagger mt-4"
               style={{ animationDelay: '120ms' }}
-            >
-              <span className="pl-1 text-[21px] font-bold tracking-[-0.025em] text-[#1C1C1E] sm:text-[23px] dark:text-[#F5F5F7]">
-                Трекер
-              </span>
-              <span className="rounded-full bg-gradient-to-b from-[#1A88FF] to-[#0062CC] px-3.5 py-0.5 text-[19px] font-bold tracking-[-0.02em] text-white shadow-[0_4px_12px_rgba(0,98,204,0.32)] sm:text-[21px] dark:from-[#3395FF] dark:to-[#0A84FF] dark:shadow-[0_4px_14px_rgba(10,132,255,0.45)]">
-                заявок
-              </span>
-            </h2>
+            />
 
             <p
               className="welcome-stagger mt-3 max-w-md text-[13px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"

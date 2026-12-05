@@ -316,6 +316,39 @@
   animation: welcomeStaggerUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes brandOrbitSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.brand-orbit-rotor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  height: 220%;
+  animation: brandOrbitSpin 3.2s linear infinite;
+  will-change: transform;
+}
+
+.brand-orbit-duo {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.08) 0deg,
+    #0A84FF 45deg,
+    #8CE0FF 82deg,
+    rgba(255, 255, 255, 0.08) 125deg,
+    rgba(255, 255, 255, 0.08) 185deg,
+    #30D158 232deg,
+    #A6F7BA 266deg,
+    rgba(255, 255, 255, 0.08) 310deg
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .welcome-backdrop-in,
   .welcome-backdrop-out,
@@ -323,7 +356,8 @@
   .welcome-sheet-out,
   .welcome-icon-pop,
   .welcome-glow-pulse,
-  .welcome-stagger {
+  .welcome-stagger,
+  .brand-orbit-rotor {
     animation: none !important;
   }
 }

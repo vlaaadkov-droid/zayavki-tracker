@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   CheckCircle2,
-  ClipboardList,
   Eye,
   EyeOff,
   Loader2,
@@ -11,6 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
+import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import { signInWithEmail, signUpWithEmail } from '../services/authService';
 import { markPendingSignupWelcome } from '../utils/welcome';
@@ -87,20 +87,16 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
         {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
 
-      <div className="ios-sheet w-full max-w-sm rounded-3xl p-6">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-900/[0.12] bg-slate-900/[0.05] text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
-            <ClipboardList className="h-6 w-6" />
-          </div>
-          <h1 className="mt-3 text-lg font-semibold tracking-tight text-[#1C1C1E] dark:text-[#F5F5F7]">
-            Трекер заявок
-          </h1>
-          <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
-            Личный кабинет и синхронизация между устройствами
-          </p>
-        </div>
+      <div className="mb-5 flex flex-col items-center text-center">
+        <BrandLogoOrbit size="md" />
+        <BrandWordmark size="md" as="h1" className="mt-3.5" />
+        <p className="mt-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+          Личный кабинет и синхронизация между устройствами
+        </p>
+      </div>
 
-        <div className="mt-5 grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+      <div className="ios-sheet w-full max-w-sm rounded-3xl p-6">
+        <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
           <button
             type="button"
             onClick={() => handleSwitchMode('login')}
