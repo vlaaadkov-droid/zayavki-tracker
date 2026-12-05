@@ -10,6 +10,8 @@ import { getCurrentAccessToken, supabaseClient } from './supabaseClient';
 export const YANDEX_MAIL_ADDRESS_KEY = 'procurement_ymail_addr_v1';
 export const YANDEX_MAIL_PASSWORD_KEY = 'procurement_ymail_pass_v1';
 export const YANDEX_MAIL_FN_URL_KEY = 'procurement_ymail_fn_v1';
+export const DEFAULT_YANDEX_MAIL_FUNCTION_URL =
+  'https://functions.yandexcloud.net/d4en24eh5fshvhttlvdg';
 
 function getStorage(): Storage | null {
   try {
@@ -24,13 +26,20 @@ function getStorage(): Storage | null {
 export function getYandexMailConfig(): YandexMailConfig {
   const storage = getStorage();
   try {
+    const storedUrl = (storage?.getItem(YANDEX_MAIL_FN_URL_KEY) ?? '')
+      .trim()
+      .replace(/\/$/, '');
     return {
       address: (storage?.getItem(YANDEX_MAIL_ADDRESS_KEY) ?? '').trim().toLowerCase(),
       appPassword: (storage?.getItem(YANDEX_MAIL_PASSWORD_KEY) ?? '').trim(),
-      functionUrl: (storage?.getItem(YANDEX_MAIL_FN_URL_KEY) ?? '').trim().replace(/\/$/, ''),
+      functionUrl: storedUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL,
     };
   } catch {
-    return { address: '', appPassword: '', functionUrl: '' };
+    return {
+      address: '',
+      appPassword: '',
+      functionUrl: DEFAULT_YANDEX_MAIL_FUNCTION_URL,
+    };
   }
 }
 

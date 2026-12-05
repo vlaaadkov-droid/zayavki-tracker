@@ -22,6 +22,7 @@ import { buildRequestExcelBase64 } from '../services/excelExporter';
 import {
   buildYandexComposeUrl,
   clearLocalYandexMailConfig,
+  DEFAULT_YANDEX_MAIL_FUNCTION_URL,
   ensureRequestTagInSubject,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
@@ -111,6 +112,9 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
   });
 
   it('stores and clears Yandex Mail credentials and syncs them with user_settings', async () => {
+    expect(hasYandexMailAutoConfig()).toBe(false);
+    expect(getYandexMailConfig().functionUrl).toBe(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
+
     saveYandexMailConfig({
       address: 'vlad@yandex.ru',
       appPassword: 'app-pass-16chars',
@@ -145,6 +149,7 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     await clearCrossUserBrowserState();
     clearLocalYandexMailConfig();
     expect(hasYandexMailAutoConfig()).toBe(false);
+    expect(getYandexMailConfig().functionUrl).toBe(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
   });
 
   it('calls supplierService, sendYandexSmtpEmail and logRequestEmail with push trigger', async () => {

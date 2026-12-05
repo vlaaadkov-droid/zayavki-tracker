@@ -34,6 +34,7 @@ import {
   testAliceApiKey,
 } from '../services/aiEmailService';
 import {
+  DEFAULT_YANDEX_MAIL_FUNCTION_URL,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   saveYandexMailConfig,
@@ -192,7 +193,7 @@ export function SettingsModal({
     const savedMail = getYandexMailConfig();
     setMailAddressInput(savedMail.address || userEmail || '');
     setMailPasswordInput(savedMail.appPassword);
-    setMailFnUrlInput(savedMail.functionUrl);
+    setMailFnUrlInput(savedMail.functionUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL);
     setHasSavedMail(hasYandexMailAutoConfig(savedMail));
     setShowMailPass(false);
     setMailTestResult(null);
@@ -272,8 +273,9 @@ export function SettingsModal({
   const handleSaveYandexMail = () => {
     const address = mailAddressInput.trim().toLowerCase();
     const appPassword = mailPasswordInput.trim();
-    const functionUrl = mailFnUrlInput.trim().replace(/\/$/, '');
+    const functionUrl = (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, '');
     saveYandexMailConfig({ address, appPassword, functionUrl });
+    setMailFnUrlInput(functionUrl);
     const configured = hasYandexMailAutoConfig({ address, appPassword, functionUrl });
     setHasSavedMail(configured);
     setMailTestResult(null);
@@ -289,9 +291,9 @@ export function SettingsModal({
           : 'Настройки Яндекс.Почты сохранены в этом браузере',
         'success'
       );
-    } else if (address || appPassword || functionUrl) {
+    } else if (address || appPassword) {
       onNotify?.(
-        'Для автоотправки укажите адрес @yandex.ru, пароль приложения и URL функции',
+        'Для автоотправки укажите адрес @yandex.ru и пароль приложения',
         'info'
       );
     } else {
@@ -303,7 +305,7 @@ export function SettingsModal({
     saveYandexMailConfig({ address: '', appPassword: '', functionUrl: '' });
     setMailAddressInput(userEmail || '');
     setMailPasswordInput('');
-    setMailFnUrlInput('');
+    setMailFnUrlInput(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
     setHasSavedMail(false);
     setMailTestResult(null);
     onCloudSettingsChange?.({
@@ -321,7 +323,7 @@ export function SettingsModal({
       const msg = await testYandexMailConnection({
         address: mailAddressInput.trim().toLowerCase(),
         appPassword: mailPasswordInput.trim(),
-        functionUrl: mailFnUrlInput.trim().replace(/\/$/, ''),
+        functionUrl: (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, ''),
       });
       setMailTestResult({ ok: true, message: msg });
     } catch (err) {
@@ -801,7 +803,7 @@ export function SettingsModal({
 
                   <div>
                     <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                      URL бесплатной функции Yandex Cloud (send-yandex-mail)
+                      URL функции Yandex Cloud (уже подключён по умолчанию — менять не нужно)
                     </label>
                     <input
                       type="url"
@@ -810,7 +812,7 @@ export function SettingsModal({
                         setMailFnUrlInput(e.target.value);
                         if (mailTestResult) setMailTestResult(null);
                       }}
-                      placeholder="https://functions.yandexcloud.net/..."
+                      placeholder={DEFAULT_YANDEX_MAIL_FUNCTION_URL}
                       spellCheck={false}
                       className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                     />
@@ -832,7 +834,7 @@ export function SettingsModal({
                       isTestingMail ||
                       !mailAddressInput.trim() ||
                       !mailPasswordInput.trim() ||
-                      !mailFnUrlInput.trim()
+                      !(mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL)
                     }
                     onClick={() => void handleTestYandexMail()}
                     className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
