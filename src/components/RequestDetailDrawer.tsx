@@ -19,6 +19,7 @@ import {
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
 import { useEffect as useApprovalSyncEffect } from 'react';
 import { Clock as ApprovalClockIcon, RotateCcw as ApprovalResetIcon } from 'lucide-react';
+import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
@@ -27,11 +28,16 @@ import { summarizeRequestInvoices } from '../services/storageService';
 import type {
   ApprovalTargetType,
   InvoicePaymentStatus,
+  Organization,
+  OrganizationMember,
+  OrganizationSite,
+  OrgRole,
   ProcurementRequest,
   RequestApproval,
   RequestInvoice,
   RequestItem,
   RequestStatus,
+  RequestUrgency,
 } from '../types/procurement';
 import {
   computeItemsTotal,
@@ -94,7 +100,18 @@ interface RequestDetailDrawerProps {
     requestId: string,
     target: string,
     comment: string,
-    targetType: ApprovalTargetType
+    targetType: ApprovalTargetType,
+    requestOwnerId?: string | null
+  ) => Promise<boolean>;
+  organization?: Organization | null;
+  orgSites?: OrganizationSite[];
+  orgMembers?: OrganizationMember[];
+  currentUserId?: string | null;
+  currentUserRole?: OrgRole | null;
+  onAssignBuyer?: (
+    requestOwnerId: string,
+    requestId: string,
+    buyerId: string | null
   ) => Promise<boolean>;
 }
 
@@ -179,6 +196,12 @@ export function RequestDetailDrawer({
   isCloudAccount = false,
   latestApproval = null,
   onSendForApproval,
+  organization = null,
+  orgSites = [],
+  orgMembers = [],
+  currentUserId = null,
+  currentUserRole = null,
+  onAssignBuyer,
 }: RequestDetailDrawerProps) {
   const workspacePrefs = useWorkspacePrefs();
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -192,10 +215,34 @@ export function RequestDetailDrawer({
   const [approverTargetInput, setApproverTargetInput] = useState('');
   const [approvalCommentInput, setApprovalCommentInput] = useState('');
   const [isSendingApproval, setIsSendingApproval] = useState(false);
+  const [isAssigningBuyer, setIsAssigningBuyer] = useState(false);
 
   const allContacts = getContactsList(workspacePrefs);
+  const orgDirectorLoginChips = orgMembers
+    .filter((m) => m.isActive && (m.role === 'director' || m.role === 'admin') && m.loginId)
+    .map((m) => ({
+      id: `org-login-${m.userId}`,
+      label: `${m.fullName || m.position || m.loginId} · @${m.loginId}`,
+      value: normalizeLoginId(m.loginId),
+    }));
+  const orgDirectorEmailChips = orgMembers
+    .filter((m) => m.isActive && (m.role === 'director' || m.role === 'admin') && m.email)
+    .map((m) => ({
+      id: `org-email-${m.userId}`,
+      label: `${m.fullName || m.position || m.email} · ${m.email}`,
+      value: m.email?.trim() ?? '',
+    }));
+
   const contactsWithLogin = allContacts.filter((c) => Boolean(normalizeLoginId(c.loginId)));
   const contactsWithEmail = allContacts.filter((c) => Boolean(c.email?.trim()));
+
+  const activeOrgSites = orgSites.filter((s) => !s.isArchived);
+  const buyerMembers = orgMembers.filter(
+    (m) => m.isActive && (m.role === 'buyer' || m.role === 'admin')
+  );
+  const canTakeInWork =
+    Boolean(organization && request?.orgId && onAssignBuyer && currentUserId) &&
+    (currentUserRole === 'buyer' || currentUserRole === 'admin');
 
   const getPreferredApproverTarget = (mode: ApprovalTargetType): string => {
     const list = getContactsList(workspacePrefs);
@@ -801,6 +848,128 @@ export function RequestDetailDrawer({
               )}
             </div>
           </section>
+          {/* Срочность, объект (цех) и ответственный снабженец */}
+          <section className="ios-card grid grid-cols-1 gap-3 rounded-2xl p-3.5 md:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Срочность заявки
+              </label>
+              <CustomSelect<RequestUrgency>
+                variant="field"
+                value={request.urgency ?? 'normal'}
+                ariaLabel="Срочность заявки"
+                onChange={(nextUrgency) => {
+                  flushAllDrafts();
+                  void onUpdateRequestMeta({
+                    ...request,
+                    urgency: nextUrgency,
+                  });
+                }}
+                options={REQUEST_URGENCY_ORDER.map((u) => ({
+                  value: u,
+                  label: URGENCY_META[u].label,
+                }))}
+              />
+            </div>
+
+            {organization && activeOrgSites.length > 0 && (
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Объект / цех (птичник)
+                </label>
+                <CustomSelect<string>
+                  variant="field"
+                  value={request.siteId || 'none'}
+                  ariaLabel="Объект или цех"
+                  onChange={(nextSite) => {
+                    flushAllDrafts();
+                    void onUpdateRequestMeta({
+                      ...request,
+                      siteId: nextSite === 'none' ? null : nextSite,
+                    });
+                  }}
+                  options={[
+                    { value: 'none', label: 'Без привязки к цеху' },
+                    ...activeOrgSites.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+
+            {organization && request.orgId && (
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Ответственный снабженец
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    {canTakeInWork ? (
+                      <CustomSelect<string>
+                        variant="field"
+                        value={request.assignedBuyerId || 'none'}
+                        ariaLabel="Назначить снабженца"
+                        onChange={async (val) => {
+                          if (!onAssignBuyer) return;
+                          const owner = request.ownerId || currentUserId;
+                          if (!owner) return;
+                          setIsAssigningBuyer(true);
+                          try {
+                            await onAssignBuyer(
+                              owner,
+                              request.id,
+                              val === 'none' ? null : val
+                            );
+                          } finally {
+                            setIsAssigningBuyer(false);
+                          }
+                        }}
+                        options={[
+                          { value: 'none', label: 'Не назначен (очередь)' },
+                          ...buyerMembers.map((m) => ({
+                            value: m.userId,
+                            label:
+                              m.fullName ||
+                              (m.loginId ? `@${m.loginId}` : m.email) ||
+                              'Снабженец',
+                          })),
+                        ]}
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2 text-xs text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
+                        {request.assignedBuyerName || 'Не назначен'}
+                      </div>
+                    )}
+                  </div>
+
+                  {canTakeInWork &&
+                    request.assignedBuyerId !== currentUserId &&
+                    currentUserId && (
+                      <button
+                        type="button"
+                        disabled={isAssigningBuyer}
+                        onClick={async () => {
+                          if (!onAssignBuyer) return;
+                          const owner = request.ownerId || currentUserId;
+                          setIsAssigningBuyer(true);
+                          try {
+                            await onAssignBuyer(owner, request.id, currentUserId);
+                          } finally {
+                            setIsAssigningBuyer(false);
+                          }
+                        }}
+                        className={`${PRIMARY_BLUE_PILL_CLASS} h-[34px] shrink-0`}
+                      >
+                        Взять себе
+                      </button>
+                    )}
+                </div>
+              </div>
+            )}
+          </section>
+
           {/* Панель отправки на согласование руководителю */}
           {isApprovalFormOpen && onSendForApproval && (
             <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/20 p-4 dark:border-[#0A84FF]/30">
@@ -858,62 +1027,111 @@ export function RequestDetailDrawer({
                     </button>
                   </div>
 
-                  {approvalTargetType === 'login' && contactsWithLogin.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                        Участники:
-                      </span>
-                      {contactsWithLogin.map((contact) => {
-                        const contactLogin = normalizeLoginId(contact.loginId);
-                        const isSelected =
-                          normalizeLoginId(approverTargetInput) === contactLogin;
-                        return (
-                          <button
-                            key={contact.id}
-                            type="button"
-                            onClick={() => setApproverTargetInput(contactLogin)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                              isSelected
-                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
-                            }`}
-                          >
-                            {contact.firstName || contact.position || contactLogin} · @
-                            {contactLogin}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {approvalTargetType === 'login' &&
+                    (contactsWithLogin.length > 0 || orgDirectorLoginChips.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                          Участники:
+                        </span>
+                        {orgDirectorLoginChips.map((chip) => {
+                          const isSelected =
+                            normalizeLoginId(approverTargetInput) === chip.value;
+                          return (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              onClick={() => setApproverTargetInput(chip.value)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                isSelected
+                                  ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                  : 'bg-[#0062CC]/10 text-[#0058B8] hover:bg-[#0062CC]/18 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                        {contactsWithLogin.map((contact) => {
+                          const contactLogin = normalizeLoginId(contact.loginId);
+                          if (orgDirectorLoginChips.some((c) => c.value === contactLogin)) {
+                            return null;
+                          }
+                          const isSelected =
+                            normalizeLoginId(approverTargetInput) === contactLogin;
+                          return (
+                            <button
+                              key={contact.id}
+                              type="button"
+                              onClick={() => setApproverTargetInput(contactLogin)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                isSelected
+                                  ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                              }`}
+                            >
+                              {contact.firstName || contact.position || contactLogin} · @
+                              {contactLogin}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
-                  {approvalTargetType === 'email' && contactsWithEmail.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                        Участники:
-                      </span>
-                      {contactsWithEmail.map((contact) => {
-                        const contactEmail = contact.email?.trim() ?? '';
-                        const isSelected =
-                          approverTargetInput.trim().toLowerCase() ===
-                          contactEmail.toLowerCase();
-                        return (
-                          <button
-                            key={contact.id}
-                            type="button"
-                            onClick={() => setApproverTargetInput(contactEmail)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                              isSelected
-                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
-                            }`}
-                          >
-                            {contact.firstName || contact.position || contactEmail} ·{' '}
-                            {contactEmail}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {approvalTargetType === 'email' &&
+                    (contactsWithEmail.length > 0 || orgDirectorEmailChips.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                          Участники:
+                        </span>
+                        {orgDirectorEmailChips.map((chip) => {
+                          const isSelected =
+                            approverTargetInput.trim().toLowerCase() ===
+                            chip.value.toLowerCase();
+                          return (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              onClick={() => setApproverTargetInput(chip.value)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                isSelected
+                                  ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                  : 'bg-[#0062CC]/10 text-[#0058B8] hover:bg-[#0062CC]/18 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                        {contactsWithEmail.map((contact) => {
+                          const contactEmail = contact.email?.trim() ?? '';
+                          if (
+                            orgDirectorEmailChips.some(
+                              (c) => c.value.toLowerCase() === contactEmail.toLowerCase()
+                            )
+                          ) {
+                            return null;
+                          }
+                          const isSelected =
+                            approverTargetInput.trim().toLowerCase() ===
+                            contactEmail.toLowerCase();
+                          return (
+                            <button
+                              key={contact.id}
+                              type="button"
+                              onClick={() => setApproverTargetInput(contactEmail)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                isSelected
+                                  ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                              }`}
+                            >
+                              {contact.firstName || contact.position || contactEmail} ·{' '}
+                              {contactEmail}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {approvalTargetType === 'login' ? (
@@ -967,7 +1185,8 @@ export function RequestDetailDrawer({
                             request.id,
                             targetValue,
                             approvalCommentInput.trim(),
-                            approvalTargetType
+                            approvalTargetType,
+                            request.ownerId ?? null
                           );
                           if (ok) {
                             setIsApprovalFormOpen(false);

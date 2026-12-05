@@ -2,7 +2,7 @@ import { FileSpreadsheet, Moon, Plus, Settings, Sun } from 'lucide-react';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
-import type { AppNotification, AppView, StorageMode } from '../types/procurement';
+import type { AppNotification, AppView, OrgRole, StorageMode } from '../types/procurement';
 
 interface HeaderProps {
   theme: Theme;
@@ -11,6 +11,8 @@ interface HeaderProps {
   onChangeView: (view: AppView) => void;
   catalogCount: number;
   pendingApprovalsCount: number;
+  organizationName?: string | null;
+  orgRole?: OrgRole | null;
   storageMode: StorageMode;
   localBackupPendingCount: number;
   notifications: AppNotification[];
@@ -36,6 +38,7 @@ export function Header({
   onChangeView,
   catalogCount,
   pendingApprovalsCount,
+  organizationName,
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -58,7 +61,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
           activeView === 'requests'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -69,7 +72,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('approvals')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
           activeView === 'approvals'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
@@ -85,14 +88,27 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2.5 sm:px-3 text-xs font-medium transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
           activeView === 'catalog'
             ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
             : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Каталог</span>
-        <span className="font-mono text-[11px] opacity-70 tabular-nums">{catalogCount}</span>
+        <span className="hidden sm:inline font-mono text-[11px] opacity-70 tabular-nums">
+          {catalogCount}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onChangeView('company')}
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+          activeView === 'company'
+            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+        }`}
+      >
+        <span>Компания</span>
       </button>
     </div>
   );
@@ -112,7 +128,9 @@ export function Header({
               <div className="min-w-0">
                 <BrandWordmark size="sm" as="h1" />
                 <p className="mt-0.5 hidden pl-1 text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
-                  Оборудование, материалы, счета и каталог
+                  {organizationName
+                    ? `Компания: ${organizationName}`
+                    : 'Оборудование, материалы, счета и каталог'}
                 </p>
               </div>
             </button>

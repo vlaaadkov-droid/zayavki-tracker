@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -9,10 +10,18 @@ import {
   Sun,
   UserPlus,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import { signInWithEmail, signUpWithEmail } from '../services/authService';
+import {
+  getPendingInviteCode,
+  previewOrgInvite,
+  savePendingJoinProfile,
+  setPendingInviteCode,
+} from '../services/organizationService';
+import type { InvitePreview } from '../types/procurement';
 import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
 import { markPendingSignupWelcome } from '../utils/welcome';
 
@@ -25,12 +34,34 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [loginId, setLoginId] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [position, setPosition] = useState('');
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get('invite')?.trim().toUpperCase() || '';
+    const storedCode = getPendingInviteCode() || '';
+    const activeCode = urlCode || storedCode;
+    if (!activeCode) return;
+
+    setPendingInviteCode(activeCode);
+    setInviteCode(activeCode);
+    if (urlCode) {
+      setMode('register');
+    }
+    void previewOrgInvite(activeCode).then((preview) => {
+      setInvitePreview(preview);
+    });
+  }, []);
 
   const handleSwitchMode = (nextMode: 'login' | 'register') => {
     setMode(nextMode);
@@ -68,7 +99,13 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       if (mode === 'login') {
         await signInWithEmail(email, password);
       } else {
-        const res = await signUpWithEmail(email, password, cleanLogin);
+        if (inviteCode) {
+          savePendingJoinProfile(fullName, position);
+        }
+        const res = await signUpWithEmail(email, password, cleanLogin, {
+          fullName,
+          position,
+        });
         markPendingSignupWelcome(email);
         if (res.needsEmailConfirmation) {
           setInfo(
@@ -105,6 +142,38 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       </div>
 
       <div className="ios-sheet w-full max-w-sm rounded-3xl p-6">
+        {inviteCode && (
+          <div
+            className={`mb-3 flex items-start gap-2 rounded-2xl border px-3 py-2 text-xs ${
+              invitePreview?.valid === false
+                ? 'border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#D70015] dark:text-[#FF6961]'
+                : 'border-[#0062CC]/25 bg-[#0062CC]/10 text-[#0058B8] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/15 dark:text-[#64D2FF]'
+            }`}
+          >
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 leading-snug">
+              {invitePreview?.valid ? (
+                <>
+                  <div className="font-semibold">
+                    Приглашение в «{invitePreview.orgName}»
+                  </div>
+                  <div className="text-[11px] opacity-90">
+                    Роль:{' '}
+                    {invitePreview.role ? ORG_ROLE_META[invitePreview.role].label : 'Участник'}
+                    {invitePreview.siteName ? ` · ${invitePreview.siteName}` : ''}
+                  </div>
+                </>
+              ) : invitePreview?.error ? (
+                <span>
+                  Код {inviteCode}: {invitePreview.error}
+                </span>
+              ) : (
+                <span>Приглашение в компанию ({inviteCode})</span>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
           <button
             type="button"
@@ -171,6 +240,35 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                 3–32 символа: латиница (a–z), цифры (0–9), «.» «_» «-». По логину коллеги
                 отправляют заявки на согласование.
               </p>
+            </div>
+          )}
+
+          {mode === 'register' && inviteCode && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Имя (ФИО)
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Иванов Сергей"
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Должность
+                </label>
+                <input
+                  type="text"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                  placeholder="Снабженец"
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                />
+              </div>
             </div>
           )}
 

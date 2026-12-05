@@ -115,13 +115,16 @@ export async function saveMyLoginId(
 export async function signUpWithEmail(
   email: string,
   password: string,
-  loginId?: string
+  loginId?: string,
+  profile?: { fullName?: string; position?: string }
 ): Promise<{ user: User | null; needsEmailConfirmation: boolean }> {
   if (!supabaseClient) {
     throw new Error('Supabase не настроен в переменных окружения');
   }
   const cleanEmail = email.trim().toLowerCase();
   const cleanLogin = loginId !== undefined ? normalizeLoginId(loginId) : '';
+  const cleanFullName = profile?.fullName?.trim() ?? '';
+  const cleanPosition = profile?.position?.trim() ?? '';
 
   if (loginId !== undefined) {
     if (!isValidLoginId(cleanLogin)) {
@@ -133,10 +136,15 @@ export async function signUpWithEmail(
     }
   }
 
+  const userMeta: Record<string, string> = {};
+  if (cleanLogin) userMeta.login_id = cleanLogin;
+  if (cleanFullName) userMeta.full_name = cleanFullName;
+  if (cleanPosition) userMeta.position = cleanPosition;
+
   const { data, error } = await supabaseClient.auth.signUp({
     email: cleanEmail,
     password,
-    ...(cleanLogin ? { options: { data: { login_id: cleanLogin } } } : {}),
+    ...(Object.keys(userMeta).length > 0 ? { options: { data: userMeta } } : {}),
   });
   if (error) {
     throw new Error(translateAuthError(error.message));

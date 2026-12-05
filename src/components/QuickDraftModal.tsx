@@ -1,19 +1,29 @@
 import { Plus, Trash2, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
-import type { RequestItem, RequestStatus } from '../types/procurement';
+import type {
+  OrganizationSite,
+  RequestItem,
+  RequestStatus,
+  RequestUrgency,
+} from '../types/procurement';
 import { createUuid } from '../utils/formatters';
 import { CustomSelect } from './CustomSelect';
 
 interface QuickDraftModalProps {
   isOpen: boolean;
   onClose: () => void;
+  sites?: OrganizationSite[];
+  defaultSiteId?: string | null;
   onCreate: (payload: {
     title: string;
     status: RequestStatus;
     notes: string;
     items: RequestItem[];
+    siteId?: string | null;
+    urgency?: RequestUrgency;
   }) => Promise<void>;
 }
 
@@ -25,12 +35,26 @@ interface DraftRow {
   noteOrLink: string;
 }
 
-export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalProps) {
+export function QuickDraftModal({
+  isOpen,
+  onClose,
+  sites = [],
+  defaultSiteId = null,
+  onCreate,
+}: QuickDraftModalProps) {
   const prefs = useWorkspacePrefs();
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<RequestStatus>('draft');
+  const [urgency, setUrgency] = useState<RequestUrgency>('normal');
+  const [siteId, setSiteId] = useState<string>(defaultSiteId ?? '');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const activeSites = sites.filter((s) => !s.isArchived);
+    setSiteId(defaultSiteId || activeSites[0]?.id || '');
+  }, [defaultSiteId, isOpen, sites]);
 
   const [itemName, setItemName] = useState('');
   const [itemQty, setItemQty] = useState('1');
@@ -110,9 +134,12 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
         status,
         notes: notes.trim(),
         items,
+        urgency,
+        ...(sites.length > 0 ? { siteId: siteId || null } : {}),
       });
       setTitle('');
       setStatus('draft');
+      setUrgency('normal');
       setNotes('');
       setRows([]);
       setItemName('');
@@ -186,13 +213,54 @@ export function QuickDraftModal({ isOpen, onClose, onCreate }: QuickDraftModalPr
 
             <div>
               <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                Срочность
+              </label>
+              <CustomSelect<RequestUrgency>
+                value={urgency}
+                onChange={setUrgency}
+                ariaLabel="Срочность заявки"
+                variant="field"
+                className="mt-1 w-full"
+                options={REQUEST_URGENCY_ORDER.map((u) => ({
+                  value: u,
+                  label: URGENCY_META[u].label,
+                }))}
+              />
+            </div>
+
+            {sites.filter((s) => !s.isArchived).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Объект / цех (птичник)
+                </label>
+                <CustomSelect<string>
+                  value={siteId || 'none'}
+                  onChange={(val) => setSiteId(val === 'none' ? '' : val)}
+                  ariaLabel="Объект или цех"
+                  variant="field"
+                  className="mt-1 w-full"
+                  options={[
+                    { value: 'none', label: 'Общая заявка компании' },
+                    ...sites
+                      .filter((s) => !s.isArchived)
+                      .map((s) => ({
+                        value: s.id,
+                        label: s.name,
+                      })),
+                  ]}
+                />
+              </div>
+            )}
+
+            <div className={sites.filter((s) => !s.isArchived).length > 0 ? '' : 'sm:col-span-2'}>
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Заметка (опционально)
               </label>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Срочность, кому нужно..."
+                placeholder="Что сломалось, кому нужно..."
                 className="mt-1 w-full rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#007AFF] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
               />
             </div>

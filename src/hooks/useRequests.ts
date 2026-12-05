@@ -25,6 +25,7 @@ import type {
   RequestInvoice,
   RequestItem,
   RequestStatus,
+  RequestUrgency,
 } from '../types/procurement';
 import { buildDemoRequests } from '../utils/demoData';
 import { computeItemsTotal, createUuid, formatCurrency } from '../utils/formatters';
@@ -180,7 +181,12 @@ export function useRequests({
           : undefined;
         const invoiceId = existingTarget?.id ?? targetInvoiceId ?? createUuid();
 
-        const storagePath = await saveInvoiceFile(request.id, file, invoiceId);
+        const storagePath = await saveInvoiceFile(
+          request.id,
+          file,
+          invoiceId,
+          request.ownerId
+        );
 
         const nextInvoice: RequestInvoice = {
           id: invoiceId,
@@ -365,7 +371,7 @@ export function useRequests({
     async (id: string) => {
       try {
         const target = requests.find((r) => r.id === id);
-        await storageService.delete(id);
+        await storageService.delete(id, target?.ownerId);
         await deleteInvoiceFile(id);
         if (target?.excelStoragePath) {
           await deleteExcelSourceFile(id, target.excelStoragePath).catch(() => {});
@@ -477,6 +483,8 @@ export function useRequests({
       status: RequestStatus;
       notes: string;
       items: RequestItem[];
+      siteId?: string | null;
+      urgency?: RequestUrgency;
     }) => {
       try {
         const created = await storageService.create({
@@ -484,6 +492,8 @@ export function useRequests({
           status: payload.status,
           notes: payload.notes,
           items: payload.items,
+          ...(payload.siteId !== undefined ? { siteId: payload.siteId } : {}),
+          ...(payload.urgency ? { urgency: payload.urgency } : {}),
         });
         setRequests((prev) => [created, ...prev]);
         setSelectedId(created.id);

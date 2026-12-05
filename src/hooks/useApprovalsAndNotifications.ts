@@ -127,10 +127,18 @@ export function useApprovalsAndNotifications({
       requestId: string,
       target: string,
       comment: string,
-      targetType: ApprovalTargetType = 'email'
+      targetType: ApprovalTargetType = 'email',
+      requestOwnerId?: string | null
     ) => {
       try {
-        const res = await sendRequestForApproval(requestId, target, comment, targetType);
+        const res = await sendRequestForApproval(
+          requestId,
+          target,
+          comment,
+          targetType,
+          undefined,
+          requestOwnerId
+        );
         await Promise.all([refreshAll(), onRequestsChanged?.()]);
         const formattedTarget =
           targetType === 'login'

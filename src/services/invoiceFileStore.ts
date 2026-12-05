@@ -194,7 +194,8 @@ async function saveLocalInvoiceFile(
 export async function saveInvoiceFile(
   requestId: string,
   file: File,
-  invoiceId?: string
+  invoiceId?: string,
+  ownerId?: string
 ): Promise<string | undefined> {
   if (supabaseClient) {
     if (
@@ -211,10 +212,11 @@ export async function saveInvoiceFile(
     if (!userId) {
       throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');
     }
+    const targetOwnerId = ownerId || userId;
 
     await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId, userId), file);
 
-    const objectPath = buildUserInvoiceStoragePath(userId, requestId, invoiceId);
+    const objectPath = buildUserInvoiceStoragePath(targetOwnerId, requestId, invoiceId);
     const { error } = await supabaseClient.storage
       .from(SUPABASE_BUCKET)
       .upload(objectPath, file, {

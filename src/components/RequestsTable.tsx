@@ -1,5 +1,6 @@
 import { ExternalLink, FileCheck2, FileUp, Mail, PanelRightOpen } from 'lucide-react';
 import { useRef } from 'react';
+import { URGENCY_META } from '../constants/organization';
 import type { ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
 import { SlaBadge, StatusBadge } from './StatusBadge';
@@ -7,6 +8,7 @@ import { SlaBadge, StatusBadge } from './StatusBadge';
 interface RequestsTableProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   selectedId: string | null;
+  sitesMap?: Record<string, string>;
   onSelect: (id: string) => void;
   onAttachInvoice: (request: ProcurementRequest, file: File) => void;
   onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
@@ -15,6 +17,7 @@ interface RequestsTableProps {
 export function RequestsTable({
   items,
   selectedId,
+  sitesMap = {},
   onSelect,
   onAttachInvoice,
   onOpenInvoiceFile,
@@ -100,6 +103,37 @@ export function RequestsTable({
                   <div className="mt-0.5 font-semibold leading-snug text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {request.title}
                   </div>
+                  {(request.urgency === 'emergency' ||
+                    request.urgency === 'urgent' ||
+                    (request.siteId && sitesMap[request.siteId]) ||
+                    request.assignedBuyerName) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            URGENCY_META[request.urgency].badgeClass
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              URGENCY_META[request.urgency].dotClass
+                            }`}
+                          />
+                          {URGENCY_META[request.urgency].shortLabel}
+                        </span>
+                      )}
+                      {request.siteId && sitesMap[request.siteId] && (
+                        <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
+                          {sitesMap[request.siteId]}
+                        </span>
+                      )}
+                      {request.assignedBuyerName && (
+                        <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-[10px] font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
+                          Снабженец: {request.assignedBuyerName}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </td>
 
                 <td className="px-3 py-3 align-top">

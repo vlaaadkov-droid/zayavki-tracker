@@ -1,0 +1,355 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type {
+  InvitePreview,
+  OrgRole,
+  OrganizationContextData,
+  OrganizationInvite,
+  OrganizationSite,
+} from '../types/procurement';
+import { triggerPushForNotification } from './pushService';
+import { supabaseClient } from './supabaseClient';
+
+export const PENDING_INVITE_STORAGE_KEY = 'procurement_pending_org_invite_v1';
+export const PENDING_JOIN_PROFILE_STORAGE_KEY = 'procurement_pending_join_profile_v1';
+
+const EMPTY_ORG_CONTEXT: OrganizationContextData = {
+  organization: null,
+  membership: null,
+  members: [],
+  sites: [],
+  invites: [],
+};
+
+function getStorage(): Storage | null {
+  try {
+    return typeof globalThis !== 'undefined' && 'localStorage' in globalThis
+      ? (globalThis.localStorage ?? null)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getPendingInviteCode(): string | null {
+  try {
+    const raw = getStorage()?.getItem(PENDING_INVITE_STORAGE_KEY);
+    return raw ? raw.trim().toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPendingInviteCode(code: string): void {
+  const clean = code.trim().toUpperCase();
+  if (!clean) return;
+  try {
+    getStorage()?.setItem(PENDING_INVITE_STORAGE_KEY, clean);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearPendingInviteCode(): void {
+  try {
+    getStorage()?.removeItem(PENDING_INVITE_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function savePendingJoinProfile(fullName: string, position: string): void {
+  try {
+    getStorage()?.setItem(
+      PENDING_JOIN_PROFILE_STORAGE_KEY,
+      JSON.stringify({
+        fullName: fullName.trim(),
+        position: position.trim(),
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function consumePendingJoinProfile(): { fullName: string; position: string } {
+  try {
+    const raw = getStorage()?.getItem(PENDING_JOIN_PROFILE_STORAGE_KEY);
+    getStorage()?.removeItem(PENDING_JOIN_PROFILE_STORAGE_KEY);
+    if (!raw) return { fullName: '', position: '' };
+    const parsed = JSON.parse(raw) as { fullName?: string; position?: string };
+    return {
+      fullName: typeof parsed.fullName === 'string' ? parsed.fullName.trim() : '',
+      position: typeof parsed.position === 'string' ? parsed.position.trim() : '',
+    };
+  } catch {
+    return { fullName: '', position: '' };
+  }
+}
+
+export function buildInviteUrl(code: string): string {
+  const clean = code.trim().toUpperCase();
+  if (typeof window === 'undefined' || !window.location) {
+    return `?invite=${encodeURIComponent(clean)}`;
+  }
+  return `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(clean)}`;
+}
+
+export async function fetchMyOrganizationContext(
+  client: SupabaseClient | null = supabaseClient
+): Promise<OrganizationContextData> {
+  if (!client) return EMPTY_ORG_CONTEXT;
+  const { data, error } = await client.rpc('get_my_organization_context');
+  if (error || !data) {
+    return EMPTY_ORG_CONTEXT;
+  }
+  const payload = data as Partial<OrganizationContextData>;
+  return {
+    organization: payload.organization ?? null,
+    membership: payload.membership ?? null,
+    members: Array.isArray(payload.members) ? payload.members : [],
+    sites: Array.isArray(payload.sites) ? payload.sites : [],
+    invites: Array.isArray(payload.invites) ? payload.invites : [],
+  };
+}
+
+export async function createOrganization(
+  name: string,
+  fullName = '',
+  position = 'Администратор',
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ orgId: string; name: string }> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('create_organization', {
+    p_name: name.trim(),
+    p_full_name: fullName.trim(),
+    p_position: position.trim() || 'Администратор',
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось создать компанию');
+  }
+  const payload = (data ?? {}) as { orgId?: string; name?: string };
+  return {
+    orgId: payload.orgId ?? '',
+    name: payload.name ?? name.trim(),
+  };
+}
+
+export async function previewOrgInvite(
+  code: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<InvitePreview> {
+  const clean = code.trim().toUpperCase();
+  if (!clean || !client) {
+    return { valid: false, error: 'Код приглашения не найден' };
+  }
+  const { data, error } = await client.rpc('preview_org_invite', { p_code: clean });
+  if (error) {
+    return { valid: false, error: error.message || 'Не удалось проверить приглашение' };
+  }
+  return (data ?? { valid: false, error: 'Приглашение не найдено' }) as InvitePreview;
+}
+
+export async function acceptOrgInvite(
+  code: string,
+  fullName = '',
+  position = '',
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ orgId: string; orgName: string; role: OrgRole }> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('accept_org_invite', {
+    p_code: code.trim().toUpperCase(),
+    p_full_name: fullName.trim(),
+    p_position: position.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось принять приглашение');
+  }
+  const payload = (data ?? {}) as { orgId?: string; orgName?: string; role?: OrgRole };
+  return {
+    orgId: payload.orgId ?? '',
+    orgName: payload.orgName ?? 'Компания',
+    role: payload.role ?? 'initiator',
+  };
+}
+
+export async function createOrgInvite(
+  params: {
+    orgId: string;
+    role: OrgRole;
+    siteId?: string | null;
+    label?: string;
+    maxUses?: number;
+    daysValid?: number;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<OrganizationInvite> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('create_org_invite', {
+    p_org_id: params.orgId,
+    p_role: params.role,
+    p_site_id: params.siteId || null,
+    p_label: (params.label ?? '').trim(),
+    p_max_uses: params.maxUses ?? 5,
+    p_days_valid: params.daysValid ?? 14,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось создать приглашение');
+  }
+  return data as OrganizationInvite;
+}
+
+export async function deleteOrgInvite(
+  inviteId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const { error } = await client.from('organization_invites').delete().eq('id', inviteId);
+  if (error) {
+    throw new Error(error.message || 'Не удалось удалить приглашение');
+  }
+}
+
+export async function updateOrgMember(
+  params: {
+    orgId: string;
+    userId: string;
+    role: OrgRole;
+    siteId?: string | null;
+    fullName?: string;
+    position?: string;
+    isActive: boolean;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { error } = await client.rpc('update_org_member', {
+    p_org_id: params.orgId,
+    p_user_id: params.userId,
+    p_role: params.role,
+    p_site_id: params.siteId || null,
+    p_full_name: params.fullName !== undefined ? params.fullName.trim() : null,
+    p_position: params.position !== undefined ? params.position.trim() : null,
+    p_is_active: params.isActive,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось обновить данные сотрудника');
+  }
+}
+
+export async function createOrgSite(
+  params: { orgId: string; name: string; code?: string; sortOrder?: number },
+  client: SupabaseClient | null = supabaseClient
+): Promise<OrganizationSite> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client
+    .from('organization_sites')
+    .insert({
+      org_id: params.orgId,
+      name: params.name.trim(),
+      code: (params.code ?? '').trim().toUpperCase(),
+      sort_order: params.sortOrder ?? 10,
+    })
+    .select('*')
+    .single();
+  if (error) {
+    throw new Error(error.message || 'Не удалось добавить объект/цех');
+  }
+  const row = data as {
+    id: string;
+    org_id: string;
+    name: string;
+    code: string;
+    is_archived: boolean;
+    sort_order: number;
+    created_at: string;
+  };
+  return {
+    id: row.id,
+    orgId: row.org_id,
+    name: row.name,
+    code: row.code,
+    isArchived: row.is_archived,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+  };
+}
+
+export async function updateOrgSite(
+  params: { siteId: string; name?: string; code?: string; isArchived?: boolean },
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const patch: Record<string, unknown> = {};
+  if (params.name !== undefined) patch.name = params.name.trim();
+  if (params.code !== undefined) patch.code = params.code.trim().toUpperCase();
+  if (params.isArchived !== undefined) patch.is_archived = params.isArchived;
+
+  const { error } = await client
+    .from('organization_sites')
+    .update(patch)
+    .eq('id', params.siteId);
+  if (error) {
+    throw new Error(error.message || 'Не удалось обновить объект');
+  }
+}
+
+export async function migrateMyRequestsToOrg(
+  orgId: string,
+  defaultSiteId?: string | null,
+  client: SupabaseClient | null = supabaseClient
+): Promise<number> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('migrate_my_requests_to_org', {
+    p_org_id: orgId,
+    p_default_site_id: defaultSiteId || null,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось перенести заявки в компанию');
+  }
+  return typeof data === 'number' ? data : 0;
+}
+
+export async function assignRequestBuyer(
+  params: {
+    requestOwnerId: string;
+    requestId: string;
+    buyerId: string | null;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ assignedBuyerId: string | null; assignedBuyerName: string }> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('assign_request_buyer', {
+    p_request_owner_id: params.requestOwnerId,
+    p_request_id: params.requestId,
+    p_buyer_id: params.buyerId,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось назначить снабженца');
+  }
+  const payload = (data ?? {}) as {
+    assignedBuyerId?: string | null;
+    assignedBuyerName?: string;
+    notificationId?: string | null;
+  };
+  if (payload.notificationId) {
+    void triggerPushForNotification(payload.notificationId);
+  }
+  return {
+    assignedBuyerId: payload.assignedBuyerId ?? null,
+    assignedBuyerName: payload.assignedBuyerName ?? '',
+  };
+}

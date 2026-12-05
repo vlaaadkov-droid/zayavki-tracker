@@ -5,12 +5,37 @@ import type {
   RequestInvoice,
   RequestItem,
   RequestStatus,
+  RequestUrgency,
   StatusHistoryEntry,
   StorageMode,
 } from '../types/procurement';
 import { computeItemsTotal, createUuid, generateNextRequestId, roundMoney } from '../utils/formatters';
 import { readOfflineRequestsCache, saveOfflineRequestsCache } from './offlineCache';
 import { getCurrentUserId, supabaseClient } from './supabaseClient';
+
+export interface ActiveOrgContext {
+  orgId: string | null;
+  defaultSiteId: string | null;
+  actorName: string;
+}
+
+let activeOrgContextState: ActiveOrgContext = {
+  orgId: null,
+  defaultSiteId: null,
+  actorName: '',
+};
+
+export function setActiveOrgContext(ctx: ActiveOrgContext): void {
+  activeOrgContextState = {
+    orgId: ctx.orgId || null,
+    defaultSiteId: ctx.defaultSiteId || null,
+    actorName: ctx.actorName || '',
+  };
+}
+
+export function getActiveOrgContext(): ActiveOrgContext {
+  return activeOrgContextState;
+}
 
 export const LOCAL_STORAGE_KEY = 'procurement_requests_v1';
 
@@ -39,7 +64,7 @@ export interface StorageAdapter {
   update(request: ProcurementRequest): Promise<ProcurementRequest>;
   updateMeta(request: ProcurementRequest): Promise<ProcurementRequest>;
   syncInvoices(request: ProcurementRequest): Promise<ProcurementRequest>;
-  delete(id: string): Promise<void>;
+  delete(id: string, ownerId?: string): Promise<void>;
   generateNextId(): Promise<string>;
 }
 
@@ -194,9 +219,18 @@ export function normalizeRequest(raw: Partial<ProcurementRequest>): ProcurementR
   }
 
   const summary = summarizeRequestInvoices(invoices);
+  const urgency: RequestUrgency =
+    raw.urgency === 'emergency' || raw.urgency === 'urgent' ? raw.urgency : 'normal';
 
   return {
     id: raw.id || generateNextRequestId([]),
+    ownerId: raw.ownerId || undefined,
+    orgId: raw.orgId ?? null,
+    siteId: raw.siteId ?? null,
+    urgency,
+    assignedBuyerId: raw.assignedBuyerId ?? null,
+    assignedBuyerName: raw.assignedBuyerName?.trim() || undefined,
+    createdByName: raw.createdByName?.trim() || undefined,
     title: raw.title?.trim() || 'Без названия',
     status,
     statusUpdatedAt,
@@ -314,6 +348,12 @@ export class LocalStorageAdapter implements StorageAdapter {
 
 interface DbRequestRow {
   user_id?: string;
+  org_id?: string | null;
+  site_id?: string | null;
+  urgency?: RequestUrgency | null;
+  assigned_buyer_id?: string | null;
+  assigned_buyer_name?: string | null;
+  created_by_name?: string | null;
   id: string;
   title: string;
   status: RequestStatus;
@@ -431,6 +471,13 @@ export function mapDbRequestRow(row: DbRequestRow): ProcurementRequest {
 
   return normalizeRequest({
     id: row.id,
+    ownerId: row.user_id ?? undefined,
+    orgId: row.org_id ?? null,
+    siteId: row.site_id ?? null,
+    urgency: row.urgency ?? 'normal',
+    assignedBuyerId: row.assigned_buyer_id ?? null,
+    assignedBuyerName: row.assigned_buyer_name ?? undefined,
+    createdByName: row.created_by_name ?? undefined,
     title: row.title,
     status: row.status,
     statusUpdatedAt: row.status_updated_at,
@@ -482,7 +529,10 @@ export class SupabaseAdapter implements StorageAdapter {
         .order('created_at', { ascending: false });
 
       if (userId) {
-        query = query.eq('user_id', userId);
+        const orgId = activeOrgContextState.orgId;
+        query = orgId
+          ? query.or(`user_id.eq.${userId},org_id.eq.${orgId}`)
+          : query.eq('user_id', userId);
       }
 
       const { data, error } = await query;
@@ -523,7 +573,10 @@ export class SupabaseAdapter implements StorageAdapter {
       .like('id', `REQ-${year}-%`);
 
     if (userId) {
-      query = query.eq('user_id', userId);
+      const orgId = activeOrgContextState.orgId;
+      query = orgId
+        ? query.or(`user_id.eq.${userId},org_id.eq.${orgId}`)
+        : query.eq('user_id', userId);
     }
 
     const { data, error } = await query;
@@ -548,6 +601,8 @@ export class SupabaseAdapter implements StorageAdapter {
       email_url: normalized.emailUrl || null,
       notes: normalized.notes,
       status_history: normalized.statusHistory,
+      site_id: normalized.siteId || null,
+      urgency: normalized.urgency || 'normal',
     };
   }
 
@@ -567,9 +622,24 @@ export class SupabaseAdapter implements StorageAdapter {
         ? input.statusHistory
         : [{ status: input.status, changedAt: statusUpdatedAt }];
 
+    const orgCtx = getActiveOrgContext();
+    const orgId = input.orgId !== undefined ? input.orgId : orgCtx.orgId;
+    const siteId =
+      input.siteId !== undefined
+        ? input.siteId
+        : orgId
+          ? orgCtx.defaultSiteId
+          : null;
+    const createdByName = input.createdByName || orgCtx.actorName || undefined;
+
     const normalized = normalizeRequest({
       ...input,
       id,
+      ownerId: userId,
+      orgId,
+      siteId,
+      urgency: input.urgency ?? 'normal',
+      createdByName,
       createdAt,
       statusUpdatedAt,
       totalAmount,
@@ -581,6 +651,10 @@ export class SupabaseAdapter implements StorageAdapter {
       user_id: userId,
       id: targetId,
       created_at: createdAt,
+      org_id: normalized.orgId ?? null,
+      created_by_name: normalized.createdByName ?? '',
+      assigned_buyer_id: normalized.assignedBuyerId ?? null,
+      assigned_buyer_name: normalized.assignedBuyerName ?? '',
       ...this.buildMetaUpdatePayload(normalized),
     });
 
@@ -622,12 +696,13 @@ export class SupabaseAdapter implements StorageAdapter {
   async updateMeta(request: ProcurementRequest): Promise<ProcurementRequest> {
     const userId = await this.requireUserId();
     const normalized = normalizeRequest(request);
+    const targetOwnerId = normalized.ownerId || userId;
 
     const { error: reqErr } = await this.client
       .from('requests')
       .update(this.buildMetaUpdatePayload(normalized))
       .eq('id', normalized.id)
-      .eq('user_id', userId);
+      .eq('user_id', targetOwnerId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
     return normalized;
@@ -637,6 +712,7 @@ export class SupabaseAdapter implements StorageAdapter {
   async syncInvoices(request: ProcurementRequest): Promise<ProcurementRequest> {
     const userId = await this.requireUserId();
     const normalized = normalizeRequest(request);
+    const targetOwnerId = normalized.ownerId || userId;
 
     const { error: reqErr } = await this.client
       .from('requests')
@@ -646,26 +722,27 @@ export class SupabaseAdapter implements StorageAdapter {
         invoice_file_name: normalized.invoiceFileName || null,
       })
       .eq('id', normalized.id)
-      .eq('user_id', userId);
+      .eq('user_id', targetOwnerId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
-    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], userId);
+    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], targetOwnerId);
     return normalized;
   }
 
   async update(request: ProcurementRequest): Promise<ProcurementRequest> {
     const userId = await this.requireUserId();
     const normalized = normalizeRequest(request);
+    const targetOwnerId = normalized.ownerId || userId;
 
     const { error: reqErr } = await this.client
       .from('requests')
       .update(this.buildMetaUpdatePayload(normalized))
       .eq('id', normalized.id)
-      .eq('user_id', userId);
+      .eq('user_id', targetOwnerId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
-    await this.syncItems(normalized.id, normalized.items, userId);
-    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], userId);
+    await this.syncItems(normalized.id, normalized.items, targetOwnerId);
+    await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], targetOwnerId);
     return normalized;
   }
 
@@ -767,13 +844,14 @@ export class SupabaseAdapter implements StorageAdapter {
     }
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, ownerId?: string): Promise<void> {
     const userId = await this.requireUserId();
+    const targetOwnerId = ownerId || userId;
     const { error } = await this.client
       .from('requests')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', targetOwnerId);
     if (error) throw new Error(`Supabase: ${error.message}`);
   }
 }

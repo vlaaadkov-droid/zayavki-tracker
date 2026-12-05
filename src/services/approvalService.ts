@@ -158,7 +158,8 @@ export async function sendRequestForApproval(
   target: string,
   comment = '',
   targetType: ApprovalTargetType | 'auto' = 'auto',
-  client: SupabaseClient | null = supabaseClient
+  client: SupabaseClient | null = supabaseClient,
+  requestOwnerId?: string | null
 ): Promise<{
   approvalId: string;
   approverId?: string | null;
@@ -179,12 +180,17 @@ export async function sendRequestForApproval(
     ? normalizeLoginId(trimmedTarget)
     : trimmedTarget.toLowerCase();
 
-  const { data, error } = await client.rpc('send_request_for_approval', {
+  const rpcParams: Record<string, unknown> = {
     p_request_id: requestId,
     p_approver_email: normalizedTarget,
     p_comment: comment.trim(),
     p_target_type: targetType,
-  });
+  };
+  if (requestOwnerId) {
+    rpcParams.p_request_owner_id = requestOwnerId;
+  }
+
+  const { data, error } = await client.rpc('send_request_for_approval', rpcParams);
 
   if (error) {
     throw new Error(error.message || 'Не удалось отправить заявку на согласование');

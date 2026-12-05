@@ -3,10 +3,11 @@ import { WifiOff, RefreshCw, Database } from 'lucide-react';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
+import { CompanyView } from './components/CompanyView';
 import { DashboardCards } from './components/DashboardCards';
 import { EmailTemplatesModal } from './components/EmailTemplatesModal';
 import { ExcelDropZone } from './components/ExcelDropZone';
-import { FilterBar } from './components/FilterBar';
+import { FilterBar, type BuyerQueueFilter } from './components/FilterBar';
 import { Header } from './components/Header';
 import { ItemEditModal } from './components/ItemEditModal';
 import { QuickDraftModal } from './components/QuickDraftModal';
@@ -16,15 +17,17 @@ import { RequestsTable } from './components/RequestsTable';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
 import { WelcomeModal } from './components/WelcomeModal';
+import { URGENCY_WEIGHT } from './constants/organization';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { WorkspacePrefsProvider } from './contexts/WorkspacePrefsContext';
 import { useApprovalsAndNotifications } from './hooks/useApprovalsAndNotifications';
 import { useAuthAndSettings } from './hooks/useAuthAndSettings';
 import { useCatalog } from './hooks/useCatalog';
+import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
 import { openSharedStorageFile } from './services/invoiceFileStore';
 import { isSupabaseConfigured } from './services/supabaseClient';
-import { storageService } from './services/storageService';
+import { setActiveOrgContext, storageService } from './services/storageService';
 import type {
   AppView,
   DashboardFilter,
@@ -32,6 +35,7 @@ import type {
   ProcurementRequest,
   RequestItem,
   RequestStatus,
+  RequestUrgency,
 } from './types/procurement';
 import { formatDate } from './utils/formatters';
 import { searchRequests } from './utils/search';
@@ -59,6 +63,9 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ListTab>('active');
   const [dashboardFilter, setDashboardFilter] = useState<DashboardFilter>('all');
   const [statusFilter, setStatusFilter] = useState<RequestStatus | 'all'>('all');
+  const [siteFilter, setSiteFilter] = useState<string>('all');
+  const [urgencyFilter, setUrgencyFilter] = useState<RequestUrgency | 'all'>('all');
+  const [buyerFilter, setBuyerFilter] = useState<BuyerQueueFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -252,6 +259,52 @@ export function App() {
     onRequestsChanged: handleReloadRequestsOnly,
   });
 
+  const {
+    organization,
+    membership,
+    members,
+    sites,
+    invites,
+    isLoadingOrg,
+    refreshOrganization,
+    handleCreateOrganization,
+    handleJoinByInviteCode,
+    handleCreateInvite,
+    handleDeleteInvite,
+    handleUpdateMember,
+    handleAddSite,
+    handleToggleSiteArchive,
+    handleMigratePersonalRequests,
+    handleAssignBuyer,
+  } = useOrganization({
+    authUserId: authUser?.id ?? null,
+    onShowToast: showToast,
+    onOrgRequestsChanged: handleReloadRequestsOnly,
+  });
+
+  useEffect(() => {
+    setActiveOrgContext({
+      orgId: organization?.id ?? null,
+      defaultSiteId: membership?.siteId ?? null,
+      actorName:
+        membership?.fullName ||
+        (userLoginId ? `@${userLoginId}` : authUser?.email ?? ''),
+    });
+  }, [authUser?.email, membership?.fullName, membership?.siteId, organization?.id, userLoginId]);
+
+  const sitesMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const s of sites) {
+      map[s.id] = s.name;
+    }
+    return map;
+  }, [sites]);
+
+  const personalRequestsCount = useMemo(
+    () => requests.filter((r) => !r.orgId).length,
+    [requests]
+  );
+
   const latestSelectedApproval = useMemo(() => {
     if (!selectedRequest) return null;
     return (
@@ -360,14 +413,44 @@ export function App() {
           if (statusFilter !== 'all' && request.status !== statusFilter) {
             return false;
           }
+          if (siteFilter !== 'all' && request.siteId !== siteFilter) {
+            return false;
+          }
+          if (urgencyFilter !== 'all' && (request.urgency ?? 'normal') !== urgencyFilter) {
+            return false;
+          }
+          if (buyerFilter === 'unassigned' && request.assignedBuyerId) {
+            return false;
+          }
+          if (
+            buyerFilter === 'mine' &&
+            (!authUser?.id || request.assignedBuyerId !== authUser.id)
+          ) {
+            return false;
+          }
           return true;
         });
 
-    return [...filtered].sort(
-      (a, b) =>
+    return [...filtered].sort((a, b) => {
+      const urgA = URGENCY_WEIGHT[a.request.urgency ?? 'normal'] ?? 2;
+      const urgB = URGENCY_WEIGHT[b.request.urgency ?? 'normal'] ?? 2;
+      if (urgA !== urgB) return urgA - urgB;
+      return (
         new Date(b.request.createdAt).getTime() - new Date(a.request.createdAt).getTime()
-    );
-  }, [activeTab, dashboardFilter, requests, searchQuery, statusFilter, workspacePrefs]);
+      );
+    });
+  }, [
+    activeTab,
+    authUser?.id,
+    buyerFilter,
+    dashboardFilter,
+    requests,
+    searchQuery,
+    siteFilter,
+    statusFilter,
+    urgencyFilter,
+    workspacePrefs,
+  ]);
 
   // Закрытие выдвижной карточки по Escape
   useEffect(() => {
@@ -427,6 +510,8 @@ export function App() {
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
           pendingApprovalsCount={pendingIncomingCount}
+          organizationName={organization?.name ?? null}
+          orgRole={membership?.role ?? null}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
@@ -496,6 +581,14 @@ export function App() {
                 onSearchChange={setSearchQuery}
                 statusFilter={statusFilter}
                 onStatusFilterChange={setStatusFilter}
+                sites={sites}
+                siteFilter={siteFilter}
+                onSiteFilterChange={setSiteFilter}
+                urgencyFilter={urgencyFilter}
+                onUrgencyFilterChange={setUrgencyFilter}
+                showBuyerFilter={Boolean(organization)}
+                buyerFilter={buyerFilter}
+                onBuyerFilterChange={setBuyerFilter}
               />
 
               {isLoadingRequests && requests.length === 0 ? (
@@ -542,6 +635,9 @@ export function App() {
                         setSearchQuery('');
                         setStatusFilter('all');
                         setDashboardFilter('all');
+                        setSiteFilter('all');
+                        setUrgencyFilter('all');
+                        setBuyerFilter('all');
                       }}
                       className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                     >
@@ -554,6 +650,7 @@ export function App() {
                   <RequestsTable
                     items={filteredMatches}
                     selectedId={selectedId}
+                    sitesMap={sitesMap}
                     onSelect={setSelectedId}
                     onAttachInvoice={(req, file) => void handleAttachInvoiceFile(req, file)}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
@@ -562,6 +659,7 @@ export function App() {
                   />
                   <RequestsCardList
                     items={filteredMatches}
+                    sitesMap={sitesMap}
                     onSelect={setSelectedId}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
                       void handleOpenInvoiceFile(reqId, invId, sp)
@@ -579,6 +677,28 @@ export function App() {
               onDecide={handleDecideApproval}
               onDownloadExcel={(req) => void handleExportExcel(req)}
               onOpenSharedFile={handleOpenSharedStorageFile}
+              onCopyText={(text, label) => void handleCopyText(text, label)}
+            />
+          ) : activeView === 'company' ? (
+            <CompanyView
+              isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
+              isLoading={isLoadingOrg}
+              organization={organization}
+              membership={membership}
+              members={members}
+              sites={sites}
+              invites={invites}
+              personalRequestsCount={personalRequestsCount}
+              currentUserId={authUser?.id ?? null}
+              onRefresh={() => void refreshOrganization()}
+              onCreateOrganization={handleCreateOrganization}
+              onJoinByInviteCode={handleJoinByInviteCode}
+              onCreateInvite={handleCreateInvite}
+              onDeleteInvite={handleDeleteInvite}
+              onUpdateMember={handleUpdateMember}
+              onAddSite={handleAddSite}
+              onToggleSiteArchive={handleToggleSiteArchive}
+              onMigratePersonalRequests={handleMigratePersonalRequests}
               onCopyText={(text, label) => void handleCopyText(text, label)}
             />
           ) : (
@@ -638,6 +758,12 @@ export function App() {
           isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
           latestApproval={latestSelectedApproval}
           onSendForApproval={handleSendForApproval}
+          organization={organization}
+          orgSites={sites}
+          orgMembers={members}
+          currentUserId={authUser?.id ?? null}
+          currentUserRole={membership?.role ?? null}
+          onAssignBuyer={handleAssignBuyer}
         />
 
         <SheetPickerModal
@@ -653,6 +779,8 @@ export function App() {
         <QuickDraftModal
           isOpen={isQuickDraftOpen}
           onClose={() => setIsQuickDraftOpen(false)}
+          sites={sites}
+          defaultSiteId={membership?.siteId ?? null}
           onCreate={handleCreateQuickDraft}
         />
 

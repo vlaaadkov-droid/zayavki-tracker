@@ -43,8 +43,80 @@ export interface RequestItem {
   received: boolean;
 }
 
+export type RequestUrgency = 'emergency' | 'urgent' | 'normal';
+
+export type OrgRole = 'admin' | 'director' | 'buyer' | 'initiator';
+
+export interface Organization {
+  id: string;
+  name: string;
+  settings?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface OrganizationSite {
+  id: string;
+  orgId: string;
+  name: string;
+  code: string;
+  isArchived: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface OrganizationMember {
+  orgId: string;
+  userId: string;
+  role: OrgRole;
+  fullName: string;
+  position: string;
+  siteId?: string | null;
+  isActive: boolean;
+  joinedAt: string;
+  loginId?: string;
+  email?: string;
+}
+
+export interface OrganizationInvite {
+  id: string;
+  orgId: string;
+  code: string;
+  role: OrgRole;
+  siteId?: string | null;
+  label: string;
+  maxUses: number;
+  usesCount: number;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface OrganizationContextData {
+  organization: Organization | null;
+  membership: OrganizationMember | null;
+  members: OrganizationMember[];
+  sites: OrganizationSite[];
+  invites: OrganizationInvite[];
+}
+
+export interface InvitePreview {
+  valid: boolean;
+  orgName?: string;
+  role?: OrgRole;
+  siteName?: string | null;
+  label?: string;
+  expiresAt?: string;
+  error?: string;
+}
+
 export interface ProcurementRequest {
   id: string;
+  ownerId?: string;
+  orgId?: string | null;
+  siteId?: string | null;
+  urgency?: RequestUrgency;
+  assignedBuyerId?: string | null;
+  assignedBuyerName?: string;
+  createdByName?: string;
   title: string;
   status: RequestStatus;
   statusUpdatedAt: string;
@@ -82,7 +154,7 @@ export type ListTab = 'active' | 'archive' | 'all';
 
 export type StorageMode = 'local' | 'supabase';
 
-export type AppView = 'requests' | 'approvals' | 'catalog';
+export type AppView = 'requests' | 'approvals' | 'catalog' | 'company';
 
 export interface CatalogItem {
   id: string;
