@@ -21,6 +21,7 @@ const EMPTY_ORG_CONTEXT: OrganizationContextData = {
   members: [],
   sites: [],
   invites: [],
+  personalRequestsCount: 0,
 };
 
 function getStorage(): Storage | null {
@@ -144,6 +145,10 @@ export async function fetchMyOrganizationContext(
     members: Array.isArray(payload.members) ? payload.members : [],
     sites: Array.isArray(payload.sites) ? payload.sites : [],
     invites: Array.isArray(payload.invites) ? payload.invites : [],
+    personalRequestsCount:
+      typeof payload.personalRequestsCount === 'number'
+        ? payload.personalRequestsCount
+        : 0,
   };
 }
 

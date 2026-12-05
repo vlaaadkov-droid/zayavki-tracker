@@ -4,18 +4,21 @@ import {
   Archive,
   ArchiveRestore,
   Building2,
+  Check,
   CheckCircle2,
   Copy,
   KeyRound,
   Link2,
   Loader2,
   MapPin,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { ORG_ROLE_META, ORG_ROLE_ORDER } from '../constants/organization';
 import { buildInviteUrl } from '../services/organizationService';
@@ -72,6 +75,7 @@ interface CompanyViewProps {
     isActive: boolean;
   }) => Promise<boolean>;
   onAddSite: (name: string, code: string) => Promise<boolean>;
+  onRenameSite?: (siteId: string, name: string) => Promise<boolean>;
   onToggleSiteArchive: (siteId: string, isArchived: boolean) => Promise<void>;
   onMigratePersonalRequests: (defaultSiteId?: string | null) => Promise<void>;
   onCopyText: (text: string, label: string) => void;
@@ -101,6 +105,7 @@ export function CompanyView({
   onDeleteInvite,
   onUpdateMember,
   onAddSite,
+  onRenameSite,
   onToggleSiteArchive,
   onMigratePersonalRequests,
   onCopyText,
@@ -124,6 +129,9 @@ export function CompanyView({
   const [siteName, setSiteName] = useState('');
   const [siteCode, setSiteCode] = useState('');
   const [isAddingSite, setIsAddingSite] = useState(false);
+  const [editingSiteId, setEditingSiteId] = useState<string | null>(null);
+  const [editingSiteName, setEditingSiteName] = useState('');
+  const [isSavingSiteName, setIsSavingSiteName] = useState(false);
 
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
@@ -817,7 +825,7 @@ export function CompanyView({
                   type="text"
                   value={siteName}
                   onChange={(e) => setSiteName(e.target.value)}
-                  placeholder="Напр.: Птицефабрика Гнилуша"
+                  placeholder="Напр.: Птицефабрика Новое-Дубовое"
                   className={`${INPUT_CLASS} flex-1`}
                 />
                 <input
@@ -846,44 +854,120 @@ export function CompanyView({
             </p>
           ) : (
             <div className="space-y-2">
-              {sites.map((site) => (
-                <div
-                  key={site.id}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
-                    site.isArchived ? 'opacity-55' : ''
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      {site.name}
+              {sites.map((site) => {
+                const isEditingThisSite = editingSiteId === site.id;
+                return (
+                  <div
+                    key={site.id}
+                    className={`flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
+                      site.isArchived ? 'opacity-55' : ''
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      {isEditingThisSite ? (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!onRenameSite || isSavingSiteName) return;
+                            const clean = editingSiteName.trim();
+                            if (!clean) return;
+                            setIsSavingSiteName(true);
+                            try {
+                              const ok = await onRenameSite(site.id, clean);
+                              if (ok) {
+                                setEditingSiteId(null);
+                                setEditingSiteName('');
+                              }
+                            } finally {
+                              setIsSavingSiteName(false);
+                            }
+                          }}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={editingSiteName}
+                            onChange={(e) => setEditingSiteName(e.target.value)}
+                            disabled={isSavingSiteName}
+                            autoFocus
+                            className={`${INPUT_CLASS} py-1`}
+                            aria-label="Новое название площадки"
+                          />
+                          <button
+                            type="submit"
+                            disabled={isSavingSiteName || !editingSiteName.trim()}
+                            title="Сохранить название"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#34C759]/15 text-[#1B7A34] hover:bg-[#34C759]/25 disabled:opacity-50 dark:text-[#30D158]"
+                          >
+                            {isSavingSiteName ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSavingSiteName}
+                            onClick={() => {
+                              setEditingSiteId(null);
+                              setEditingSiteName('');
+                            }}
+                            title="Отмена"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="truncate font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                            {site.name}
+                          </div>
+                          {site.code && (
+                            <div className="font-mono text-[10px] text-[#8E8E93]">
+                              {site.code}
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                    {site.code && (
-                      <div className="font-mono text-[10px] text-[#8E8E93]">
-                        {site.code}
+
+                    {isOrgAdmin && !isEditingThisSite && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {onRenameSite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSiteId(site.id);
+                              setEditingSiteName(site.name);
+                            }}
+                            title="Переименовать площадку"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void onToggleSiteArchive(site.id, !site.isArchived)}
+                          title={
+                            site.isArchived
+                              ? 'Восстановить площадку'
+                              : 'Переместить в архив'
+                          }
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                        >
+                          {site.isArchived ? (
+                            <ArchiveRestore className="h-3.5 w-3.5" />
+                          ) : (
+                            <Archive className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
                     )}
                   </div>
-
-                  {isOrgAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => void onToggleSiteArchive(site.id, !site.isArchived)}
-                      title={
-                        site.isArchived
-                          ? 'Восстановить площадку'
-                          : 'Переместить в архив'
-                      }
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
-                    >
-                      {site.isArchived ? (
-                        <ArchiveRestore className="h-3.5 w-3.5" />
-                      ) : (
-                        <Archive className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

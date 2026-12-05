@@ -123,6 +123,7 @@ DECLARE
   v_members JSONB := '[]'::jsonb;
   v_sites JSONB := '[]'::jsonb;
   v_invites JSONB := '[]'::jsonb;
+  v_personal_requests_count INTEGER := 0;
 BEGIN
   IF v_uid IS NULL THEN
     RETURN jsonb_build_object(
@@ -132,11 +133,16 @@ BEGIN
       'membership', NULL,
       'members', '[]'::jsonb,
       'sites', '[]'::jsonb,
-      'invites', '[]'::jsonb
+      'invites', '[]'::jsonb,
+      'personalRequestsCount', 0
     );
   END IF;
 
   v_is_platform_admin := public.is_platform_admin();
+
+  SELECT count(*)::int INTO v_personal_requests_count
+  FROM public.requests r
+  WHERE r.user_id = v_uid AND r.org_id IS NULL;
 
   SELECT COALESCE(jsonb_agg(
     jsonb_build_object(
@@ -177,7 +183,8 @@ BEGIN
       'membership', NULL,
       'members', '[]'::jsonb,
       'sites', '[]'::jsonb,
-      'invites', '[]'::jsonb
+      'invites', '[]'::jsonb,
+      'personalRequestsCount', v_personal_requests_count
     );
   END IF;
 
@@ -264,7 +271,8 @@ BEGIN
     ),
     'members', v_members,
     'sites', v_sites,
-    'invites', v_invites
+    'invites', v_invites,
+    'personalRequestsCount', v_personal_requests_count
   );
 END;
 $$;

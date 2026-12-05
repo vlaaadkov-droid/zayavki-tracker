@@ -31,6 +31,7 @@ const EMPTY_CONTEXT: OrganizationContextData = {
   members: [],
   sites: [],
   invites: [],
+  personalRequestsCount: 0,
 };
 
 interface UseOrganizationOptions {
@@ -340,12 +341,33 @@ export function useOrganization({
     [context.organization?.id, onShowToast, refreshOrganization]
   );
 
+  const handleRenameSite = useCallback(
+    async (siteId: string, nextName: string): Promise<boolean> => {
+      const cleanName = nextName.trim();
+      if (!cleanName) return false;
+      try {
+        await updateOrgSite({ siteId, name: cleanName });
+        await refreshOrganization(context.organization?.id);
+        onShowToast(`Площадка переименована в «${cleanName}»`, 'success');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось переименовать площадку',
+          'error'
+        );
+        return false;
+      }
+    },
+    [context.organization?.id, onShowToast, refreshOrganization]
+  );
+
   const handleMigratePersonalRequests = useCallback(
     async (defaultSiteId?: string | null) => {
       if (!context.organization) return;
       try {
         const count = await migrateMyRequestsToOrg(context.organization.id, defaultSiteId);
         await onOrgRequestsChanged?.();
+        await refreshOrganization(context.organization.id);
         onShowToast(
           count > 0
             ? `Перенесено личных заявок в компанию: ${count}`
@@ -359,7 +381,7 @@ export function useOrganization({
         );
       }
     },
-    [context.organization, onOrgRequestsChanged, onShowToast]
+    [context.organization, onOrgRequestsChanged, onShowToast, refreshOrganization]
   );
 
   const handleAssignBuyer = useCallback(
@@ -407,6 +429,7 @@ export function useOrganization({
     members: activeMembers,
     sites: activeSites,
     invites: activeInvites,
+    personalRequestsCount: context.personalRequestsCount,
     isOrgAdmin: activeMembership?.role === 'admin',
     isLoadingOrg,
     refreshOrganization,
@@ -417,6 +440,7 @@ export function useOrganization({
     handleDeleteInvite,
     handleUpdateMember,
     handleAddSite,
+    handleRenameSite,
     handleToggleSiteArchive,
     handleMigratePersonalRequests,
     handleAssignBuyer,

@@ -18,6 +18,7 @@ import {
   buildInviteUrl,
   clearPendingInviteCode,
   clearSavedWorkspaceId,
+  fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
   setPendingInviteCode,
@@ -173,5 +174,28 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
 
     expect(eqIdSpy).toHaveBeenCalledWith('id', 'REQ-2026-021');
     expect(eqUserSpy).toHaveBeenCalledWith('user_id', 'initiator-999');
+  });
+
+  it('fetchMyOrganizationContext maps personalRequestsCount from RPC payload', async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({
+      data: {
+        isPlatformAdmin: true,
+        organizations: [],
+        organization: null,
+        membership: null,
+        members: [],
+        sites: [],
+        invites: [],
+        personalRequestsCount: 7,
+      },
+      error: null,
+    });
+    const client = { rpc: rpcSpy } as unknown as SupabaseClient;
+    const ctx = await fetchMyOrganizationContext('org-1', client);
+    expect(ctx.isPlatformAdmin).toBe(true);
+    expect(ctx.personalRequestsCount).toBe(7);
+
+    const fallbackCtx = await fetchMyOrganizationContext(null, null);
+    expect(fallbackCtx.personalRequestsCount).toBe(0);
   });
 });

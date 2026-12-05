@@ -106,6 +106,7 @@ export interface OrganizationContextData {
   members: OrganizationMember[];
   sites: OrganizationSite[];
   invites: OrganizationInvite[];
+  personalRequestsCount: number;
 }
 
 export interface InvitePreview {

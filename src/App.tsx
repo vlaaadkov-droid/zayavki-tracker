@@ -270,6 +270,7 @@ export function App() {
     members,
     sites,
     invites,
+    personalRequestsCount,
     isLoadingOrg,
     refreshOrganization,
     handleSelectWorkspace,
@@ -279,6 +280,7 @@ export function App() {
     handleDeleteInvite,
     handleUpdateMember,
     handleAddSite,
+    handleRenameSite,
     handleToggleSiteArchive,
     handleMigratePersonalRequests,
     handleAssignBuyer,
@@ -314,11 +316,6 @@ export function App() {
     }
     return map;
   }, [sites]);
-
-  const personalRequestsCount = useMemo(
-    () => requests.filter((r) => !r.orgId).length,
-    [requests]
-  );
 
   const latestSelectedApproval = useMemo(() => {
     if (!selectedRequest) return null;
@@ -764,6 +761,7 @@ export function App() {
               onDeleteInvite={handleDeleteInvite}
               onUpdateMember={handleUpdateMember}
               onAddSite={handleAddSite}
+              onRenameSite={handleRenameSite}
               onToggleSiteArchive={handleToggleSiteArchive}
               onMigratePersonalRequests={handleMigratePersonalRequests}
               onCopyText={(text, label) => void handleCopyText(text, label)}
