@@ -17,6 +17,7 @@ interface QuickDraftModalProps {
   onClose: () => void;
   sites?: OrganizationSite[];
   defaultSiteId?: string | null;
+  canChooseSite?: boolean;
   onCreate: (payload: {
     title: string;
     status: RequestStatus;
@@ -40,6 +41,7 @@ export function QuickDraftModal({
   onClose,
   sites = [],
   defaultSiteId = null,
+  canChooseSite = false,
   onCreate,
 }: QuickDraftModalProps) {
   const prefs = useWorkspacePrefs();
@@ -228,19 +230,19 @@ export function QuickDraftModal({
               />
             </div>
 
-            {sites.filter((s) => !s.isArchived).length > 0 && (
+            {canChooseSite && sites.filter((s) => !s.isArchived).length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Объект / цех (птичник)
+                  Площадка
                 </label>
                 <CustomSelect<string>
                   value={siteId || 'none'}
                   onChange={(val) => setSiteId(val === 'none' ? '' : val)}
-                  ariaLabel="Объект или цех"
+                  ariaLabel="Площадка"
                   variant="field"
                   className="mt-1 w-full"
                   options={[
-                    { value: 'none', label: 'Общая заявка компании' },
+                    { value: 'none', label: 'Без привязки к площадке' },
                     ...sites
                       .filter((s) => !s.isArchived)
                       .map((s) => ({
@@ -252,7 +254,13 @@ export function QuickDraftModal({
               </div>
             )}
 
-            <div className={sites.filter((s) => !s.isArchived).length > 0 ? '' : 'sm:col-span-2'}>
+            <div
+              className={
+                canChooseSite && sites.filter((s) => !s.isArchived).length > 0
+                  ? ''
+                  : 'sm:col-span-2'
+              }
+            >
               <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Заметка (опционально)
               </label>

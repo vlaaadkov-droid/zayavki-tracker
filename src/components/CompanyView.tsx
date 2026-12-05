@@ -24,6 +24,7 @@ import type {
   OrganizationInvite,
   OrganizationMember,
   OrganizationSite,
+  OrganizationSummary,
   OrgRole,
 } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
@@ -32,6 +33,10 @@ import { CustomSelect } from './CustomSelect';
 interface CompanyViewProps {
   isCloudAccount: boolean;
   isLoading: boolean;
+  isPlatformAdmin: boolean;
+  organizations: OrganizationSummary[];
+  activeWorkspaceId: string;
+  onSelectWorkspace: (workspaceId: string) => Promise<void> | void;
   organization: Organization | null;
   membership: OrganizationMember | null;
   members: OrganizationMember[];
@@ -78,6 +83,10 @@ const INPUT_CLASS =
 export function CompanyView({
   isCloudAccount,
   isLoading,
+  isPlatformAdmin,
+  organizations,
+  activeWorkspaceId,
+  onSelectWorkspace,
   organization,
   membership,
   members,
@@ -100,6 +109,7 @@ export function CompanyView({
   const [adminFullName, setAdminFullName] = useState('');
   const [adminPosition, setAdminPosition] = useState('Руководитель / Администратор');
   const [isCreatingOrg, setIsCreatingOrg] = useState(false);
+  const [showNewOrgForm, setShowNewOrgForm] = useState(false);
 
   const [joinCode, setJoinCode] = useState('');
   const [joinFullName, setJoinFullName] = useState('');
@@ -129,113 +139,154 @@ export function CompanyView({
           Командная работа доступна в облачном аккаунте
         </h2>
         <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-          Чтобы создать пространство компании, пригласить снабженцев, руководителей и
-          начальников цехов по ссылкам-приглашениям и вести общий учёт по птичникам,
-          войдите в облачный аккаунт.
+          Чтобы управлять компаниями, приглашать снабженцев, руководителей и сотрудников
+          площадок по ссылкам-приглашениям, войдите в облачный аккаунт.
         </p>
       </section>
     );
   }
 
+  const createCompanyForm = (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!orgName.trim() || isCreatingOrg) return;
+        setIsCreatingOrg(true);
+        try {
+          const ok = await onCreateOrganization(orgName, adminFullName, adminPosition);
+          if (ok) {
+            setOrgName('');
+            setShowNewOrgForm(false);
+          }
+        } finally {
+          setIsCreatingOrg(false);
+        }
+      }}
+      className="ios-card space-y-3 rounded-3xl p-5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+          <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            {organization ? 'Создать ещё одну компанию' : 'Создать компанию'}
+          </h3>
+        </div>
+        {organization && (
+          <button
+            type="button"
+            onClick={() => setShowNewOrgForm(false)}
+            className="text-xs font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+          >
+            Отмена
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+        Созданная компания полностью изолирована от других. Внутри неё вы сможете
+        добавлять нужные площадки, выдавать роли и приглашать сотрудников.
+      </p>
+
+      <div>
+        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+          Название компании
+        </label>
+        <input
+          type="text"
+          required
+          value={orgName}
+          onChange={(e) => setOrgName(e.target.value)}
+          placeholder="Например: ООО «Агрофирма Липецк»"
+          className={INPUT_CLASS}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+            Ваше имя (ФИО)
+          </label>
+          <input
+            type="text"
+            value={adminFullName}
+            onChange={(e) => setAdminFullName(e.target.value)}
+            placeholder="Ковалёв Владислав"
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+            Должность
+          </label>
+          <input
+            type="text"
+            value={adminPosition}
+            onChange={(e) => setAdminPosition(e.target.value)}
+            placeholder="Администратор"
+            className={INPUT_CLASS}
+          />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={isCreatingOrg || orgName.trim().length < 2}
+        className="ios-btn-blue inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-semibold disabled:opacity-50"
+      >
+        {isCreatingOrg ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Building2 className="h-4 w-4" />
+        )}
+        <span>Создать компанию</span>
+      </button>
+    </form>
+  );
+
   if (!organization) {
     return (
       <section className="space-y-4">
         <div className="ios-card rounded-3xl p-5">
-          <div className="flex items-start gap-3">
-            <Building2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-[#1C1C1E] sm:text-lg dark:text-[#F5F5F7]">
-                Пространство компании (0 ₽/мес)
-              </h2>
-              <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                Создайте рабочее пространство для вашей птицефабрики или присоединитесь к
-                существующей компании по коду приглашения от администратора. Личные заявки
-                можно будет перенести в компанию в один клик.
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <Building2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-[#1C1C1E] sm:text-lg dark:text-[#F5F5F7]">
+                  {organizations.length > 0
+                    ? 'Выбран режим «Личные заявки»'
+                    : 'Пространство компании (0 ₽/мес)'}
+                </h2>
+                <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  {isPlatformAdmin
+                    ? 'Создайте отдельную компанию и настройте внутри неё площадки и сотрудников, или вступите по коду приглашения.'
+                    : 'Присоединитесь к компании по коду или ссылке-приглашению от администратора. Создание новых компаний доступно только владельцу приложения.'}
+                </p>
+              </div>
             </div>
+
+            {organizations.length > 0 && (
+              <div className="w-full sm:w-64">
+                <CustomSelect<string>
+                  value={activeWorkspaceId}
+                  onChange={(id) => void onSelectWorkspace(id)}
+                  ariaLabel="Выбрать компанию"
+                  variant="field"
+                  options={[
+                    { value: 'personal', label: 'Личные заявки' },
+                    ...organizations.map((org) => ({
+                      value: org.id,
+                      label: org.name,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Создание компании */}
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!orgName.trim() || isCreatingOrg) return;
-              setIsCreatingOrg(true);
-              try {
-                await onCreateOrganization(orgName, adminFullName, adminPosition);
-              } finally {
-                setIsCreatingOrg(false);
-              }
-            }}
-            className="ios-card space-y-3 rounded-3xl p-5"
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-              <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Создать компанию
-              </h3>
-            </div>
-            <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-              Вы станете администратором: сможете приглашать сотрудников, выдавать роли и
-              настраивать список птичников/цехов.
-            </p>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                Название компании
-              </label>
-              <input
-                type="text"
-                required
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                placeholder="Например: Птицефабрика «Рассвет»"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Ваше имя (ФИО)
-                </label>
-                <input
-                  type="text"
-                  value={adminFullName}
-                  onChange={(e) => setAdminFullName(e.target.value)}
-                  placeholder="Иванов Сергей"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Должность
-                </label>
-                <input
-                  type="text"
-                  value={adminPosition}
-                  onChange={(e) => setAdminPosition(e.target.value)}
-                  placeholder="Главный инженер / Админ"
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isCreatingOrg || orgName.trim().length < 2}
-              className="ios-btn-blue inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-semibold disabled:opacity-50"
-            >
-              {isCreatingOrg ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Building2 className="h-4 w-4" />
-              )}
-              <span>Создать компанию и стартовые цеха</span>
-            </button>
-          </form>
+        <div
+          className={`grid grid-cols-1 gap-4 ${isPlatformAdmin ? 'lg:grid-cols-2' : 'max-w-xl'}`}
+        >
+          {isPlatformAdmin && createCompanyForm}
 
           {/* Присоединение по коду */}
           <form
@@ -258,8 +309,9 @@ export function CompanyView({
               </h3>
             </div>
             <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-              Если руководитель или администратор уже создал компанию и прислал вам код
-              вида <code className="font-mono">PTF-XXXXXX</code>, введите его здесь.
+              Если администратор прислал вам приглашение вида{' '}
+              <code className="font-mono">PTF-XXXXXX</code>, введите код ниже — ваша роль и
+              площадка подключатся автоматически.
             </p>
 
             <div>
@@ -322,7 +374,7 @@ export function CompanyView({
   }
 
   const siteOptionsForSelect = [
-    { value: 'none', label: 'Без привязки (все или по заявкам)' },
+    { value: 'none', label: 'Без привязки к площадке' },
     ...activeSites.map((s) => ({
       value: s.id,
       label: s.code ? `${s.name} (${s.code})` : s.name,
@@ -331,7 +383,7 @@ export function CompanyView({
 
   return (
     <section className="space-y-5">
-      {/* Шапка компании */}
+      {/* Шапка выбранной компании */}
       <div className="ios-card flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -350,12 +402,43 @@ export function CompanyView({
             )}
           </div>
           <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-            Участников: {members.filter((m) => m.isActive).length} · Объектов:{' '}
-            {activeSites.length} · Видимость цехов: строгая (Вариант А)
+            Участников: {members.filter((m) => m.isActive).length} · Площадок:{' '}
+            {activeSites.length} · Строгая изоляция данных компании
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {organizations.length > 0 && (
+            <div className="w-full sm:w-56">
+              <CustomSelect<string>
+                value={activeWorkspaceId}
+                onChange={(id) => void onSelectWorkspace(id)}
+                ariaLabel="Переключить компанию"
+                variant="pill"
+                align="right"
+                buttonClassName="w-full"
+                options={[
+                  ...organizations.map((org) => ({
+                    value: org.id,
+                    label: org.name,
+                  })),
+                  { value: 'personal', label: 'Личные заявки' },
+                ]}
+              />
+            </div>
+          )}
+
+          {isPlatformAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowNewOrgForm((prev) => !prev)}
+              className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 text-xs font-semibold text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Новая компания</span>
+            </button>
+          )}
+
           {personalRequestsCount > 0 && (
             <button
               type="button"
@@ -374,7 +457,7 @@ export function CompanyView({
               <span>
                 {isMigrating
                   ? 'Перенос…'
-                  : `Перенести личные заявки в компанию (${personalRequestsCount})`}
+                  : `Перенести личные заявки (${personalRequestsCount})`}
               </span>
             </button>
           )}
@@ -391,13 +474,15 @@ export function CompanyView({
         </div>
       </div>
 
-      {/* Приглашения (только Админ) */}
+      {isPlatformAdmin && showNewOrgForm && createCompanyForm}
+
+      {/* Приглашения (только Админ компании) */}
       {isOrgAdmin && (
         <div className="ios-card space-y-4 rounded-3xl p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
             <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Пригласить сотрудника в компанию
+              Пригласить сотрудника в «{organization.name}»
             </h3>
           </div>
 
@@ -437,13 +522,13 @@ export function CompanyView({
 
             <div>
               <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                Закрепить за объектом / цехом
+                Площадка (опционально)
               </label>
               <CustomSelect<string>
                 value={inviteSiteId}
                 onChange={setInviteSiteId}
                 variant="field"
-                ariaLabel="Цех для приглашения"
+                ariaLabel="Площадка для приглашения"
                 options={siteOptionsForSelect}
               />
             </div>
@@ -541,7 +626,7 @@ export function CompanyView({
         </div>
       )}
 
-      {/* Сотрудники и Птичники / Цеха */}
+      {/* Сотрудники и Площадки */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Сотрудники */}
         <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5 lg:col-span-2">
@@ -553,7 +638,7 @@ export function CompanyView({
               </h3>
             </div>
             <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-              Вариант А: инициатор видит свой цех
+              Сотрудник площадки видит заявки своей площадки
             </span>
           </div>
 
@@ -636,32 +721,34 @@ export function CompanyView({
                           }))}
                         />
 
-                        <CustomSelect<string>
-                          value={member.siteId || 'none'}
-                          ariaLabel={`Цех ${member.fullName}`}
-                          variant="pill"
-                          align="right"
-                          onChange={async (nextSite) => {
-                            setBusyMemberId(member.userId);
-                            try {
-                              await onUpdateMember({
-                                userId: member.userId,
-                                role: member.role,
-                                siteId: nextSite === 'none' ? null : nextSite,
-                                isActive: member.isActive,
-                              });
-                            } finally {
-                              setBusyMemberId(null);
-                            }
-                          }}
-                          options={[
-                            { value: 'none', label: 'Без цеха' },
-                            ...activeSites.map((s) => ({
-                              value: s.id,
-                              label: s.name,
-                            })),
-                          ]}
-                        />
+                        {activeSites.length > 0 && (
+                          <CustomSelect<string>
+                            value={member.siteId || 'none'}
+                            ariaLabel={`Площадка ${member.fullName}`}
+                            variant="pill"
+                            align="right"
+                            onChange={async (nextSite) => {
+                              setBusyMemberId(member.userId);
+                              try {
+                                await onUpdateMember({
+                                  userId: member.userId,
+                                  role: member.role,
+                                  siteId: nextSite === 'none' ? null : nextSite,
+                                  isActive: member.isActive,
+                                });
+                              } finally {
+                                setBusyMemberId(null);
+                              }
+                            }}
+                            options={[
+                              { value: 'none', label: 'Без площадки' },
+                              ...activeSites.map((s) => ({
+                                value: s.id,
+                                label: s.name,
+                              })),
+                            ]}
+                          />
+                        )}
 
                         {!isSelf && (
                           <button
@@ -698,12 +785,12 @@ export function CompanyView({
           </div>
         </div>
 
-        {/* Объекты / Птичники и цеха */}
+        {/* Площадки (добавляет только админ) */}
         <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
             <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Птичники и цеха ({activeSites.length})
+              Площадки ({activeSites.length})
             </h3>
           </div>
 
@@ -730,7 +817,7 @@ export function CompanyView({
                   type="text"
                   value={siteName}
                   onChange={(e) => setSiteName(e.target.value)}
-                  placeholder="Напр.: Птичник №4"
+                  placeholder="Напр.: Птицефабрика Гнилуша"
                   className={`${INPUT_CLASS} flex-1`}
                 />
                 <input
@@ -747,45 +834,58 @@ export function CompanyView({
                 className="ios-pill-btn inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 text-xs font-semibold text-[#0062CC] disabled:opacity-50 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Добавить объект</span>
+                <span>Добавить площадку</span>
               </button>
             </form>
           )}
 
-          <div className="space-y-2">
-            {sites.map((site) => (
-              <div
-                key={site.id}
-                className={`flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
-                  site.isArchived ? 'opacity-55' : ''
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="truncate font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    {site.name}
+          {sites.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[11px] leading-relaxed text-[#6E6E73] dark:border-white/[0.12] dark:text-[#98989D]">
+              Площадки ещё не добавлены. Администратор добавляет только нужные площадки
+              компании и закрепляет за ними сотрудников.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {sites.map((site) => (
+                <div
+                  key={site.id}
+                  className={`flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
+                    site.isArchived ? 'opacity-55' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                      {site.name}
+                    </div>
+                    {site.code && (
+                      <div className="font-mono text-[10px] text-[#8E8E93]">
+                        {site.code}
+                      </div>
+                    )}
                   </div>
-                  {site.code && (
-                    <div className="font-mono text-[10px] text-[#8E8E93]">{site.code}</div>
+
+                  {isOrgAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void onToggleSiteArchive(site.id, !site.isArchived)}
+                      title={
+                        site.isArchived
+                          ? 'Восстановить площадку'
+                          : 'Переместить в архив'
+                      }
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                    >
+                      {site.isArchived ? (
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                      ) : (
+                        <Archive className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                   )}
                 </div>
-
-                {isOrgAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => void onToggleSiteArchive(site.id, !site.isArchived)}
-                    title={site.isArchived ? 'Восстановить объект' : 'Переместить в архив'}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
-                  >
-                    {site.isArchived ? (
-                      <ArchiveRestore className="h-3.5 w-3.5" />
-                    ) : (
-                      <Archive className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

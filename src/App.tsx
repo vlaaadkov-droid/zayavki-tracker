@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { WifiOff, RefreshCw, Database } from 'lucide-react';
+import { WifiOff, RefreshCw, Database, Building2 } from 'lucide-react';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
 import { CompanyView } from './components/CompanyView';
+import { CustomSelect } from './components/CustomSelect';
 import { DashboardCards } from './components/DashboardCards';
 import { EmailTemplatesModal } from './components/EmailTemplatesModal';
 import { ExcelDropZone } from './components/ExcelDropZone';
@@ -17,7 +18,7 @@ import { RequestsTable } from './components/RequestsTable';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
 import { WelcomeModal } from './components/WelcomeModal';
-import { URGENCY_WEIGHT } from './constants/organization';
+import { ORG_ROLE_META, URGENCY_WEIGHT } from './constants/organization';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { WorkspacePrefsProvider } from './contexts/WorkspacePrefsContext';
 import { useApprovalsAndNotifications } from './hooks/useApprovalsAndNotifications';
@@ -260,6 +261,10 @@ export function App() {
   });
 
   const {
+    isPlatformAdmin,
+    organizations,
+    activeWorkspaceId,
+    isPersonalMode,
     organization,
     membership,
     members,
@@ -267,6 +272,7 @@ export function App() {
     invites,
     isLoadingOrg,
     refreshOrganization,
+    handleSelectWorkspace,
     handleCreateOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,
@@ -284,13 +290,22 @@ export function App() {
 
   useEffect(() => {
     setActiveOrgContext({
-      orgId: organization?.id ?? null,
-      defaultSiteId: membership?.siteId ?? null,
+      orgId: isPersonalMode ? null : (organization?.id ?? null),
+      excludeOrgRequests: isPersonalMode && organizations.length > 0,
+      defaultSiteId: isPersonalMode ? null : (membership?.siteId ?? null),
       actorName:
         membership?.fullName ||
         (userLoginId ? `@${userLoginId}` : authUser?.email ?? ''),
     });
-  }, [authUser?.email, membership?.fullName, membership?.siteId, organization?.id, userLoginId]);
+  }, [
+    authUser?.email,
+    isPersonalMode,
+    membership?.fullName,
+    membership?.siteId,
+    organization?.id,
+    organizations.length,
+    userLoginId,
+  ]);
 
   const sitesMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -534,6 +549,54 @@ export function App() {
         />
 
         <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+          {organizations.length > 0 && (
+            <div className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Building2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                <span className="font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Пространство:
+                </span>
+                <div className="min-w-[190px]">
+                  <CustomSelect<string>
+                    value={activeWorkspaceId}
+                    onChange={(id) => {
+                      setSiteFilter('all');
+                      void handleSelectWorkspace(id);
+                    }}
+                    ariaLabel="Выбор активной компании"
+                    variant="pill"
+                    options={[
+                      ...organizations.map((org) => ({
+                        value: org.id,
+                        label: org.name,
+                      })),
+                      { value: 'personal', label: 'Личные заявки' },
+                    ]}
+                  />
+                </div>
+                {membership && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      ORG_ROLE_META[membership.role].badgeClass
+                    }`}
+                  >
+                    {ORG_ROLE_META[membership.role].label}
+                  </span>
+                )}
+              </div>
+
+              {activeView !== 'company' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveView('company')}
+                  className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                >
+                  Управление компанией →
+                </button>
+              )}
+            </div>
+          )}
+
           {isOfflineCacheBannerVisible && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-2.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
               <div className="flex items-center gap-2 text-[#B25000] dark:text-[#FFB340]">
@@ -683,6 +746,10 @@ export function App() {
             <CompanyView
               isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
               isLoading={isLoadingOrg}
+              isPlatformAdmin={isPlatformAdmin}
+              organizations={organizations}
+              activeWorkspaceId={activeWorkspaceId}
+              onSelectWorkspace={handleSelectWorkspace}
               organization={organization}
               membership={membership}
               members={members}
@@ -781,6 +848,7 @@ export function App() {
           onClose={() => setIsQuickDraftOpen(false)}
           sites={sites}
           defaultSiteId={membership?.siteId ?? null}
+          canChooseSite={membership?.role === 'admin'}
           onCreate={handleCreateQuickDraft}
         />
 

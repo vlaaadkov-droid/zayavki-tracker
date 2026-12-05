@@ -17,8 +17,11 @@ import { ORG_ROLE_META, URGENCY_META, URGENCY_WEIGHT } from '../constants/organi
 import {
   buildInviteUrl,
   clearPendingInviteCode,
+  clearSavedWorkspaceId,
   getPendingInviteCode,
+  getSavedWorkspaceId,
   setPendingInviteCode,
+  setSavedWorkspaceId,
 } from '../services/organizationService';
 import {
   SupabaseAdapter,
@@ -54,19 +57,24 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     expect(ORG_ROLE_META.admin.label).toBe('Администратор');
     expect(ORG_ROLE_META.director.label).toBe('Руководитель');
     expect(ORG_ROLE_META.buyer.label).toBe('Снабженец');
-    expect(ORG_ROLE_META.initiator.label).toBe('Инициатор / Цех');
+    expect(ORG_ROLE_META.initiator.label).toBe('Сотрудник площадки');
 
     expect(URGENCY_WEIGHT.emergency).toBeLessThan(URGENCY_WEIGHT.urgent);
     expect(URGENCY_WEIGHT.urgent).toBeLessThan(URGENCY_WEIGHT.normal);
     expect(URGENCY_META.emergency.shortLabel).toBe('Авария');
   });
 
-  it('stores, normalizes, clears pending invite codes and builds invite URLs', () => {
+  it('stores, normalizes, clears pending invite codes, saved workspace and builds invite URLs', () => {
     setPendingInviteCode('  ptf-ab12cd  ');
     expect(getPendingInviteCode()).toBe('PTF-AB12CD');
     clearPendingInviteCode();
     expect(getPendingInviteCode()).toBeNull();
     expect(buildInviteUrl('ptf-xy99')).toBe('?invite=PTF-XY99');
+
+    setSavedWorkspaceId('  org-123  ');
+    expect(getSavedWorkspaceId()).toBe('org-123');
+    clearSavedWorkspaceId();
+    expect(getSavedWorkspaceId()).toBeNull();
   });
 
   it('maps corporate fields in mapDbRequestRow', () => {
@@ -101,15 +109,15 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     expect(req.createdByName).toBe('Инженер Цеха 4');
   });
 
-  it('SupabaseAdapter.getAllWithMeta includes org_id filter when org context is active', async () => {
+  it('SupabaseAdapter.getAllWithMeta strictly isolates active company requests and explicit personal mode', async () => {
     setActiveOrgContext({
       orgId: 'org-777',
       defaultSiteId: 'site-1',
       actorName: 'Сергей',
     });
 
-    const orSpy = vi.fn().mockResolvedValue({ data: [], error: null });
-    const orderSpy = vi.fn(() => ({ or: orSpy }));
+    const eqSpy = vi.fn().mockResolvedValue({ data: [], error: null });
+    const orderSpy = vi.fn(() => ({ eq: eqSpy }));
     const selectSpy = vi.fn(() => ({ order: orderSpy }));
     const fromSpy = vi.fn(() => ({ select: selectSpy }));
 
@@ -117,7 +125,25 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     const adapter = new SupabaseAdapter(client);
     await adapter.getAllWithMeta();
 
-    expect(orSpy).toHaveBeenCalledWith('user_id.eq.user-123,org_id.eq.org-777');
+    expect(eqSpy).toHaveBeenCalledWith('org_id', 'org-777');
+
+    setActiveOrgContext({
+      orgId: null,
+      excludeOrgRequests: true,
+      defaultSiteId: null,
+      actorName: 'Сергей',
+    });
+    const isSpy = vi.fn().mockResolvedValue({ data: [], error: null });
+    const eqUserSpy = vi.fn(() => ({ is: isSpy }));
+    const orderPersonalSpy = vi.fn(() => ({ eq: eqUserSpy }));
+    const selectPersonalSpy = vi.fn(() => ({ order: orderPersonalSpy }));
+    const fromPersonalSpy = vi.fn(() => ({ select: selectPersonalSpy }));
+
+    const personalAdapter = new SupabaseAdapter({ from: fromPersonalSpy } as unknown as SupabaseClient);
+    await personalAdapter.getAllWithMeta();
+
+    expect(eqUserSpy).toHaveBeenCalledWith('user_id', 'user-123');
+    expect(isSpy).toHaveBeenCalledWith('org_id', null);
   });
 
   it('SupabaseAdapter.updateMeta targets colleague ownerId for shared org edits', async () => {

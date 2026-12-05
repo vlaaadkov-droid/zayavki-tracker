@@ -19,7 +19,7 @@ export const ORG_ROLE_META: Record<
   admin: {
     label: 'Администратор',
     shortLabel: 'Админ',
-    description: 'Управление сотрудниками, приглашениями, цехами и всеми заявками компании.',
+    description: 'Управление сотрудниками, приглашениями, площадками и всеми заявками компании.',
     badgeClass:
       'bg-[#AF52DE]/14 text-[#7D22A8] dark:bg-[#BF5AF2]/20 dark:text-[#DA8FFF]',
   },
@@ -33,14 +33,14 @@ export const ORG_ROLE_META: Record<
   buyer: {
     label: 'Снабженец',
     shortLabel: 'Снабженец',
-    description: 'Видит очередь заявок всех цехов, берёт в работу, крепит счета и отправляет на согласование.',
+    description: 'Видит очередь заявок всех площадок, берёт в работу, крепит счета и отправляет на согласование.',
     badgeClass:
       'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]',
   },
   initiator: {
-    label: 'Инициатор / Цех',
-    shortLabel: 'Цех',
-    description: 'Создаёт заявки по своему цеху/птичнику и отмечает фактическую приёмку позиций.',
+    label: 'Сотрудник площадки',
+    shortLabel: 'Площадка',
+    description: 'Создаёт заявки по своей площадке и отмечает фактическую приёмку позиций.',
     badgeClass:
       'bg-slate-900/[0.08] text-[#3A3A3C] dark:bg-white/[0.12] dark:text-[#E5E5EA]',
   },

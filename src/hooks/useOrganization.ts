@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   acceptOrgInvite,
   assignRequestBuyer,
@@ -10,10 +10,13 @@ import {
   deleteOrgInvite,
   fetchMyOrganizationContext,
   getPendingInviteCode,
+  getSavedWorkspaceId,
   migrateMyRequestsToOrg,
+  setSavedWorkspaceId,
   updateOrgMember,
   updateOrgSite,
 } from '../services/organizationService';
+import { setActiveOrgContext } from '../services/storageService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import type {
   OrgRole,
@@ -21,6 +24,8 @@ import type {
 } from '../types/procurement';
 
 const EMPTY_CONTEXT: OrganizationContextData = {
+  isPlatformAdmin: false,
+  organizations: [],
   organization: null,
   membership: null,
   members: [],
@@ -43,64 +48,149 @@ export function useOrganization({
   onOrgRequestsChanged,
 }: UseOrganizationOptions) {
   const [context, setContext] = useState<OrganizationContextData>(EMPTY_CONTEXT);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
+    () => getSavedWorkspaceId() || ''
+  );
   const [isLoadingOrg, setIsLoadingOrg] = useState(false);
 
-  const refreshOrganization = useCallback(async () => {
-    if (!authUserId || !isSupabaseConfigured) {
-      setContext(EMPTY_CONTEXT);
-      return;
-    }
+  const activeWorkspaceRef = useRef(activeWorkspaceId);
+  activeWorkspaceRef.current = activeWorkspaceId;
 
-    setIsLoadingOrg(true);
-    try {
-      const pendingInvite = getPendingInviteCode();
-      if (pendingInvite) {
-        const joinProfile = consumePendingJoinProfile();
-        try {
-          const accepted = await acceptOrgInvite(
-            pendingInvite,
-            joinProfile.fullName,
-            joinProfile.position
-          );
-          clearPendingInviteCode();
-          onShowToast(
-            `Вы присоединились к компании «${accepted.orgName}»`,
-            'success'
-          );
-          await onOrgRequestsChanged?.();
-        } catch (err) {
-          clearPendingInviteCode();
-          onShowToast(
-            err instanceof Error
-              ? err.message
-              : 'Не удалось применить приглашение в компанию',
-            'error'
-          );
-        }
+  const lastSyncedStorageOrgRef = useRef<string | null>(null);
+
+  const syncStorageContext = useCallback(
+    (
+      next: OrganizationContextData,
+      resolvedWorkspaceId: string
+    ): { changedOrg: boolean } => {
+      const explicitPersonal =
+        resolvedWorkspaceId === 'personal' && next.organizations.length > 0;
+      const effectiveOrgId = explicitPersonal ? null : (next.organization?.id ?? null);
+      const changedOrg = lastSyncedStorageOrgRef.current !== effectiveOrgId;
+      lastSyncedStorageOrgRef.current = effectiveOrgId;
+
+      setActiveOrgContext({
+        orgId: effectiveOrgId,
+        excludeOrgRequests: explicitPersonal,
+        defaultSiteId: explicitPersonal ? null : (next.membership?.siteId ?? null),
+        actorName: next.membership?.fullName || '',
+      });
+      return { changedOrg };
+    },
+    []
+  );
+
+  const refreshOrganization = useCallback(
+    async (overrideWorkspaceId?: string) => {
+      if (!authUserId || !isSupabaseConfigured) {
+        setContext(EMPTY_CONTEXT);
+        lastSyncedStorageOrgRef.current = null;
+        setActiveOrgContext({
+          orgId: null,
+          excludeOrgRequests: false,
+          defaultSiteId: null,
+          actorName: '',
+        });
+        return;
       }
 
-      const next = await fetchMyOrganizationContext();
-      setContext(next);
-    } catch {
-      // Игнорируем ошибку до накатки SQL-миграции организации
-    } finally {
-      setIsLoadingOrg(false);
-    }
-  }, [authUserId, onOrgRequestsChanged, onShowToast]);
+      setIsLoadingOrg(true);
+      try {
+        let targetWorkspace =
+          overrideWorkspaceId !== undefined
+            ? overrideWorkspaceId
+            : activeWorkspaceRef.current;
+
+        const pendingInvite = getPendingInviteCode();
+        let acceptedNewInvite = false;
+        if (pendingInvite) {
+          const joinProfile = consumePendingJoinProfile();
+          try {
+            const accepted = await acceptOrgInvite(
+              pendingInvite,
+              joinProfile.fullName,
+              joinProfile.position
+            );
+            clearPendingInviteCode();
+            if (accepted.orgId) {
+              targetWorkspace = accepted.orgId;
+              setActiveWorkspaceId(accepted.orgId);
+              setSavedWorkspaceId(accepted.orgId);
+            }
+            acceptedNewInvite = true;
+            onShowToast(
+              `Вы присоединились к компании «${accepted.orgName}»`,
+              'success'
+            );
+          } catch (err) {
+            clearPendingInviteCode();
+            onShowToast(
+              err instanceof Error
+                ? err.message
+                : 'Не удалось применить приглашение в компанию',
+              'error'
+            );
+          }
+        }
+
+        const preferredOrgId =
+          targetWorkspace && targetWorkspace !== 'personal' ? targetWorkspace : null;
+        const next = await fetchMyOrganizationContext(preferredOrgId);
+
+        let resolvedWorkspace = targetWorkspace;
+        if (targetWorkspace === 'personal' && next.organizations.length > 0) {
+          resolvedWorkspace = 'personal';
+        } else if (next.organization) {
+          resolvedWorkspace = next.organization.id;
+          setSavedWorkspaceId(next.organization.id);
+        } else {
+          resolvedWorkspace = 'personal';
+        }
+
+        setActiveWorkspaceId(resolvedWorkspace);
+        setContext(next);
+        const { changedOrg } = syncStorageContext(next, resolvedWorkspace);
+
+        if (acceptedNewInvite || changedOrg || overrideWorkspaceId !== undefined) {
+          await onOrgRequestsChanged?.();
+        }
+      } catch {
+        // Игнорируем ошибку до накатки SQL-миграции
+      } finally {
+        setIsLoadingOrg(false);
+      }
+    },
+    [authUserId, onOrgRequestsChanged, onShowToast, syncStorageContext]
+  );
 
   useEffect(() => {
     if (!authUserId || !isSupabaseConfigured) {
       setContext(EMPTY_CONTEXT);
+      lastSyncedStorageOrgRef.current = null;
       return;
     }
     void refreshOrganization();
   }, [authUserId, refreshOrganization]);
 
+  const handleSelectWorkspace = useCallback(
+    async (workspaceId: string) => {
+      const clean = workspaceId || 'personal';
+      setActiveWorkspaceId(clean);
+      setSavedWorkspaceId(clean);
+      await refreshOrganization(clean);
+    },
+    [refreshOrganization]
+  );
+
   const handleCreateOrganization = useCallback(
     async (name: string, fullName: string, position: string): Promise<boolean> => {
       try {
         const res = await createOrganization(name, fullName, position);
-        await refreshOrganization();
+        if (res.orgId) {
+          setActiveWorkspaceId(res.orgId);
+          setSavedWorkspaceId(res.orgId);
+        }
+        await refreshOrganization(res.orgId || undefined);
         onShowToast(`Компания «${res.name}» создана`, 'success');
         return true;
       } catch (err) {
@@ -119,8 +209,11 @@ export function useOrganization({
       try {
         const res = await acceptOrgInvite(code, fullName, position);
         clearPendingInviteCode();
-        await refreshOrganization();
-        await onOrgRequestsChanged?.();
+        if (res.orgId) {
+          setActiveWorkspaceId(res.orgId);
+          setSavedWorkspaceId(res.orgId);
+        }
+        await refreshOrganization(res.orgId || undefined);
         onShowToast(`Добро пожаловать в компанию «${res.orgName}»!`, 'success');
         return true;
       } catch (err) {
@@ -131,7 +224,7 @@ export function useOrganization({
         return false;
       }
     },
-    [onOrgRequestsChanged, onShowToast, refreshOrganization]
+    [onShowToast, refreshOrganization]
   );
 
   const handleCreateInvite = useCallback(
@@ -148,7 +241,7 @@ export function useOrganization({
           orgId: context.organization.id,
           ...params,
         });
-        await refreshOrganization();
+        await refreshOrganization(context.organization.id);
         onShowToast('Ссылка-приглашение создана', 'success');
         return true;
       } catch (err) {
@@ -166,7 +259,7 @@ export function useOrganization({
     async (inviteId: string) => {
       try {
         await deleteOrgInvite(inviteId);
-        await refreshOrganization();
+        await refreshOrganization(context.organization?.id);
         onShowToast('Приглашение удалено', 'info');
       } catch (err) {
         onShowToast(
@@ -175,7 +268,7 @@ export function useOrganization({
         );
       }
     },
-    [onShowToast, refreshOrganization]
+    [context.organization?.id, onShowToast, refreshOrganization]
   );
 
   const handleUpdateMember = useCallback(
@@ -193,7 +286,7 @@ export function useOrganization({
           orgId: context.organization.id,
           ...params,
         });
-        await refreshOrganization();
+        await refreshOrganization(context.organization.id);
         onShowToast('Права сотрудника обновлены', 'success');
         return true;
       } catch (err) {
@@ -217,12 +310,12 @@ export function useOrganization({
           code,
           sortOrder: context.sites.length + 1,
         });
-        await refreshOrganization();
-        onShowToast(`Объект «${name.trim()}» добавлен`, 'success');
+        await refreshOrganization(context.organization.id);
+        onShowToast(`Площадка «${name.trim()}» добавлена`, 'success');
         return true;
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось добавить объект',
+          err instanceof Error ? err.message : 'Не удалось добавить площадку',
           'error'
         );
         return false;
@@ -235,16 +328,16 @@ export function useOrganization({
     async (siteId: string, isArchived: boolean) => {
       try {
         await updateOrgSite({ siteId, isArchived });
-        await refreshOrganization();
-        onShowToast(isArchived ? 'Объект перемещён в архив' : 'Объект восстановлен', 'info');
+        await refreshOrganization(context.organization?.id);
+        onShowToast(isArchived ? 'Площадка перемещена в архив' : 'Площадка восстановлена', 'info');
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось изменить статус объекта',
+          err instanceof Error ? err.message : 'Не удалось изменить статус площадки',
           'error'
         );
       }
     },
-    [onShowToast, refreshOrganization]
+    [context.organization?.id, onShowToast, refreshOrganization]
   );
 
   const handleMigratePersonalRequests = useCallback(
@@ -296,15 +389,28 @@ export function useOrganization({
     [onOrgRequestsChanged, onShowToast]
   );
 
+  const isPersonalMode =
+    activeWorkspaceId === 'personal' && context.organizations.length > 0;
+  const activeOrganization = isPersonalMode ? null : context.organization;
+  const activeMembership = isPersonalMode ? null : context.membership;
+  const activeMembers = isPersonalMode ? [] : context.members;
+  const activeSites = isPersonalMode ? [] : context.sites;
+  const activeInvites = isPersonalMode ? [] : context.invites;
+
   return {
-    organization: context.organization,
-    membership: context.membership,
-    members: context.members,
-    sites: context.sites,
-    invites: context.invites,
-    isOrgAdmin: context.membership?.role === 'admin',
+    isPlatformAdmin: context.isPlatformAdmin,
+    organizations: context.organizations,
+    activeWorkspaceId: activeWorkspaceId || (context.organization?.id ?? 'personal'),
+    isPersonalMode,
+    organization: activeOrganization,
+    membership: activeMembership,
+    members: activeMembers,
+    sites: activeSites,
+    invites: activeInvites,
+    isOrgAdmin: activeMembership?.role === 'admin',
     isLoadingOrg,
     refreshOrganization,
+    handleSelectWorkspace,
     handleCreateOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,

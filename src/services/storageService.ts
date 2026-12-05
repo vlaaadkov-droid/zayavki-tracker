@@ -15,12 +15,14 @@ import { getCurrentUserId, supabaseClient } from './supabaseClient';
 
 export interface ActiveOrgContext {
   orgId: string | null;
+  excludeOrgRequests?: boolean;
   defaultSiteId: string | null;
   actorName: string;
 }
 
 let activeOrgContextState: ActiveOrgContext = {
   orgId: null,
+  excludeOrgRequests: false,
   defaultSiteId: null,
   actorName: '',
 };
@@ -28,6 +30,7 @@ let activeOrgContextState: ActiveOrgContext = {
 export function setActiveOrgContext(ctx: ActiveOrgContext): void {
   activeOrgContextState = {
     orgId: ctx.orgId || null,
+    excludeOrgRequests: Boolean(ctx.excludeOrgRequests),
     defaultSiteId: ctx.defaultSiteId || null,
     actorName: ctx.actorName || '',
   };
@@ -522,6 +525,8 @@ export class SupabaseAdapter implements StorageAdapter {
 
   async getAllWithMeta(): Promise<LoadRequestsResult> {
     const userId = await getCurrentUserId();
+    const orgId = activeOrgContextState.orgId;
+    const cacheScope = userId ? (orgId ? `${userId}__org_${orgId}` : userId) : null;
     try {
       let query = this.client
         .from('requests')
@@ -529,24 +534,27 @@ export class SupabaseAdapter implements StorageAdapter {
         .order('created_at', { ascending: false });
 
       if (userId) {
-        const orgId = activeOrgContextState.orgId;
-        query = orgId
-          ? query.or(`user_id.eq.${userId},org_id.eq.${orgId}`)
-          : query.eq('user_id', userId);
+        if (orgId) {
+          query = query.eq('org_id', orgId);
+        } else if (activeOrgContextState.excludeOrgRequests) {
+          query = query.eq('user_id', userId).is('org_id', null);
+        } else {
+          query = query.eq('user_id', userId);
+        }
       }
 
       const { data, error } = await query;
 
       if (error) throw new Error(error.message);
       const mapped = ((data ?? []) as DbRequestRow[]).map((row) => this.mapFromDb(row));
-      if (userId) {
-        saveOfflineRequestsCache(userId, mapped);
+      if (cacheScope) {
+        saveOfflineRequestsCache(cacheScope, mapped);
       }
       return { requests: mapped, fromOfflineCache: false };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (userId && isLikelyNetworkError(msg)) {
-        const cached = readOfflineRequestsCache(userId);
+      if (cacheScope && isLikelyNetworkError(msg)) {
+        const cached = readOfflineRequestsCache(cacheScope);
         if (cached) {
           return {
             requests: cached.data.map((r) => normalizeRequest(r)),
@@ -574,9 +582,13 @@ export class SupabaseAdapter implements StorageAdapter {
 
     if (userId) {
       const orgId = activeOrgContextState.orgId;
-      query = orgId
-        ? query.or(`user_id.eq.${userId},org_id.eq.${orgId}`)
-        : query.eq('user_id', userId);
+      if (orgId) {
+        query = query.eq('org_id', orgId);
+      } else if (activeOrgContextState.excludeOrgRequests) {
+        query = query.eq('user_id', userId).is('org_id', null);
+      } else {
+        query = query.eq('user_id', userId);
+      }
     }
 
     const { data, error } = await query;

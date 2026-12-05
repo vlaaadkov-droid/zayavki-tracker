@@ -17,6 +17,7 @@ import {
 } from './aiEmailService';
 import { clearLocalInvoiceFiles } from './invoiceFileStore';
 import { clearAllOfflineCaches } from './offlineCache';
+import { clearSavedWorkspaceId } from './organizationService';
 import { supabaseClient } from './supabaseClient';
 
 export const SETTINGS_OWNER_STORAGE_KEY = 'procurement_settings_owner_uid_v1';
@@ -63,6 +64,7 @@ export async function clearCrossUserBrowserState(): Promise<void> {
   clearWorkspacePreferences();
   clearAllOfflineCaches();
   clearSettingsOwnerUserId();
+  clearSavedWorkspaceId();
   try {
     const storage = getStorage();
     storage?.removeItem(LEGACY_REQUESTS_KEY);

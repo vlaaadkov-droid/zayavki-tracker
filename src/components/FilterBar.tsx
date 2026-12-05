@@ -141,10 +141,10 @@ export function FilterBar({
             <CustomSelect<string>
               value={siteFilter}
               onChange={onSiteFilterChange}
-              ariaLabel="Фильтр по цеху"
+              ariaLabel="Фильтр по площадке"
               variant="pill"
               options={[
-                { value: 'all', label: 'Все объекты / цеха' },
+                { value: 'all', label: 'Все площадки' },
                 ...activeSites.map((s) => ({
                   value: s.id,
                   label: s.name,

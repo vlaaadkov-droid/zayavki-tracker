@@ -875,27 +875,34 @@ export function RequestDetailDrawer({
             {organization && activeOrgSites.length > 0 && (
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Объект / цех (птичник)
+                  Площадка
                 </label>
-                <CustomSelect<string>
-                  variant="field"
-                  value={request.siteId || 'none'}
-                  ariaLabel="Объект или цех"
-                  onChange={(nextSite) => {
-                    flushAllDrafts();
-                    void onUpdateRequestMeta({
-                      ...request,
-                      siteId: nextSite === 'none' ? null : nextSite,
-                    });
-                  }}
-                  options={[
-                    { value: 'none', label: 'Без привязки к цеху' },
-                    ...activeOrgSites.map((s) => ({
-                      value: s.id,
-                      label: s.name,
-                    })),
-                  ]}
-                />
+                {currentUserRole === 'admin' ? (
+                  <CustomSelect<string>
+                    variant="field"
+                    value={request.siteId || 'none'}
+                    ariaLabel="Площадка"
+                    onChange={(nextSite) => {
+                      flushAllDrafts();
+                      void onUpdateRequestMeta({
+                        ...request,
+                        siteId: nextSite === 'none' ? null : nextSite,
+                      });
+                    }}
+                    options={[
+                      { value: 'none', label: 'Без привязки к площадке' },
+                      ...activeOrgSites.map((s) => ({
+                        value: s.id,
+                        label: s.name,
+                      })),
+                    ]}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2 text-xs text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
+                    {activeOrgSites.find((s) => s.id === request.siteId)?.name ??
+                      'Без привязки к площадке'}
+                  </div>
+                )}
               </div>
             )}
 

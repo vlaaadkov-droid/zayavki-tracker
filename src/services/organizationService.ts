@@ -11,8 +11,11 @@ import { supabaseClient } from './supabaseClient';
 
 export const PENDING_INVITE_STORAGE_KEY = 'procurement_pending_org_invite_v1';
 export const PENDING_JOIN_PROFILE_STORAGE_KEY = 'procurement_pending_join_profile_v1';
+export const ACTIVE_WORKSPACE_STORAGE_KEY = 'procurement_active_workspace_v1';
 
 const EMPTY_ORG_CONTEXT: OrganizationContextData = {
+  isPlatformAdmin: false,
+  organizations: [],
   organization: null,
   membership: null,
   members: [],
@@ -27,6 +30,33 @@ function getStorage(): Storage | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+export function getSavedWorkspaceId(): string | null {
+  try {
+    const raw = getStorage()?.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    return raw ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSavedWorkspaceId(workspaceId: string): void {
+  const clean = workspaceId.trim();
+  if (!clean) return;
+  try {
+    getStorage()?.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, clean);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearSavedWorkspaceId(): void {
+  try {
+    getStorage()?.removeItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+  } catch {
+    // ignore
   }
 }
 
@@ -95,15 +125,20 @@ export function buildInviteUrl(code: string): string {
 }
 
 export async function fetchMyOrganizationContext(
+  preferredOrgId?: string | null,
   client: SupabaseClient | null = supabaseClient
 ): Promise<OrganizationContextData> {
   if (!client) return EMPTY_ORG_CONTEXT;
-  const { data, error } = await client.rpc('get_my_organization_context');
+  const { data, error } = await client.rpc('get_my_organization_context', {
+    p_org_id: preferredOrgId || null,
+  });
   if (error || !data) {
     return EMPTY_ORG_CONTEXT;
   }
   const payload = data as Partial<OrganizationContextData>;
   return {
+    isPlatformAdmin: Boolean(payload.isPlatformAdmin),
+    organizations: Array.isArray(payload.organizations) ? payload.organizations : [],
     organization: payload.organization ?? null,
     membership: payload.membership ?? null,
     members: Array.isArray(payload.members) ? payload.members : [],
@@ -262,7 +297,7 @@ export async function createOrgSite(
     .select('*')
     .single();
   if (error) {
-    throw new Error(error.message || 'Не удалось добавить объект/цех');
+    throw new Error(error.message || 'Не удалось добавить площадку');
   }
   const row = data as {
     id: string;

@@ -90,7 +90,17 @@ export interface OrganizationInvite {
   createdAt: string;
 }
 
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  role: OrgRole;
+  siteId?: string | null;
+  createdAt: string;
+}
+
 export interface OrganizationContextData {
+  isPlatformAdmin: boolean;
+  organizations: OrganizationSummary[];
   organization: Organization | null;
   membership: OrganizationMember | null;
   members: OrganizationMember[];
