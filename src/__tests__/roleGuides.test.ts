@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildStatusMetaMap } from '../constants/statuses';
+import {
+  applyToggleAllItemsReceived,
+  changeRequestStatus,
+} from '../services/storageService';
 import type { ProcurementRequest, RequestStatus } from '../types/procurement';
 import {
   canDeleteRequest,
@@ -171,5 +175,55 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
 
     const personalMap = buildStatusMetaMap(DEFAULT_WORKSPACE_PREFERENCES, false);
     expect(personalMap.waiting_invoice.label).toBe('Жду счёт (Антон)');
+  });
+
+  it('marks all items received and transitions to completed atomically in one object', () => {
+    const req = makeRequest({
+      status: 'in_delivery',
+      items: [
+        {
+          id: 'item-1',
+          section: 'КИПиА',
+          name: 'Датчик',
+          specs: '',
+          model: '',
+          manufacturer: '',
+          unit: 'шт',
+          quantity: 2,
+          receivedQuantity: 0,
+          article: '',
+          link: '',
+          price: 4500,
+          sum: 9000,
+          priority: 'Обычный',
+          received: false,
+        },
+        {
+          id: 'item-2',
+          section: 'КИПиА',
+          name: 'Клапан',
+          specs: '',
+          model: '',
+          manufacturer: '',
+          unit: 'шт',
+          quantity: 1,
+          receivedQuantity: 0,
+          article: '',
+          link: '',
+          price: 6000,
+          sum: 6000,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+    });
+
+    const completed = changeRequestStatus(
+      applyToggleAllItemsReceived(req, true),
+      'completed'
+    );
+    expect(completed.status).toBe('completed');
+    expect(completed.items.every((i) => i.received && i.receivedQuantity === i.quantity)).toBe(true);
+    expect(completed.statusHistory.some((h) => h.status === 'completed')).toBe(true);
   });
 });

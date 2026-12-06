@@ -25,7 +25,11 @@ import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
 import { canDeleteRequest, getNextActionForRequest } from '../utils/roleGuides';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
-import { summarizeRequestInvoices } from '../services/storageService';
+import {
+  applyToggleAllItemsReceived,
+  changeRequestStatus,
+  summarizeRequestInvoices,
+} from '../services/storageService';
 import type {
   ApprovalTargetType,
   InvoicePaymentStatus,
@@ -1320,8 +1324,13 @@ export function RequestDetailDrawer({
                     type="button"
                     onClick={() => {
                       flushAllDrafts();
-                      void onToggleAllItemsReceived(request, true);
-                      void onChangeStatus(request, 'completed');
+                      const completed = changeRequestStatus(
+                        applyToggleAllItemsReceived(request, true),
+                        'completed'
+                      );
+                      void onUpdateRequest(completed).then(() => {
+                        onNotify?.('Все позиции отмечены, заявка закрыта и перенесена в архив', 'success');
+                      });
                     }}
                     className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E]"
                   >
