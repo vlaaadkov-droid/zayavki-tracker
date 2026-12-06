@@ -58,10 +58,10 @@
 
 /* iOS 27 Liquid Glass surfaces (контрастная светлая тема для любых мониторов) */
 .ios-canvas {
-  background-color: #e6e8ef;
+  background-color: #d1d7e3;
   background-image:
-    radial-gradient(900px 500px at 12% -10%, rgba(0, 98, 204, 0.06), transparent 70%),
-    radial-gradient(700px 420px at 88% 0%, rgba(100, 116, 139, 0.08), transparent 70%);
+    radial-gradient(900px 500px at 12% -10%, rgba(0, 98, 204, 0.08), transparent 70%),
+    radial-gradient(700px 420px at 88% 0%, rgba(71, 85, 105, 0.11), transparent 70%);
 }
 
 .dark .ios-canvas {
@@ -72,7 +72,7 @@
 }
 
 .ios-glass {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(244, 246, 250, 0.90);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
@@ -83,10 +83,10 @@
 
 .ios-card {
   background-color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.16);
   box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.04);
+    0 2px 8px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 .dark .ios-card {
@@ -98,11 +98,11 @@
 }
 
 .ios-sheet {
-  background-color: #f8f9fb;
-  border: 1px solid rgba(15, 23, 42, 0.16);
+  background-color: #e3e7f0;
+  border: 1px solid rgba(15, 23, 42, 0.18);
   box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 24px 60px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .dark .ios-sheet {

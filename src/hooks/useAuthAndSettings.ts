@@ -1,6 +1,11 @@
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMyLoginId, saveMyLoginId, signOut } from '../services/authService';
+import {
+  getEmailSignature,
+  saveEmailSignature,
+  syncEmailSignatureToCloud,
+} from '../services/mailService';
 import { isSupabaseConfigured, supabaseClient } from '../services/supabaseClient';
 import {
   applyCloudSettingsLocally,
@@ -38,7 +43,11 @@ export function useAuthAndSettings({
   const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePreferences>(
     getWorkspacePreferences
   );
+  const [emailSignature, setEmailSignature] = useState<string>(getEmailSignature);
   const [aiKeyVersion, setAiKeyVersion] = useState(0);
+
+  const authUserMetaRef = useRef<Record<string, unknown> | undefined>(undefined);
+  authUserMetaRef.current = authUser?.user_metadata as Record<string, unknown> | undefined;
 
   const onSessionReadyRef = useRef(onSessionReady);
   onSessionReadyRef.current = onSessionReady;
@@ -99,6 +108,7 @@ export function useAuthAndSettings({
     if (!isSupabaseConfigured) return;
     if (!authUserId) {
       setUserLoginId(null);
+      setEmailSignature('');
       onSignedOutResetRef.current();
       return;
     }
@@ -113,6 +123,14 @@ export function useAuthAndSettings({
         if (!cancelled) {
           setTheme(synced.theme);
           setWorkspacePrefs(extractWorkspacePreferences(synced));
+          const metaSig = authUserMetaRef.current?.email_signature;
+          if (typeof metaSig === 'string') {
+            const cleanSig = metaSig.replace(/\r\n/g, '\n').trim();
+            saveEmailSignature(cleanSig);
+            setEmailSignature(cleanSig);
+          } else {
+            setEmailSignature(getEmailSignature());
+          }
           setAiKeyVersion((v) => v + 1);
           setUserLoginId(loginId);
         }
@@ -205,10 +223,35 @@ export function useAuthAndSettings({
     [authUserId, onShowToast]
   );
 
+  const handleSaveEmailSignature = useCallback(
+    async (rawSignature: string) => {
+      const clean = rawSignature.replace(/\r\n/g, '\n').trim();
+      saveEmailSignature(clean);
+      setEmailSignature(clean);
+      if (authUserId) {
+        try {
+          await syncEmailSignatureToCloud(clean);
+        } catch (err) {
+          onShowToast(
+            err instanceof Error ? err.message : 'Ошибка синхронизации подписи с аккаунтом',
+            'error'
+          );
+          return;
+        }
+      }
+      onShowToast(
+        clean ? 'Личная подпись к письмам сохранена' : 'Подпись к письмам очищена',
+        clean ? 'success' : 'info'
+      );
+    },
+    [authUserId, onShowToast]
+  );
+
   const handleSignOut = useCallback(async () => {
     try {
       await signOut();
       setUserLoginId(null);
+      setEmailSignature('');
       setWorkspacePrefs(getWorkspacePreferences());
       onSignedOutResetRef.current();
       setAiKeyVersion((v) => v + 1);
@@ -225,10 +268,12 @@ export function useAuthAndSettings({
     userLoginId,
     isAuthChecking,
     workspacePrefs,
+    emailSignature,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
+    handleSaveEmailSignature,
     handleSaveLoginId,
     handleSignOut,
   };

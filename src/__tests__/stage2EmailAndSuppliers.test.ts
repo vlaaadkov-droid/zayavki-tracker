@@ -20,13 +20,17 @@ vi.mock('../services/pushService', () => ({
 
 import { buildRequestExcelBase64 } from '../services/excelExporter';
 import {
+  appendEmailSignature,
   buildYandexComposeUrl,
+  clearLocalEmailSignature,
   clearLocalYandexMailConfig,
   DEFAULT_YANDEX_MAIL_FUNCTION_URL,
   ensureRequestTagInSubject,
+  getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   logRequestEmail,
+  saveEmailSignature,
   saveYandexMailConfig,
   sendYandexSmtpEmail,
 } from '../services/mailService';
@@ -271,5 +275,38 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     );
     expect(logRes?.id).toBe('log-1');
     expect(mockTriggerPush).toHaveBeenCalledWith('notif-mail-1');
+  });
+
+  it('stores, clears and idempotently appends per-user email signatures', async () => {
+    const sampleSig = [
+      '--',
+      'С уважением,',
+      'Инженер КИПиА',
+      'ООО"АГРОФИРМА"ЛИПЕЦК"',
+      'Ковешников Владислав Викторович',
+      'Моб. телефон +79066859011',
+    ].join('\n');
+
+    expect(getEmailSignature()).toBe('');
+    saveEmailSignature(sampleSig);
+    expect(getEmailSignature()).toBe(sampleSig);
+
+    const baseText = 'Добрый день! Прошу согласовать счёт № Т-101.';
+    const signed = appendEmailSignature(baseText, sampleSig);
+    expect(signed).toBe(`${baseText}\n\n${sampleSig}`);
+    // Идемпотентность: повторное добавление не дублирует подпись
+    expect(appendEmailSignature(signed, sampleSig)).toBe(signed);
+
+    // Если подпись без '--', разделитель '--' добавляется автоматически
+    const noDashSig = 'С уважением,\nСнабженец';
+    expect(appendEmailSignature(baseText, noDashSig)).toBe(`${baseText}\n\n--\n${noDashSig}`);
+    expect(appendEmailSignature(baseText, '')).toBe(baseText);
+
+    clearLocalEmailSignature();
+    expect(getEmailSignature()).toBe('');
+
+    saveEmailSignature(sampleSig);
+    await clearCrossUserBrowserState();
+    expect(getEmailSignature()).toBe('');
   });
 });

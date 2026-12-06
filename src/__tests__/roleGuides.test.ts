@@ -7,6 +7,7 @@ import {
 import type { ProcurementRequest, RequestStatus } from '../types/procurement';
 import {
   canDeleteRequest,
+  getBuyerAssignmentPermissions,
   getNextActionForRequest,
   getRoleOnboardingConfig,
 } from '../utils/roleGuides';
@@ -225,5 +226,67 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
     expect(completed.status).toBe('completed');
     expect(completed.items.every((i) => i.received && i.receivedQuantity === i.quantity)).toBe(true);
     expect(completed.statusHistory.some((h) => h.status === 'completed')).toBe(true);
+  });
+
+  it('prevents buyers from reassigning already assigned requests while keeping admin/director control', () => {
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'buyer',
+        assignedBuyerId: 'user-buyer',
+        currentUserId: 'user-buyer',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: false, canClaimUnassigned: false });
+
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'buyer',
+        assignedBuyerId: 'user-other-buyer',
+        currentUserId: 'user-buyer',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: false, canClaimUnassigned: false });
+
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'buyer',
+        assignedBuyerId: null,
+        currentUserId: 'user-buyer',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: false, canClaimUnassigned: true });
+
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'admin',
+        assignedBuyerId: 'user-buyer',
+        currentUserId: 'user-admin',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: true, canClaimUnassigned: false });
+
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'director',
+        assignedBuyerId: 'user-buyer',
+        currentUserId: 'user-dir',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: true, canClaimUnassigned: false });
+
+    expect(
+      getBuyerAssignmentPermissions({
+        isInOrganization: true,
+        role: 'initiator',
+        assignedBuyerId: null,
+        currentUserId: 'user-init',
+        hasAssignHandler: true,
+      })
+    ).toEqual({ canSelectAnyBuyer: false, canClaimUnassigned: false });
   });
 });

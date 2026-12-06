@@ -10,6 +10,7 @@ import { getCurrentAccessToken, supabaseClient } from './supabaseClient';
 export const YANDEX_MAIL_ADDRESS_KEY = 'procurement_ymail_addr_v1';
 export const YANDEX_MAIL_PASSWORD_KEY = 'procurement_ymail_pass_v1';
 export const YANDEX_MAIL_FN_URL_KEY = 'procurement_ymail_fn_v1';
+export const EMAIL_SIGNATURE_KEY = 'procurement_email_signature_v1';
 export const DEFAULT_YANDEX_MAIL_FUNCTION_URL =
   'https://functions.yandexcloud.net/d4en24eh5fshvhttlvdg';
 
@@ -77,6 +78,77 @@ export function clearLocalYandexMailConfig(): void {
   } catch {
     // ignore
   }
+}
+
+export function getEmailSignature(): string {
+  const storage = getStorage();
+  if (!storage) return '';
+  try {
+    return (storage.getItem(EMAIL_SIGNATURE_KEY) ?? '').replace(/\r\n/g, '\n').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function saveEmailSignature(signature: string): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    const clean = signature.replace(/\r\n/g, '\n').trim();
+    if (clean) {
+      storage.setItem(EMAIL_SIGNATURE_KEY, clean);
+    } else {
+      storage.removeItem(EMAIL_SIGNATURE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function clearLocalEmailSignature(): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(EMAIL_SIGNATURE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncEmailSignatureToCloud(
+  signature: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const clean = signature.replace(/\r\n/g, '\n').trim();
+  const { data: sessionData } = await client.auth.getSession();
+  if (!sessionData.session) return;
+  const { error } = await client.auth.updateUser({
+    data: { email_signature: clean },
+  });
+  if (error) {
+    throw new Error(`Сохранение подписи: ${error.message}`);
+  }
+}
+
+export function appendEmailSignature(body: string, signature: string): string {
+  const normalizedBody = body.replace(/\r\n/g, '\n');
+  const cleanBody = normalizedBody.trimEnd();
+  const cleanSig = signature.replace(/\r\n/g, '\n').trim();
+
+  if (!cleanSig) return normalizedBody;
+  if (!cleanBody) return cleanSig;
+  if (cleanBody.endsWith(cleanSig)) return normalizedBody;
+
+  const trimmedSigNoDash = cleanSig.replace(/^--\s*\n?/, '').trim();
+  if (trimmedSigNoDash && cleanBody.endsWith(trimmedSigNoDash)) {
+    return normalizedBody;
+  }
+
+  if (cleanSig.startsWith('--')) {
+    return `${cleanBody}\n\n${cleanSig}`;
+  }
+  return `${cleanBody}\n\n--\n${cleanSig}`;
 }
 
 export function hasYandexMailAutoConfig(config: YandexMailConfig = getYandexMailConfig()): boolean {

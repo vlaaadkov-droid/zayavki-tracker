@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { applyToggleAllItemsReceived } from '../services/storageService';
-import type { ProcurementRequest } from '../types/procurement';
+import type {
+  OrganizationMember,
+  OrganizationSupplier,
+  ProcurementRequest,
+} from '../types/procurement';
 import {
+  buildEmailBodyWithContacts,
   buildSmartNudgeText,
   EMAIL_TEMPLATES,
+  formatRussianGreetingFromFullName,
   getDefaultRecipientForStatus,
   getDefaultTemplateIdForRequest,
+  replaceLeadingSalutation,
+  resolveGreetingForOrgRecipients,
 } from '../utils/templates';
 import { buildTelegramDigestMessage } from '../utils/telegramDigest';
 import { DEFAULT_WORKSPACE_PREFERENCES } from '../utils/workspacePrefs';
@@ -186,5 +194,129 @@ describe('applyToggleAllItemsReceived & email templates', () => {
     expect(digest).not.toBeNull();
     expect(digest).toContain('Утренний дайджест закупок');
     expect(digest).toContain('REQ-2026-007');
+  });
+
+  it('корректно выделяет русское обращение из ФИО и определяет приветствие по адресатам компании', () => {
+    expect(formatRussianGreetingFromFullName('Ковешников Владислав Викторович')).toBe(
+      'Владислав Викторович'
+    );
+    expect(formatRussianGreetingFromFullName('Аничкин Сергей Александрович')).toBe(
+      'Сергей Александрович'
+    );
+    expect(formatRussianGreetingFromFullName('Сергей Александрович')).toBe(
+      'Сергей Александрович'
+    );
+    expect(formatRussianGreetingFromFullName('Иванов Антон')).toBe('Антон');
+    expect(formatRussianGreetingFromFullName('Антон')).toBe('Антон');
+    expect(formatRussianGreetingFromFullName('vladkv')).toBe('');
+    expect(formatRussianGreetingFromFullName('@vladkv')).toBe('');
+
+    const members: OrganizationMember[] = [
+      {
+        orgId: 'org-1',
+        userId: 'u-admin',
+        role: 'admin',
+        fullName: 'Владислав Викторович',
+        position: 'Инженер КИПиА',
+        email: 'engineer_kipia@agrolip.ru',
+        isActive: true,
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+      {
+        orgId: 'org-1',
+        userId: 'u-dir',
+        role: 'director',
+        fullName: 'Аничкин Сергей Александрович',
+        position: 'Руководитель',
+        email: 'director@agrolip.ru',
+        isActive: true,
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+      {
+        orgId: 'org-1',
+        userId: 'u-buyer',
+        role: 'buyer',
+        fullName: 'vladkv',
+        position: 'Снабженец',
+        email: 'redveks@yandex.ru',
+        isActive: true,
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ];
+    const suppliers: OrganizationSupplier[] = [
+      {
+        id: 'sup-1',
+        orgId: 'org-1',
+        name: 'Агромакс',
+        contactName: 'Иванов Иван Петрович',
+        email: 'sales@agromax.ru',
+        phone: '',
+        notes: '',
+        createdAt: '2026-12-01T00:00:00Z',
+      },
+    ];
+
+    expect(
+      resolveGreetingForOrgRecipients({
+        toEmails: ['engineer_kipia@agrolip.ru'],
+        orgMembers: members,
+        orgSuppliers: suppliers,
+        recipientGroup: 'director',
+      })
+    ).toBe('Владислав Викторович');
+
+    expect(
+      resolveGreetingForOrgRecipients({
+        toEmails: ['director@agrolip.ru'],
+        orgMembers: members,
+        orgSuppliers: suppliers,
+        recipientGroup: 'director',
+      })
+    ).toBe('Сергей Александрович');
+
+    expect(
+      resolveGreetingForOrgRecipients({
+        toEmails: ['redveks@yandex.ru'],
+        orgMembers: members,
+        orgSuppliers: suppliers,
+        recipientGroup: 'anton',
+      })
+    ).toBe('');
+
+    expect(
+      resolveGreetingForOrgRecipients({
+        toEmails: ['engineer_kipia@agrolip.ru', 'director@agrolip.ru'],
+        orgMembers: members,
+        orgSuppliers: suppliers,
+        recipientGroup: 'director',
+      })
+    ).toBe('Коллеги');
+
+    expect(
+      resolveGreetingForOrgRecipients({
+        toEmails: ['sales@agromax.ru'],
+        orgMembers: members,
+        orgSuppliers: suppliers,
+        recipientGroup: 'anton',
+      })
+    ).toBe('Иван Петрович');
+
+    const approvalTpl = EMAIL_TEMPLATES.find((t) => t.id === 'director_approval')!;
+    const bodyForAdmin = buildEmailBodyWithContacts(approvalTpl, BASE_REQUEST, {
+      greetingOverride: 'Владислав Викторович',
+    });
+    expect(bodyForAdmin).toMatch(/^Владислав Викторович, добрый день!/);
+    expect(bodyForAdmin).not.toContain('Антон');
+
+    const neutralBody = buildEmailBodyWithContacts(approvalTpl, BASE_REQUEST, {
+      greetingOverride: '',
+    });
+    expect(neutralBody).toMatch(/^Добрый день!/);
+    expect(neutralBody).not.toContain('Антон');
+
+    expect(replaceLeadingSalutation(bodyForAdmin, 'Сергей Александрович')).toMatch(
+      /^Сергей Александрович, добрый день!/
+    );
+    expect(replaceLeadingSalutation(bodyForAdmin, '')).toMatch(/^Добрый день!/);
   });
 });

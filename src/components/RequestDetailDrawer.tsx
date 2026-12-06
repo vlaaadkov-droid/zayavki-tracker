@@ -23,7 +23,11 @@ import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
-import { canDeleteRequest, getNextActionForRequest } from '../utils/roleGuides';
+import {
+  canDeleteRequest,
+  getBuyerAssignmentPermissions,
+  getNextActionForRequest,
+} from '../utils/roleGuides';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import {
   applyToggleAllItemsReceived,
@@ -267,12 +271,19 @@ export function RequestDetailDrawer({
   const contactsWithEmail = allContacts.filter((c) => Boolean(c.email?.trim()));
 
   const activeOrgSites = orgSites.filter((s) => !s.isArchived);
-  const buyerMembers = orgMembers.filter(
-    (m) => m.isActive && (m.role === 'buyer' || m.role === 'admin')
-  );
-  const canTakeInWork =
-    Boolean(organization && request?.orgId && onAssignBuyer && currentUserId) &&
-    (currentUserRole === 'buyer' || currentUserRole === 'admin');
+  const buyerMembers = orgMembers
+    .filter((m) => m.isActive && (m.role === 'buyer' || m.role === 'admin'))
+    .sort((a, b) => {
+      if (a.role === b.role) return 0;
+      return a.role === 'buyer' ? -1 : 1;
+    });
+  const buyerPerms = getBuyerAssignmentPermissions({
+    isInOrganization: Boolean(organization && request?.orgId),
+    role: currentUserRole,
+    assignedBuyerId: request?.assignedBuyerId,
+    currentUserId,
+    hasAssignHandler: Boolean(onAssignBuyer),
+  });
 
   const getPreferredApproverTarget = (mode: ApprovalTargetType): string => {
     const list = getContactsList(workspacePrefs);
@@ -1006,7 +1017,7 @@ export function RequestDetailDrawer({
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    {canTakeInWork ? (
+                    {buyerPerms.canSelectAnyBuyer ? (
                       <CustomSelect<string>
                         variant="field"
                         value={request.assignedBuyerId || 'none'}
@@ -1028,13 +1039,16 @@ export function RequestDetailDrawer({
                         }}
                         options={[
                           { value: 'none', label: 'Не назначен (очередь)' },
-                          ...buyerMembers.map((m) => ({
-                            value: m.userId,
-                            label:
+                          ...buyerMembers.map((m) => {
+                            const baseName =
                               m.fullName ||
                               (m.loginId ? `@${m.loginId}` : m.email) ||
-                              'Снабженец',
-                          })),
+                              'Снабженец';
+                            return {
+                              value: m.userId,
+                              label: m.role === 'admin' ? `${baseName} (Админ)` : baseName,
+                            };
+                          }),
                         ]}
                       />
                     ) : (
@@ -1044,27 +1058,25 @@ export function RequestDetailDrawer({
                     )}
                   </div>
 
-                  {canTakeInWork &&
-                    request.assignedBuyerId !== currentUserId &&
-                    currentUserId && (
-                      <button
-                        type="button"
-                        disabled={isAssigningBuyer}
-                        onClick={async () => {
-                          if (!onAssignBuyer) return;
-                          const owner = request.ownerId || currentUserId;
-                          setIsAssigningBuyer(true);
-                          try {
-                            await onAssignBuyer(owner, request.id, currentUserId);
-                          } finally {
-                            setIsAssigningBuyer(false);
-                          }
-                        }}
-                        className={`${PRIMARY_BLUE_PILL_CLASS} h-[34px] shrink-0`}
-                      >
-                        Взять себе
-                      </button>
-                    )}
+                  {buyerPerms.canClaimUnassigned && currentUserId && (
+                    <button
+                      type="button"
+                      disabled={isAssigningBuyer}
+                      onClick={async () => {
+                        if (!onAssignBuyer) return;
+                        const owner = request.ownerId || currentUserId;
+                        setIsAssigningBuyer(true);
+                        try {
+                          await onAssignBuyer(owner, request.id, currentUserId);
+                        } finally {
+                          setIsAssigningBuyer(false);
+                        }
+                      }}
+                      className={`${PRIMARY_BLUE_PILL_CLASS} h-[34px] shrink-0`}
+                    >
+                      Взять себе
+                    </button>
+                  )}
                 </div>
               </div>
             )}

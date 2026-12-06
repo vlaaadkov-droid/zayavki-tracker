@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Check,
   ChevronDown,
   Copy,
   ExternalLink,
@@ -7,6 +8,8 @@ import {
   Loader2,
   Mail,
   Paperclip,
+  Pencil,
+  Plus,
   RotateCcw,
   Send,
   Settings,
@@ -15,7 +18,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ORG_ROLE_META } from '../constants/organization';
 import { CustomSelect } from './CustomSelect';
 import {
@@ -24,8 +27,10 @@ import {
 } from '../services/aiEmailService';
 import { downloadStorageFileAsBase64 } from '../services/invoiceFileStore';
 import {
+  appendEmailSignature,
   buildYandexComposeUrl,
   ensureRequestTagInSubject,
+  getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   logRequestEmail,
@@ -37,6 +42,7 @@ import type {
   EmailContact,
   OrganizationMember,
   OrganizationSupplier,
+  OrgRole,
   ProcurementRequest,
   WorkspacePreferences,
 } from '../types/procurement';
@@ -54,6 +60,8 @@ import {
   EMAIL_TEMPLATES,
   getDefaultRecipientForStatus,
   getDefaultTemplateIdForRequest,
+  replaceLeadingSalutation,
+  resolveGreetingForOrgRecipients,
   type EmailRecipient,
 } from '../utils/templates';
 
@@ -70,6 +78,9 @@ interface EmailTemplatesModalProps {
   orgSuppliers?: OrganizationSupplier[];
   currentUserId?: string | null;
   currentUserEmail?: string | null;
+  currentUserRole?: OrgRole | null;
+  emailSignature?: string;
+  onSaveEmailSignature?: (signature: string) => Promise<void>;
   onAddSupplier?: (params: {
     name: string;
     email?: string;
@@ -92,6 +103,23 @@ function rolePresetToRecipient(role: ContactRolePreset): EmailRecipient {
   return 'other';
 }
 
+const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmailToken(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+function splitEmailTokens(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[,;\s\n]+/)
+        .map(normalizeEmailToken)
+        .filter((e) => VALID_EMAIL_RE.test(e))
+    )
+  );
+}
+
 export function EmailTemplatesModal({
   request,
   isOpen,
@@ -105,6 +133,9 @@ export function EmailTemplatesModal({
   orgSuppliers = [],
   currentUserId = null,
   currentUserEmail = null,
+  currentUserRole = null,
+  emailSignature,
+  onSaveEmailSignature,
   onAddSupplier,
   onEmailLogged,
   onExportExcel,
@@ -122,13 +153,24 @@ export function EmailTemplatesModal({
   const [customInstruction, setCustomInstruction] = useState('');
   const [previousBody, setPreviousBody] = useState<string | null>(null);
 
-  const [toEmailsInput, setToEmailsInput] = useState('');
-  const [ccEmailsInput, setCcEmailsInput] = useState('');
+  const [toEmails, setToEmails] = useState<string[]>([]);
+  const [ccEmails, setCcEmails] = useState<string[]>([]);
+  const [toDraftInput, setToDraftInput] = useState('');
+  const [ccDraftInput, setCcDraftInput] = useState('');
+  const [recipientInputError, setRecipientInputError] = useState<string | null>(null);
+
   const [includeRequestTag, setIncludeRequestTag] = useState(true);
   const [attachExcel, setAttachExcel] = useState(true);
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [isSendingSmtp, setIsSendingSmtp] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+
+  const [includeSignature, setIncludeSignature] = useState(() =>
+    Boolean((emailSignature ?? getEmailSignature()).trim())
+  );
+  const [isEditingSignature, setIsEditingSignature] = useState(false);
+  const [signatureDraft, setSignatureDraft] = useState(() => emailSignature ?? getEmailSignature());
+  const [isSavingSignature, setIsSavingSignature] = useState(false);
 
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
   const [newSupName, setNewSupName] = useState('');
@@ -148,13 +190,65 @@ export function EmailTemplatesModal({
   const [aiError, setAiError] = useState<string | null>(null);
   const [showAiSection, setShowAiSection] = useState(false);
 
+  const isBodyManuallyEditedRef = useRef(false);
   const isImproving = activeImproveMode !== null;
+
+  const resolveOrgDefaultsForScenario = (
+    targetReq: ProcurementRequest,
+    rec: EmailRecipient
+  ): { to: string[]; cc: string[] } => {
+    const activeMembers = orgMembers.filter((m) => m.isActive && Boolean(m.email));
+    const directorMember =
+      activeMembers.find((m) => m.userId !== currentUserId && m.role === 'director') ??
+      activeMembers.find((m) => m.userId !== currentUserId && m.role === 'admin') ??
+      orgMembers.find((m) => m.isActive && m.role === 'director' && Boolean(m.email));
+
+    const assignedBuyer = targetReq.assignedBuyerId
+      ? activeMembers.find(
+          (m) => m.userId === targetReq.assignedBuyerId && m.userId !== currentUserId
+        )
+      : undefined;
+    const buyerMember =
+      assignedBuyer ??
+      activeMembers.find((m) => m.userId !== currentUserId && m.role === 'buyer') ??
+      orgMembers.find((m) => m.isActive && m.role === 'buyer' && Boolean(m.email));
+
+    const dirEmail = normalizeEmailToken(directorMember?.email ?? '');
+    const buyerEmail = normalizeEmailToken(buyerMember?.email ?? '');
+
+    if (rec === 'director') {
+      return {
+        to: dirEmail ? [dirEmail] : [],
+        cc: [],
+      };
+    }
+    if (rec === 'anton') {
+      return {
+        to: buyerEmail ? [buyerEmail] : [],
+        cc: dirEmail && dirEmail !== buyerEmail ? [dirEmail] : [],
+      };
+    }
+    return { to: [], cc: [] };
+  };
 
   useEffect(() => {
     if (!isOpen || !request) return;
     const list = getContactsList(prefs);
-    const defaultRec = getDefaultRecipientForStatus(request.status);
-    const defaultTplId = getDefaultTemplateIdForRequest(request, prefs);
+    const hasInvoices = (request.invoices?.length ?? 0) > 0;
+    const shouldBuyerSendForApproval =
+      Boolean(request.orgId) &&
+      currentUserRole === 'buyer' &&
+      hasInvoices &&
+      request.status !== 'completed' &&
+      request.status !== 'rejected';
+
+    const defaultRec: EmailRecipient = shouldBuyerSendForApproval
+      ? 'director'
+      : getDefaultRecipientForStatus(request.status);
+    const defaultTplId =
+      shouldBuyerSendForApproval && request.status !== 'waiting_approval'
+        ? 'director_approval'
+        : getDefaultTemplateIdForRequest(request, prefs);
     const tpl =
       EMAIL_TEMPLATES.find((t) => t.id === defaultTplId) ??
       EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
@@ -169,18 +263,56 @@ export function EmailTemplatesModal({
           list.find((c) => c.rolePreset === 'supply') ??
           list[0];
 
+    isBodyManuallyEditedRef.current = false;
     setPrimaryContactId(defaultPrimary?.id ?? '');
     setAdditionalContactIds([]);
     setRecipient(tpl.recipient);
     setSelectedId(tpl.id);
     setSubject(tpl.buildSubject(request));
+
+    let nextTo: string[] = [];
+    let nextCc: string[] = [];
+    let orgGreeting: string | undefined;
+
+    if (request.orgId) {
+      const defaults = resolveOrgDefaultsForScenario(request, tpl.recipient);
+      nextTo = defaults.to;
+      nextCc = defaults.cc;
+      orgGreeting = resolveGreetingForOrgRecipients({
+        toEmails: nextTo,
+        orgMembers,
+        orgSuppliers,
+        recipientGroup: tpl.recipient,
+        currentUserId,
+      });
+    } else {
+      const toSingle = normalizeEmailToken(defaultPrimary?.email ?? '');
+      nextTo = toSingle ? [toSingle] : [];
+      const directorFallback = list.find((c) => c.rolePreset === 'director' && Boolean(c.email));
+      const ccSingle = normalizeEmailToken(directorFallback?.email ?? '');
+      nextCc = defaultRec === 'director' || !ccSingle || ccSingle === toSingle ? [] : [ccSingle];
+    }
+
+    setToEmails(nextTo);
+    setCcEmails(nextCc);
+    setToDraftInput('');
+    setCcDraftInput('');
+    setRecipientInputError(null);
+
     setBody(
       buildEmailBodyWithContacts(tpl, request, {
         primaryContact: defaultPrimary,
         additionalContacts: [],
         prefs,
+        ...(request.orgId ? { greetingOverride: orgGreeting ?? '' } : {}),
       })
     );
+
+    const activeSig = (emailSignature ?? getEmailSignature()).trim();
+    setSignatureDraft(activeSig);
+    setIncludeSignature(Boolean(activeSig));
+    setIsEditingSignature(false);
+
     setIsAddContactOpen(false);
     setContactFormError(null);
     setCustomInstruction('');
@@ -193,47 +325,10 @@ export function EmailTemplatesModal({
     setNewSupEmail('');
     setNewSupContact('');
 
-    // Автозаполнение Кому (снабженец) и Копия (руководитель) при работе в компании
-    if (request.orgId && orgMembers.length > 0) {
-      const assignedBuyer = request.assignedBuyerId
-        ? orgMembers.find((m) => m.userId === request.assignedBuyerId && m.email)
-        : undefined;
-      const defaultBuyer =
-        assignedBuyer ??
-        orgMembers.find((m) => m.isActive && m.role === 'buyer' && Boolean(m.email)) ??
-        list.find((c) => c.rolePreset === 'supply' && Boolean(c.email));
-      const directorMember =
-        orgMembers.find(
-          (m) =>
-            m.isActive &&
-            m.userId !== currentUserId &&
-            m.role === 'director' &&
-            Boolean(m.email)
-        ) ?? list.find((c) => c.rolePreset === 'director' && Boolean(c.email));
-
-      const toEmail =
-        defaultRec === 'director'
-          ? (directorMember?.email ?? '')
-          : (defaultBuyer?.email ?? '');
-      const ccEmail =
-        defaultRec === 'director'
-          ? ''
-          : (directorMember?.email ?? '');
-
-      setToEmailsInput(toEmail.trim().toLowerCase());
-      setCcEmailsInput(ccEmail.trim().toLowerCase());
-    } else {
-      setToEmailsInput(defaultPrimary?.email?.trim().toLowerCase() ?? '');
-      const directorFallback = list.find((c) => c.rolePreset === 'director' && Boolean(c.email));
-      setCcEmailsInput(
-        defaultRec === 'director' ? '' : (directorFallback?.email?.trim().toLowerCase() ?? '')
-      );
-    }
-
     setIncludeRequestTag(true);
     setAttachExcel(true);
     setSelectedInvoiceIds(
-      request.status === 'waiting_approval' || defaultRec === 'director'
+      request.status === 'waiting_approval' || tpl.recipient === 'director'
         ? (request.invoices ?? []).map((inv) => inv.id)
         : []
     );
@@ -260,37 +355,137 @@ export function EmailTemplatesModal({
   const yandexMailConfig = getYandexMailConfig();
   const hasMailAutoReady = hasYandexMailAutoConfig(yandexMailConfig);
   const requestInvoices = request.invoices ?? [];
-
-  const parseEmailList = (raw: string): string[] =>
-    Array.from(
-      new Set(
-        raw
-          .split(/[,;\s\n]+/)
-          .map((s) => s.trim().toLowerCase())
-          .filter((s) => s.includes('@'))
-      )
-    );
-
-  const toggleEmailInField = (
-    currentRaw: string,
-    setter: (next: string) => void,
-    targetEmail: string
-  ) => {
-    const clean = targetEmail.trim().toLowerCase();
-    if (!clean) return;
-    const list = parseEmailList(currentRaw);
-    const next = list.includes(clean)
-      ? list.filter((e) => e !== clean)
-      : [...list, clean];
-    setter(next.join(', '));
-  };
-
+  const effectiveSignature = (emailSignature ?? getEmailSignature()).trim();
   const finalSubject = includeRequestTag
     ? ensureRequestTagInSubject(subject, request.id)
     : subject.trim();
 
-  const toEmailsList = parseEmailList(toEmailsInput);
-  const ccEmailsList = parseEmailList(ccEmailsInput);
+  const buildDraftFor = (
+    tpl: (typeof EMAIL_TEMPLATES)[number],
+    nextPrimary: EmailContact | undefined,
+    nextAdditional: EmailContact[],
+    nextPrefs: WorkspacePreferences,
+    nextToEmails: string[],
+    nextRecipientGroup: EmailRecipient
+  ) => {
+    const orgGreeting = request.orgId
+      ? resolveGreetingForOrgRecipients({
+          toEmails: nextToEmails,
+          orgMembers,
+          orgSuppliers,
+          recipientGroup: nextRecipientGroup,
+          currentUserId,
+        })
+      : undefined;
+
+    return buildEmailBodyWithContacts(tpl, request, {
+      primaryContact: nextPrimary,
+      additionalContacts: nextAdditional,
+      prefs: nextPrefs,
+      ...(request.orgId ? { greetingOverride: orgGreeting ?? '' } : {}),
+    });
+  };
+
+  const syncGreetingOnToChange = (nextTo: string[]) => {
+    if (!request.orgId) return;
+    const nextGreeting = resolveGreetingForOrgRecipients({
+      toEmails: nextTo,
+      orgMembers,
+      orgSuppliers,
+      recipientGroup: recipient,
+      currentUserId,
+    });
+    if (!isBodyManuallyEditedRef.current && currentTemplate) {
+      setBody(
+        buildEmailBodyWithContacts(currentTemplate, request, {
+          primaryContact,
+          additionalContacts,
+          prefs,
+          greetingOverride: nextGreeting,
+        })
+      );
+      setPreviousBody(null);
+    } else {
+      setBody((prev) => replaceLeadingSalutation(prev, nextGreeting));
+    }
+  };
+
+  const updateToEmails = (updater: (prev: string[]) => string[]) => {
+    const next = Array.from(new Set(updater(toEmails).map(normalizeEmailToken).filter(Boolean)));
+    setToEmails(next);
+    setRecipientInputError(null);
+    syncGreetingOnToChange(next);
+  };
+
+  const updateCcEmails = (updater: (prev: string[]) => string[]) => {
+    const next = Array.from(new Set(updater(ccEmails).map(normalizeEmailToken).filter(Boolean)));
+    setCcEmails(next);
+    setRecipientInputError(null);
+  };
+
+  const commitEmailDraft = (
+    target: 'to' | 'cc',
+    rawDraft: string,
+    clearDraft: () => void
+  ): boolean => {
+    const trimmed = rawDraft.trim();
+    if (!trimmed) return true;
+    const valid = splitEmailTokens(trimmed);
+    if (valid.length === 0) {
+      setRecipientInputError('Введите корректный e-mail (например: name@company.ru)');
+      return false;
+    }
+    if (target === 'to') {
+      updateToEmails((prev) => [...prev, ...valid]);
+    } else {
+      updateCcEmails((prev) => [...prev, ...valid]);
+    }
+    clearDraft();
+    setRecipientInputError(null);
+    return true;
+  };
+
+  const toggleEmailInTarget = (target: 'to' | 'cc', rawEmail: string) => {
+    const clean = normalizeEmailToken(rawEmail);
+    if (!clean) return;
+    if (target === 'to') {
+      updateToEmails((prev) =>
+        prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
+      );
+    } else {
+      updateCcEmails((prev) =>
+        prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
+      );
+    }
+  };
+
+  const resolveRecipientChipLabel = (email: string): string => {
+    const member = orgMembers.find(
+      (m) => m.isActive && normalizeEmailToken(m.email ?? '') === email
+    );
+    if (member) {
+      const name = member.fullName || (member.loginId ? `@${member.loginId}` : '');
+      return name ? `${name} · ${email}` : email;
+    }
+    const supplier = orgSuppliers.find((s) => normalizeEmailToken(s.email) === email);
+    if (supplier) {
+      return `${supplier.name} · ${email}`;
+    }
+    return email;
+  };
+
+  const collectFinalBody = () =>
+    includeSignature && effectiveSignature
+      ? appendEmailSignature(body, effectiveSignature)
+      : body;
+
+  const collectMergedSendLists = (): { finalTo: string[]; finalCc: string[] } => {
+    const extraTo = splitEmailTokens(toDraftInput);
+    const extraCc = splitEmailTokens(ccDraftInput);
+    const finalTo = Array.from(new Set([...toEmails, ...extraTo]));
+    const finalCc = Array.from(new Set([...ccEmails, ...extraCc]));
+    return { finalTo, finalCc };
+  };
 
   const collectAttachmentNames = (): string[] => {
     const names: string[] = [];
@@ -313,10 +508,25 @@ export function EmailTemplatesModal({
       onOpenMailSettings?.();
       return;
     }
-    if (toEmailsList.length === 0) {
+    const { finalTo, finalCc } = collectMergedSendLists();
+    if (toDraftInput.trim() && splitEmailTokens(toDraftInput).length === 0) {
+      setRecipientInputError('Проверьте адрес в поле «Кому» перед отправкой');
+      return;
+    }
+    if (ccDraftInput.trim() && splitEmailTokens(ccDraftInput).length === 0) {
+      setRecipientInputError('Проверьте адрес в поле «Копия» перед отправкой');
+      return;
+    }
+    if (finalTo.length === 0) {
       setSendError('Укажите хотя бы один e-mail получателя в поле «Кому»');
       return;
     }
+
+    setToEmails(finalTo);
+    setCcEmails(finalCc);
+    setToDraftInput('');
+    setCcDraftInput('');
+    const composedBody = collectFinalBody();
 
     setIsSendingSmtp(true);
     try {
@@ -355,10 +565,10 @@ export function EmailTemplatesModal({
 
       const senderMember = orgMembers.find((m) => m.userId === currentUserId);
       await sendYandexSmtpEmail({
-        to: toEmailsList,
-        cc: ccEmailsList,
+        to: finalTo,
+        cc: finalCc,
         subject: finalSubject,
-        text: body,
+        text: composedBody,
         senderName: senderMember?.fullName || '',
         attachments,
         config: yandexMailConfig,
@@ -369,10 +579,10 @@ export function EmailTemplatesModal({
         await logRequestEmail({
           requestOwnerId: ownerId,
           requestId: request.id,
-          toEmails: toEmailsList,
-          ccEmails: ccEmailsList,
+          toEmails: finalTo,
+          ccEmails: finalCc,
           subject: finalSubject,
-          body,
+          body: composedBody,
           attachments: attachments.map((a) => a.filename),
           deliveryMode: 'smtp_auto',
           senderEmail: yandexMailConfig.address || currentUserEmail || '',
@@ -381,7 +591,7 @@ export function EmailTemplatesModal({
       }
 
       onNotify?.(
-        `Письмо отправлено через Яндекс.Почту (${toEmailsList.join(', ')})`,
+        `Письмо отправлено через Яндекс.Почту (${finalTo.join(', ')})`,
         'success'
       );
       onClose();
@@ -393,11 +603,13 @@ export function EmailTemplatesModal({
   };
 
   const handleOpenInYandexCompose = () => {
+    const { finalTo, finalCc } = collectMergedSendLists();
+    const composedBody = collectFinalBody();
     const composeUrl = buildYandexComposeUrl({
-      to: toEmailsList,
-      cc: ccEmailsList,
+      to: finalTo,
+      cc: finalCc,
       subject: finalSubject,
-      body,
+      body: composedBody,
     });
     window.open(composeUrl, '_blank', 'noopener,noreferrer');
 
@@ -406,10 +618,10 @@ export function EmailTemplatesModal({
       void logRequestEmail({
         requestOwnerId: ownerId,
         requestId: request.id,
-        toEmails: toEmailsList,
-        ccEmails: ccEmailsList,
+        toEmails: finalTo,
+        ccEmails: finalCc,
         subject: finalSubject,
-        body,
+        body: composedBody,
         attachments: collectAttachmentNames(),
         deliveryMode: 'yandex_compose',
         senderEmail: yandexMailConfig.address || currentUserEmail || '',
@@ -424,16 +636,13 @@ export function EmailTemplatesModal({
     tpl: (typeof EMAIL_TEMPLATES)[number],
     nextPrimary: EmailContact | undefined,
     nextAdditional: EmailContact[],
-    nextPrefs = prefs
+    nextPrefs = prefs,
+    nextToEmails = toEmails,
+    nextRec = recipient
   ) => {
+    isBodyManuallyEditedRef.current = false;
     setSubject(tpl.buildSubject(request));
-    setBody(
-      buildEmailBodyWithContacts(tpl, request, {
-        primaryContact: nextPrimary,
-        additionalContacts: nextAdditional,
-        prefs: nextPrefs,
-      })
-    );
+    setBody(buildDraftFor(tpl, nextPrimary, nextAdditional, nextPrefs, nextToEmails, nextRec));
     setPreviousBody(null);
     setAiError(null);
   };
@@ -441,9 +650,68 @@ export function EmailTemplatesModal({
   const handleSelectRecipient = (nextRec: EmailRecipient) => {
     setRecipient(nextRec);
     const first = EMAIL_TEMPLATES.find((t) => t.recipient === nextRec);
+    let nextPrimary = primaryContact;
+    let nextTo = toEmails;
+
+    if (request.orgId) {
+      if (nextRec === 'director') {
+        if (selectedInvoiceIds.length === 0 && requestInvoices.length > 0) {
+          setSelectedInvoiceIds(requestInvoices.map((inv) => inv.id));
+        }
+        const onlyBuyersInTo =
+          toEmails.length > 0 &&
+          toEmails.every((mail) => {
+            const member = orgMembers.find(
+              (m) => m.isActive && normalizeEmailToken(m.email ?? '') === mail
+            );
+            return member?.role === 'buyer';
+          });
+        if (toEmails.length === 0 || onlyBuyersInTo) {
+          const def = resolveOrgDefaultsForScenario(request, 'director');
+          if (def.to.length > 0) {
+            nextTo = def.to;
+            setToEmails(def.to);
+            setCcEmails((prev) => prev.filter((mail) => !def.to.includes(mail)));
+          }
+        }
+      } else if (nextRec === 'anton') {
+        const onlyDirectorInTo =
+          toEmails.length > 0 &&
+          toEmails.every((mail) => {
+            const member = orgMembers.find(
+              (m) => m.isActive && normalizeEmailToken(m.email ?? '') === mail
+            );
+            return member?.role === 'director';
+          });
+        if (toEmails.length === 0 || onlyDirectorInTo) {
+          const def = resolveOrgDefaultsForScenario(request, 'anton');
+          if (def.to.length > 0) {
+            nextTo = def.to;
+            setToEmails(def.to);
+            if (def.cc.length > 0) {
+              setCcEmails((prev) => Array.from(new Set([...prev, ...def.cc])));
+            }
+          }
+        }
+      }
+    } else {
+      const matchedContact =
+        nextRec === 'director'
+          ? findContactById(contacts, prefs.directorContactId) ??
+            contacts.find((c) => c.rolePreset === 'director')
+          : nextRec === 'anton'
+            ? findContactById(contacts, prefs.supplyContactId) ??
+              contacts.find((c) => c.rolePreset === 'supply')
+            : undefined;
+      if (matchedContact) {
+        nextPrimary = matchedContact;
+        setPrimaryContactId(matchedContact.id);
+      }
+    }
+
     if (first) {
       setSelectedId(first.id);
-      rebuildDraft(first, primaryContact, additionalContacts);
+      rebuildDraft(first, nextPrimary, additionalContacts, prefs, nextTo, nextRec);
     }
   };
 
@@ -451,7 +719,10 @@ export function EmailTemplatesModal({
     const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplId);
     if (!tpl) return;
     setSelectedId(tpl.id);
-    rebuildDraft(tpl, primaryContact, additionalContacts);
+    if (tpl.recipient === 'director' && selectedInvoiceIds.length === 0 && requestInvoices.length > 0) {
+      setSelectedInvoiceIds(requestInvoices.map((inv) => inv.id));
+    }
+    rebuildDraft(tpl, primaryContact, additionalContacts, prefs, toEmails, tpl.recipient);
   };
 
   const handleSelectPrimaryContact = (nextId: string) => {
@@ -571,6 +842,7 @@ export function EmailTemplatesModal({
         },
       });
       setPreviousBody(snapshot);
+      isBodyManuallyEditedRef.current = true;
       setBody(improved);
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Не удалось улучшить текст');
@@ -680,7 +952,7 @@ export function EmailTemplatesModal({
                         });
                         if (created) {
                           if (created.email) {
-                            toggleEmailInField(toEmailsInput, setToEmailsInput, created.email);
+                            toggleEmailInTarget('to', created.email);
                           }
                           setNewSupName('');
                           setNewSupEmail('');
@@ -699,33 +971,129 @@ export function EmailTemplatesModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Кому (E-mail снабженца / дилера)
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Кому
                 </label>
-                <input
-                  type="text"
-                  value={toEmailsInput}
-                  onChange={(e) => setToEmailsInput(e.target.value)}
-                  placeholder="anton@yandex.ru, sales@agromax.ru"
-                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                />
+                {toEmails.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {toEmails.map((mail) => (
+                      <span
+                        key={mail}
+                        title={mail}
+                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                      >
+                        <span className="truncate">{resolveRecipientChipLabel(mail)}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateToEmails((prev) => prev.filter((item) => item !== mail))
+                          }
+                          aria-label={`Убрать ${mail} из Кому`}
+                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="email"
+                    value={toDraftInput}
+                    onChange={(e) => {
+                      setToDraftInput(e.target.value);
+                      if (recipientInputError) setRecipientInputError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault();
+                        commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
+                      }
+                    }}
+                    placeholder="Добавить e-mail..."
+                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      commitEmailDraft('to', toDraftInput, () => setToDraftInput(''))
+                    }
+                    aria-label="Добавить в Кому"
+                    title="Добавить получателя"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0062CC]/30 bg-[#0062CC]/12 text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Копия (руководителю)
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  Копия
                 </label>
-                <input
-                  type="text"
-                  value={ccEmailsInput}
-                  onChange={(e) => setCcEmailsInput(e.target.value)}
-                  placeholder="director@company.ru"
-                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                />
+                {ccEmails.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {ccEmails.map((mail) => (
+                      <span
+                        key={mail}
+                        title={mail}
+                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#34C759]/30 bg-[#34C759]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/18 dark:text-[#30D158]"
+                      >
+                        <span className="truncate">{resolveRecipientChipLabel(mail)}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCcEmails((prev) => prev.filter((item) => item !== mail))
+                          }
+                          aria-label={`Убрать ${mail} из Копии`}
+                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="email"
+                    value={ccDraftInput}
+                    onChange={(e) => {
+                      setCcDraftInput(e.target.value);
+                      if (recipientInputError) setRecipientInputError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault();
+                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                      }
+                    }}
+                    placeholder="Добавить e-mail в копию..."
+                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''))
+                    }
+                    aria-label="Добавить в Копия"
+                    title="Добавить в копию"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#34C759]/35 bg-[#34C759]/12 text-[#1B7A34] transition hover:bg-[#34C759]/20 dark:border-[#30D158]/35 dark:bg-[#30D158]/18 dark:text-[#30D158]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
+
+            {recipientInputError && (
+              <div className="text-[11px] font-medium text-[#D70015] dark:text-[#FF6961]">
+                {recipientInputError}
+              </div>
+            )}
 
             {(orgMembers.some((m) => m.isActive && m.email) || orgSuppliers.some((s) => s.email)) && (
               <div className="space-y-1.5">
@@ -736,9 +1104,9 @@ export function EmailTemplatesModal({
                   {orgMembers
                     .filter((m) => m.isActive && m.email && m.userId !== currentUserId)
                     .map((m) => {
-                      const mail = (m.email ?? '').trim().toLowerCase();
-                      const inTo = toEmailsList.includes(mail);
-                      const inCc = ccEmailsList.includes(mail);
+                      const mail = normalizeEmailToken(m.email ?? '');
+                      const inTo = toEmails.includes(mail);
+                      const inCc = ccEmails.includes(mail);
                       const label = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
                       const roleShort = ORG_ROLE_META[m.role]?.shortLabel;
                       return (
@@ -748,7 +1116,7 @@ export function EmailTemplatesModal({
                         >
                           <button
                             type="button"
-                            onClick={() => toggleEmailInField(toEmailsInput, setToEmailsInput, mail)}
+                            onClick={() => toggleEmailInTarget('to', mail)}
                             className={`px-2.5 py-1 font-medium transition ${
                               inTo
                                 ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
@@ -761,7 +1129,7 @@ export function EmailTemplatesModal({
                           <button
                             type="button"
                             title="Добавить или убрать из копии"
-                            onClick={() => toggleEmailInField(ccEmailsInput, setCcEmailsInput, mail)}
+                            onClick={() => toggleEmailInTarget('cc', mail)}
                             className={`border-l border-slate-900/[0.1] px-2 py-1 text-[10px] font-semibold transition dark:border-white/[0.1] ${
                               inCc
                                 ? 'bg-[#34C759]/20 text-[#1B7A34] dark:text-[#30D158]'
@@ -777,22 +1145,39 @@ export function EmailTemplatesModal({
                   {orgSuppliers
                     .filter((s) => Boolean(s.email))
                     .map((s) => {
-                      const mail = s.email.trim().toLowerCase();
-                      const inTo = toEmailsList.includes(mail);
+                      const mail = normalizeEmailToken(s.email);
+                      const inTo = toEmails.includes(mail);
+                      const inCc = ccEmails.includes(mail);
                       return (
-                        <button
+                        <div
                           key={s.id}
-                          type="button"
-                          onClick={() => toggleEmailInField(toEmailsInput, setToEmailsInput, mail)}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                            inTo
-                              ? 'border-[#0062CC] bg-[#0062CC] text-white dark:border-[#0A84FF] dark:bg-[#0A84FF]'
-                              : 'border-slate-900/[0.12] bg-white/85 text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#F5F5F7]'
-                          }`}
+                          className="inline-flex items-center overflow-hidden rounded-full border border-slate-900/[0.12] bg-white/85 text-[11px] dark:border-white/[0.12] dark:bg-white/[0.06]"
                         >
-                          <Store className="h-3 w-3 opacity-75" />
-                          <span>{s.name}</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleEmailInTarget('to', mail)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition ${
+                              inTo
+                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
+                                : 'text-[#1C1C1E] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]'
+                            }`}
+                          >
+                            <Store className="h-3 w-3 opacity-75" />
+                            <span>{s.name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            title="Добавить или убрать из копии"
+                            onClick={() => toggleEmailInTarget('cc', mail)}
+                            className={`border-l border-slate-900/[0.1] px-2 py-1 text-[10px] font-semibold transition dark:border-white/[0.1] ${
+                              inCc
+                                ? 'bg-[#34C759]/20 text-[#1B7A34] dark:text-[#30D158]'
+                                : 'text-[#6E6E73] hover:bg-slate-100 dark:text-[#98989D] dark:hover:bg-white/[0.1]'
+                            }`}
+                          >
+                            + Копия
+                          </button>
+                        </div>
                       );
                     })}
                 </div>
@@ -1115,10 +1500,103 @@ export function EmailTemplatesModal({
             <textarea
               rows={5}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                isBodyManuallyEditedRef.current = true;
+                setBody(e.target.value);
+              }}
               placeholder="Текст письма..."
               className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
+
+            {/* Личная подпись пользователя */}
+            <div className="mt-2.5 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2.5 space-y-2 dark:border-white/[0.09] dark:bg-white/[0.035]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {effectiveSignature ? (
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    <input
+                      type="checkbox"
+                      checked={includeSignature}
+                      onChange={(e) => setIncludeSignature(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded accent-[#0062CC]"
+                    />
+                    <span>Добавлять мою подпись</span>
+                  </label>
+                ) : (
+                  <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    Личная подпись для вашего аккаунта ещё не задана
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignatureDraft(effectiveSignature);
+                    setIsEditingSignature((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>
+                    {isEditingSignature
+                      ? 'Скрыть'
+                      : effectiveSignature
+                        ? 'Изменить подпись'
+                        : '+ Добавить подпись'}
+                  </span>
+                </button>
+              </div>
+
+              {!isEditingSignature && effectiveSignature && includeSignature && (
+                <div className="whitespace-pre-wrap rounded-xl border border-slate-900/[0.08] bg-white/80 px-3 py-2 text-[11px] leading-relaxed text-[#48484A] dark:border-white/[0.08] dark:bg-zinc-900/70 dark:text-[#AEAEB2]">
+                  {effectiveSignature}
+                </div>
+              )}
+
+              {isEditingSignature && (
+                <div className="space-y-2">
+                  <textarea
+                    rows={4}
+                    value={signatureDraft}
+                    onChange={(e) => setSignatureDraft(e.target.value)}
+                    placeholder={`--\nС уважением,\nДолжность\nООО «Название»\nФамилия Имя Отчество\nМоб. телефон +7...`}
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingSignature(false)}
+                      className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.12] bg-white px-3 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSavingSignature || !onSaveEmailSignature}
+                      onClick={async () => {
+                        if (!onSaveEmailSignature) return;
+                        setIsSavingSignature(true);
+                        try {
+                          await onSaveEmailSignature(signatureDraft);
+                          const hasSig = Boolean(signatureDraft.trim());
+                          setIncludeSignature(hasSig);
+                          setIsEditingSignature(false);
+                        } finally {
+                          setIsSavingSignature(false);
+                        }
+                      }}
+                      className="ios-btn-blue inline-flex h-7 items-center gap-1 rounded-full px-3 text-[11px] disabled:opacity-50"
+                    >
+                      {isSavingSignature ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Check className="h-3 w-3" />
+                      )}
+                      <span>Сохранить подпись</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Вторая строка: задача для ИИ (свёрнута, если Алиса не подключена) */}
             {!hasAliceReady && !showAiSection ? (
@@ -1236,7 +1714,7 @@ export function EmailTemplatesModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onCopyText(body, 'Текст письма')}
+              onClick={() => onCopyText(collectFinalBody(), 'Текст письма')}
               className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               <Copy className="h-3.5 w-3.5" />

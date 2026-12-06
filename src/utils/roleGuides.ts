@@ -364,6 +364,36 @@ export function getNextActionForRequest(
   };
 }
 
+export interface BuyerAssignmentPermissions {
+  canSelectAnyBuyer: boolean;
+  canClaimUnassigned: boolean;
+}
+
+export function getBuyerAssignmentPermissions(params: {
+  isInOrganization: boolean;
+  role: OrgRole | null;
+  assignedBuyerId?: string | null;
+  currentUserId?: string | null;
+  hasAssignHandler: boolean;
+}): BuyerAssignmentPermissions {
+  if (!params.isInOrganization || !params.hasAssignHandler || !params.currentUserId) {
+    return { canSelectAnyBuyer: false, canClaimUnassigned: false };
+  }
+
+  if (params.role === 'admin' || params.role === 'director') {
+    return { canSelectAnyBuyer: true, canClaimUnassigned: false };
+  }
+
+  if (params.role === 'buyer') {
+    return {
+      canSelectAnyBuyer: false,
+      canClaimUnassigned: !params.assignedBuyerId,
+    };
+  }
+
+  return { canSelectAnyBuyer: false, canClaimUnassigned: false };
+}
+
 export function canDeleteRequest(
   request: ProcurementRequest,
   role: OrgRole | null,

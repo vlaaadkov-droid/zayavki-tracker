@@ -17,6 +17,7 @@ import {
 } from './aiEmailService';
 import { clearLocalInvoiceFiles } from './invoiceFileStore';
 import {
+  clearLocalEmailSignature,
   clearLocalYandexMailConfig,
   getYandexMailConfig,
   saveYandexMailConfig,
@@ -67,6 +68,7 @@ export function clearSettingsOwnerUserId(): void {
 export async function clearCrossUserBrowserState(): Promise<void> {
   clearLocalAiSettings();
   clearLocalYandexMailConfig();
+  clearLocalEmailSignature();
   clearWorkspacePreferences();
   clearAllOfflineCaches();
   clearSettingsOwnerUserId();

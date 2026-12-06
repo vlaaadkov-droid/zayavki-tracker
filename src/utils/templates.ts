@@ -1,5 +1,7 @@
 import type {
   EmailContact,
+  OrganizationMember,
+  OrganizationSupplier,
   ProcurementRequest,
   RequestItem,
   RequestStatus,
@@ -24,7 +26,8 @@ export interface EmailTemplateDef {
   buildBody: (
     request: ProcurementRequest,
     now?: number,
-    prefs?: WorkspacePreferences
+    prefs?: WorkspacePreferences,
+    greetingOverride?: string
   ) => string;
   getMissingFields: (request: ProcurementRequest) => string[];
 }
@@ -35,6 +38,124 @@ function getSupplyGreeting(prefs?: WorkspacePreferences): string {
 
 function getDirectorGreeting(prefs?: WorkspacePreferences): string {
   return prefs?.directorGreeting?.trim() || DEFAULT_WORKSPACE_PREFERENCES.directorGreeting;
+}
+
+const CYRILLIC_RE = /[а-яё]/i;
+const PATRONYMIC_RE = /(ович|евич|ич|овна|евна|ична|инична)$/i;
+const SURNAME_HINT_RE =
+  /(ов|ев|ёв|ин|ын|ский|цкий|ова|ева|ёва|ина|ына|ская|цкая|енко|ук|юк|ик|ич)$/i;
+
+export function formatRussianGreetingFromFullName(rawName?: string | null): string {
+  const clean = (rawName ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.startsWith('@') || clean.includes('@')) return '';
+
+  const parts = clean.split(' ').filter(Boolean);
+  if (parts.length === 0) return '';
+
+  if (parts.length >= 3) {
+    if (CYRILLIC_RE.test(parts[1]) && CYRILLIC_RE.test(parts[2])) {
+      return `${parts[1]} ${parts[2]}`;
+    }
+    if (CYRILLIC_RE.test(parts[1])) {
+      return parts[1];
+    }
+    return '';
+  }
+
+  if (parts.length === 2) {
+    const [first, second] = parts;
+    if (!CYRILLIC_RE.test(first) && !CYRILLIC_RE.test(second)) return '';
+    if (PATRONYMIC_RE.test(second)) {
+      return `${first} ${second}`;
+    }
+    if (SURNAME_HINT_RE.test(first) && CYRILLIC_RE.test(second)) {
+      return second;
+    }
+    if (CYRILLIC_RE.test(first) && CYRILLIC_RE.test(second)) {
+      return `${first} ${second}`;
+    }
+    return CYRILLIC_RE.test(first) ? first : second;
+  }
+
+  return CYRILLIC_RE.test(parts[0]) ? parts[0] : '';
+}
+
+export function resolveGreetingForOrgRecipients(params: {
+  toEmails: readonly string[];
+  orgMembers: readonly OrganizationMember[];
+  orgSuppliers: readonly OrganizationSupplier[];
+  recipientGroup: EmailRecipient;
+  currentUserId?: string | null;
+}): string {
+  const normalized = Array.from(
+    new Set(
+      params.toEmails
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e.includes('@'))
+    )
+  );
+
+  if (normalized.length >= 2) {
+    return 'Коллеги';
+  }
+
+  if (normalized.length === 1) {
+    const target = normalized[0];
+    const member = params.orgMembers.find(
+      (m) => m.isActive && (m.email ?? '').trim().toLowerCase() === target
+    );
+    if (member) {
+      return formatRussianGreetingFromFullName(member.fullName);
+    }
+
+    const supplier = params.orgSuppliers.find(
+      (s) => s.email.trim().toLowerCase() === target
+    );
+    if (supplier) {
+      return formatRussianGreetingFromFullName(supplier.contactName);
+    }
+
+    return '';
+  }
+
+  if (params.recipientGroup === 'director') {
+    const director = params.orgMembers.find(
+      (m) =>
+        m.isActive &&
+        m.userId !== params.currentUserId &&
+        m.role === 'director' &&
+        Boolean(m.email)
+    );
+    if (director) {
+      return formatRussianGreetingFromFullName(director.fullName);
+    }
+  }
+
+  return '';
+}
+
+export function formatSalutation(greetingName?: string): string {
+  const clean = (greetingName ?? '').trim();
+  return clean ? `${clean}, добрый день!` : 'Добрый день!';
+}
+
+export function replaceLeadingSalutation(body: string, nextGreeting: string): string {
+  const target = formatSalutation(nextGreeting);
+  const replaced = body.replace(
+    /^(?:[^,\n]{1,60},\s*добрый день!|Добрый день!)/i,
+    target
+  );
+  return replaced;
+}
+
+function resolveTemplateSalutation(
+  greetingOverride: string | undefined,
+  fallbackGreeting: string
+): string {
+  if (greetingOverride !== undefined) {
+    return formatSalutation(greetingOverride);
+  }
+  return formatSalutation(fallbackGreeting);
 }
 
 function getItemReceivedQty(item: RequestItem): number {
@@ -152,13 +273,13 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     title: 'Новая заявка в работу',
     description: 'Первичная отправка сформированного Excel-файла',
     buildSubject: (req) => `Заявка в работу: ${req.title}`,
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const supply = getSupplyGreeting(prefs);
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getSupplyGreeting(prefs));
       const countPart = req.items.length > 0 ? `${req.items.length} поз.` : '';
       const sumPart = req.totalAmount > 0 ? `ориентировочно ${formatCurrency(req.totalAmount)}` : '';
       const details = [countPart, sumPart].filter(Boolean).join(', ');
       const suffix = details ? ` (${details})` : '';
-      return `${supply}, добрый день! Я сделал заявку «${req.title}»${suffix}, возьми, пожалуйста, в работу. Файл во вложении.`;
+      return `${salutation} Я сделал заявку «${req.title}»${suffix}, возьми, пожалуйста, в работу. Файл во вложении.`;
     },
     getMissingFields: () => [],
   },
@@ -168,11 +289,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     title: 'Уточнить по счёту',
     description: 'Вежливое напоминание, если счёт задерживается',
     buildSubject: (req) => `Счёт по заявке: ${req.title}`,
-    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const supply = getSupplyGreeting(prefs);
+    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getSupplyGreeting(prefs));
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const waitPart = days > 0 ? ` Ждём уже ${days} дн., пора отдавать на согласование.` : '';
-      return `${supply}, добрый день! Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}»?${waitPart}`;
+      return `${salutation} Подскажи, пожалуйста, как дела со счётом по заявке «${req.title}»?${waitPart}`;
     },
     getMissingFields: () => [],
   },
@@ -187,11 +308,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `Доставка по заявке: ${req.title} (${invShort})`
         : `Доставка по заявке: ${req.title}`;
     },
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const supply = getSupplyGreeting(prefs);
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getSupplyGreeting(prefs));
       const invShort = formatInvoiceNumbersShort(req);
       const inv = invShort ? ` (${invShort})` : '';
-      return `${supply}, добрый день! Подскажи, пожалуйста, по заявке «${req.title}»${inv} — есть понимание, когда ждать доставку?`;
+      return `${salutation} Подскажи, пожалуйста, по заявке «${req.title}»${inv} — есть понимание, когда ждать доставку?`;
     },
     getMissingFields: () => [],
   },
@@ -206,8 +327,8 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `Остаток поставки: ${req.title} (${invShort})`
         : `Остаток поставки: ${req.title}`;
     },
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const supply = getSupplyGreeting(prefs);
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getSupplyGreeting(prefs));
       const fullyReceived = req.items.filter((i) => getItemReceivedQty(i) >= i.quantity).length;
       const total = req.items.length;
       const invShort = formatInvoiceNumbersShort(req);
@@ -215,11 +336,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       const pendingList = buildPendingItemsListText(req);
 
       if (pendingList) {
-        return `${supply}, добрый день! По заявке «${req.title}»${inv} закрыто ${fullyReceived} из ${total} поз. Осталось довезти:\n${pendingList}\n\nПодскажи, пожалуйста, когда ждать остаток?`;
+        return `${salutation} По заявке «${req.title}»${inv} закрыто ${fullyReceived} из ${total} поз. Осталось довезти:\n${pendingList}\n\nПодскажи, пожалуйста, когда ждать остаток?`;
       }
 
       const remaining = Math.max(0, total - fullyReceived);
-      return `${supply}, добрый день! По заявке «${req.title}»${inv} приняли ${fullyReceived} из ${total} поз., осталось довезти ${remaining}. Подскажи, пожалуйста, когда примерно доедет остаток?`;
+      return `${salutation} По заявке «${req.title}»${inv} приняли ${fullyReceived} из ${total} поз., осталось довезти ${remaining}. Подскажи, пожалуйста, когда примерно доедет остаток?`;
     },
     getMissingFields: () => [],
   },
@@ -234,11 +355,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `На согласование: ${req.title} (${invShort})`
         : `На согласование: ${req.title}`;
     },
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const director = getDirectorGreeting(prefs);
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getDirectorGreeting(prefs));
       const clause = formatInvoiceClause(req);
       const isMultiple = (req.invoices?.length ?? 0) > 1;
-      return `${director}, добрый день! Прошу согласовать ${clause} по заявке «${req.title}». ${isMultiple ? 'Счета во вложении.' : 'Счёт во вложении.'}`;
+      return `${salutation} Прошу согласовать ${clause} по заявке «${req.title}». ${isMultiple ? 'Счета во вложении.' : 'Счёт во вложении.'}`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -253,11 +374,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `Срочное согласование: ${req.title} (${invShort})`
         : `Срочное согласование: ${req.title}`;
     },
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const director = getDirectorGreeting(prefs);
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getDirectorGreeting(prefs));
       const clause = formatInvoiceClause(req);
       const isMultiple = (req.invoices?.length ?? 0) > 1;
-      return `${director}, добрый день! Направляю на согласование срочную заявку «${req.title}» — ${clause}. Позиции нужны в работу в ближайшее время, ${isMultiple ? 'счета во вложении.' : 'счёт во вложении.'}`;
+      return `${salutation} Направляю на согласование срочную заявку «${req.title}» — ${clause}. Позиции нужны в работу в ближайшее время, ${isMultiple ? 'счета во вложении.' : 'счёт во вложении.'}`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -272,13 +393,13 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `Напоминание о согласовании: ${req.title} (${invShort})`
         : `Напоминание о согласовании: ${req.title}`;
     },
-    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const director = getDirectorGreeting(prefs);
+    buildBody: (req, now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, getDirectorGreeting(prefs));
       const days = getDaysInStatus(req.statusUpdatedAt, now);
       const clause = formatInvoiceClause(req);
       const daysClause = days > 0 ? ` — направлял ${days} дн. назад` : '';
       const isMultiple = (req.invoices?.length ?? 0) > 1;
-      return `${director}, добрый день! Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, удалось ли согласовать ${isMultiple ? 'счета' : 'счёт'}?`;
+      return `${salutation} Напоминаю про ${clause} по заявке «${req.title}»${daysClause}. Подскажите, пожалуйста, удалось ли согласовать ${isMultiple ? 'счета' : 'счёт'}?`;
     },
     getMissingFields: getMissingInvoiceFields,
   },
@@ -293,8 +414,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         ? `По заявке: ${req.title} (${invShort})`
         : `По заявке: ${req.title}`;
     },
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const greeting = prefs?.supplyGreeting?.trim() || 'Коллега';
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(
+        greetingOverride,
+        prefs?.supplyGreeting?.trim() || 'Коллега'
+      );
       const invShort = formatInvoiceNumbersShort(req);
       const amountPart =
         req.invoiceAmount !== undefined
@@ -303,7 +427,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
             ? ` (ориентировочно ${formatCurrency(req.totalAmount)})`
             : '';
       const invPart = invShort ? ` (${invShort}${amountPart})` : amountPart ? ` ${amountPart.trim()}` : '';
-      return `${greeting}, добрый день! Направляю информацию по заявке «${req.title}»${invPart}.`;
+      return `${salutation} Направляю информацию по заявке «${req.title}»${invPart}.`;
     },
     getMissingFields: () => [],
   },
@@ -313,13 +437,16 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     title: 'Запрос / поручение коллеге',
     description: 'Подключение коллеги или смежного отдела к работе с заявкой',
     buildSubject: (req) => `Запрос по заявке: ${req.title}`,
-    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences()) => {
-      const greeting = prefs?.supplyGreeting?.trim() || 'Коллега';
+    buildBody: (req, _now = Date.now(), prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(
+        greetingOverride,
+        prefs?.supplyGreeting?.trim() || 'Коллега'
+      );
       const invShort = formatInvoiceNumbersShort(req);
       const invPart = invShort ? ` (${invShort})` : '';
       const pendingList = buildPendingItemsListText(req);
       const listTail = pendingList ? `\n\nПозиции по заявке:\n${pendingList}` : '';
-      return `${greeting}, добрый день! Прошу подключиться к работе по заявке «${req.title}»${invPart}.${listTail}`;
+      return `${salutation} Прошу подключиться к работе по заявке «${req.title}»${invPart}.${listTail}`;
     },
     getMissingFields: () => [],
   },
@@ -333,13 +460,17 @@ export function buildEmailBodyWithContacts(
     additionalContacts?: readonly EmailContact[];
     prefs?: WorkspacePreferences;
     now?: number;
+    greetingOverride?: string;
   } = {}
 ): string {
   const basePrefs = options.prefs ?? getWorkspacePreferences();
   const now = options.now ?? Date.now();
-  const greeting = options.primaryContact
-    ? formatContactGreeting(options.primaryContact)
-    : undefined;
+  const greeting =
+    options.greetingOverride !== undefined
+      ? undefined
+      : options.primaryContact
+        ? formatContactGreeting(options.primaryContact)
+        : undefined;
 
   const effectivePrefs: WorkspacePreferences = greeting
     ? {
@@ -349,7 +480,7 @@ export function buildEmailBodyWithContacts(
       }
     : basePrefs;
 
-  const baseBody = template.buildBody(request, now, effectivePrefs);
+  const baseBody = template.buildBody(request, now, effectivePrefs, options.greetingOverride);
   const primaryId = options.primaryContact?.id;
   const extras = (options.additionalContacts ?? []).filter(
     (c) => !primaryId || c.id !== primaryId

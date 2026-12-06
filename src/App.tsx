@@ -146,10 +146,12 @@ export function App() {
     userLoginId,
     isAuthChecking,
     workspacePrefs,
+    emailSignature,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
+    handleSaveEmailSignature,
     handleSaveLoginId,
     handleSignOut,
   } = useAuthAndSettings({
@@ -1219,6 +1221,9 @@ export function App() {
           orgSuppliers={suppliers}
           currentUserId={authUser?.id ?? null}
           currentUserEmail={authUser?.email ?? null}
+          currentUserRole={membership?.role ?? null}
+          emailSignature={emailSignature}
+          onSaveEmailSignature={handleSaveEmailSignature}
           onAddSupplier={organization ? handleAddOrgSupplier : undefined}
           onEmailLogged={() => {
             setEmailLogVersion((v) => v + 1);
@@ -1239,6 +1244,8 @@ export function App() {
           userLoginId={userLoginId}
           isInOrganization={Boolean(organization)}
           workspacePrefs={workspacePrefs}
+          emailSignature={emailSignature}
+          onSaveEmailSignature={handleSaveEmailSignature}
           onSignOut={handleSignOut}
           onSaveLoginId={async (nextLoginId) => {
             const ok = await handleSaveLoginId(nextLoginId);

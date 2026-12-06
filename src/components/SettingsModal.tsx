@@ -36,6 +36,7 @@ import {
 } from '../services/aiEmailService';
 import {
   DEFAULT_YANDEX_MAIL_FUNCTION_URL,
+  getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   saveYandexMailConfig,
@@ -112,6 +113,8 @@ interface SettingsModalProps {
   userLoginId?: string | null;
   isInOrganization?: boolean;
   workspacePrefs?: WorkspacePreferences;
+  emailSignature?: string;
+  onSaveEmailSignature?: (signature: string) => Promise<void>;
   onSignOut?: () => Promise<void>;
   onSaveLoginId?: (loginId: string) => Promise<boolean>;
   onCopyText?: (text: string, label: string) => void;
@@ -135,6 +138,8 @@ export function SettingsModal({
   userLoginId,
   isInOrganization = false,
   workspacePrefs,
+  emailSignature,
+  onSaveEmailSignature,
   onSignOut,
   onSaveLoginId,
   onCopyText,
@@ -181,6 +186,8 @@ export function SettingsModal({
   const [loginIdDraft, setLoginIdDraft] = useState('');
   const [isEditingLoginId, setIsEditingLoginId] = useState(false);
   const [isSavingLoginId, setIsSavingLoginId] = useState(false);
+  const [signatureInput, setSignatureInput] = useState('');
+  const [isSavingSignature, setIsSavingSignature] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -206,7 +213,8 @@ export function SettingsModal({
     );
     setLoginIdDraft(userLoginId ?? '');
     setIsEditingLoginId(!userLoginId);
-  }, [isOpen, initialTab, userLoginId, workspacePrefs]);
+    setSignatureInput(emailSignature ?? getEmailSignature());
+  }, [isOpen, initialTab, userLoginId, workspacePrefs, emailSignature]);
 
   if (!isOpen) return null;
 
@@ -287,6 +295,11 @@ export function SettingsModal({
       yandexMailAppPassword: appPassword,
       yandexMailFunctionUrl: functionUrl,
     });
+    const currentSavedSig = (emailSignature ?? getEmailSignature()).trim();
+    const draftSig = signatureInput.replace(/\r\n/g, '\n').trim();
+    if (onSaveEmailSignature && draftSig !== currentSavedSig) {
+      void onSaveEmailSignature(signatureInput);
+    }
     if (configured) {
       onNotify?.(
         userEmail
@@ -907,6 +920,77 @@ export function SettingsModal({
                     <span>{mailTestResult.message}</span>
                   </div>
                 )}
+              </div>
+
+              {/* Личная подпись пользователя к письмам */}
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-4 space-y-2.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Личная подпись к письмам
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      signatureInput.trim()
+                        ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                        : 'bg-slate-900/[0.07] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D]'
+                    }`}
+                  >
+                    {signatureInput.trim() ? 'Настроена' : 'Не задана'}
+                  </span>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  Укажите индивидуальную подпись для вашего аккаунта — она будет автоматически подставляться в конец отправляемых писем (её можно отключить перед отправкой).
+                </p>
+
+                <textarea
+                  rows={5}
+                  value={signatureInput}
+                  onChange={(e) => setSignatureInput(e.target.value)}
+                  placeholder={`--\nС уважением,\nИнженер КИПиА\nООО «Компания»\nФамилия Имя Отчество\nМоб. телефон +7...`}
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isSavingSignature || !onSaveEmailSignature}
+                    onClick={async () => {
+                      if (!onSaveEmailSignature) return;
+                      setIsSavingSignature(true);
+                      try {
+                        await onSaveEmailSignature(signatureInput);
+                      } finally {
+                        setIsSavingSignature(false);
+                      }
+                    }}
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs disabled:opacity-50"
+                  >
+                    {isSavingSignature && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>Сохранить подпись</span>
+                  </button>
+
+                  {signatureInput.trim() && (
+                    <button
+                      type="button"
+                      disabled={isSavingSignature || !onSaveEmailSignature}
+                      onClick={async () => {
+                        setSignatureInput('');
+                        if (!onSaveEmailSignature) return;
+                        setIsSavingSignature(true);
+                        try {
+                          await onSaveEmailSignature('');
+                        } finally {
+                          setIsSavingSignature(false);
+                        }
+                      }}
+                      className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Очистить</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           ) : activeTab === 'profile' ? (
