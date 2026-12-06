@@ -38,8 +38,11 @@ import {
   hasYandexMailAutoConfig,
   logRequestEmail,
   saveEmailDraft,
+  searchEmailSuggestions,
   sendYandexSmtpEmail,
   type EmailAttachmentPayload,
+  type EmailSuggestionItem,
+  type KnownEmailEntry,
 } from '../services/mailService';
 import type {
   ContactRolePreset,
@@ -80,6 +83,8 @@ interface EmailTemplatesModalProps {
   aiKeyVersion?: number;
   orgMembers?: OrganizationMember[];
   orgSuppliers?: OrganizationSupplier[];
+  knownEmails?: KnownEmailEntry[];
+  onRememberEmails?: (items: Array<string | { email: string; label?: string }>) => void;
   currentUserId?: string | null;
   currentUserEmail?: string | null;
   currentUserRole?: OrgRole | null;
@@ -135,6 +140,8 @@ export function EmailTemplatesModal({
   aiKeyVersion = 0,
   orgMembers = [],
   orgSuppliers = [],
+  knownEmails = [],
+  onRememberEmails,
   currentUserId = null,
   currentUserEmail = null,
   currentUserRole = null,
@@ -161,6 +168,8 @@ export function EmailTemplatesModal({
   const [ccEmails, setCcEmails] = useState<string[]>([]);
   const [toDraftInput, setToDraftInput] = useState('');
   const [ccDraftInput, setCcDraftInput] = useState('');
+  const [activeSuggestField, setActiveSuggestField] = useState<'to' | 'cc' | null>(null);
+  const [activeSuggestIndex, setActiveSuggestIndex] = useState(0);
   const [recipientInputError, setRecipientInputError] = useState<string | null>(null);
 
   const [includeRequestTag, setIncludeRequestTag] = useState(true);
@@ -303,6 +312,8 @@ export function EmailTemplatesModal({
     setCcEmails(nextCc);
     setToDraftInput('');
     setCcDraftInput('');
+    setActiveSuggestField(null);
+    setActiveSuggestIndex(0);
     setRecipientInputError(null);
 
     setBody(
@@ -368,6 +379,8 @@ export function EmailTemplatesModal({
     }
 
     hydratedDraftKeyRef.current = draftKey;
+    setActiveSuggestField(null);
+    setActiveSuggestIndex(0);
     setIsEditingSignature(false);
     setIsAddContactOpen(false);
     setContactFormError(null);
@@ -532,9 +545,54 @@ export function EmailTemplatesModal({
     } else {
       updateCcEmails((prev) => [...prev, ...valid]);
     }
+    onRememberEmails?.(valid);
     clearDraft();
     setRecipientInputError(null);
     return true;
+  };
+
+  const toSuggestions = searchEmailSuggestions({
+    query: toDraftInput,
+    excludeEmails: toEmails,
+    orgMembers,
+    orgSuppliers,
+    personalContacts: contacts,
+    knownEmails,
+    limit: 7,
+  });
+
+  const ccSuggestions = searchEmailSuggestions({
+    query: ccDraftInput,
+    excludeEmails: ccEmails,
+    orgMembers,
+    orgSuppliers,
+    personalContacts: contacts,
+    knownEmails,
+    limit: 7,
+  });
+
+  const handleSelectEmailSuggestion = (
+    target: 'to' | 'cc',
+    item: EmailSuggestionItem
+  ) => {
+    if (target === 'to') {
+      updateToEmails((prev) => [...prev, item.email]);
+      setToDraftInput('');
+    } else {
+      updateCcEmails((prev) => [...prev, item.email]);
+      setCcDraftInput('');
+    }
+    onRememberEmails?.([{ email: item.email, label: item.label }]);
+    setActiveSuggestField(null);
+    setActiveSuggestIndex(0);
+    setRecipientInputError(null);
+  };
+
+  const getSuggestionSourceBadge = (source: EmailSuggestionItem['source']): string => {
+    if (source === 'member') return 'Коллега';
+    if (source === 'supplier') return 'Поставщик';
+    if (source === 'contact') return 'Контакт';
+    return 'База';
   };
 
   const toggleEmailInTarget = (target: 'to' | 'cc', rawEmail: string) => {
@@ -686,6 +744,7 @@ export function EmailTemplatesModal({
         `Письмо отправлено через Яндекс.Почту (${finalTo.join(', ')})`,
         'success'
       );
+      onRememberEmails?.([...finalTo, ...finalCc]);
       clearEmailDraft(buildEmailDraftKey(request));
       isDraftDirtyRef.current = false;
       setHasSavedDraft(false);
@@ -707,6 +766,7 @@ export function EmailTemplatesModal({
       body: composedBody,
     });
     window.open(composeUrl, '_blank', 'noopener,noreferrer');
+    onRememberEmails?.([...finalTo, ...finalCc]);
 
     const ownerId = request.ownerId || currentUserId;
     if (ownerId) {
@@ -998,7 +1058,7 @@ export function EmailTemplatesModal({
       className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.12] px-5 py-3.5 dark:border-white/[0.09]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.12] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             <h2 className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
@@ -1029,7 +1089,7 @@ export function EmailTemplatesModal({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* Поля Кому / Копия, коллеги из компании и поставщики (Агромакс, Топикс, Триол и др.) */}
           <div className="ios-card rounded-2xl p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1106,6 +1166,7 @@ export function EmailTemplatesModal({
                         if (created) {
                           if (created.email) {
                             toggleEmailInTarget('to', created.email);
+                            onRememberEmails?.([{ email: created.email, label: created.name }]);
                           }
                           setNewSupName('');
                           setNewSupEmail('');
@@ -1152,40 +1213,120 @@ export function EmailTemplatesModal({
                     ))}
                   </div>
                 )}
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="email"
-                    value={toDraftInput}
-                    onChange={(e) => {
-                      isDraftDirtyRef.current = true;
-                      setToDraftInput(e.target.value);
-                      if (recipientInputError) setRecipientInputError(null);
-                    }}
-                    onBlur={() => {
-                      if (splitEmailTokens(toDraftInput).length > 0) {
-                        commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
+                <div className="relative">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="email"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={toDraftInput}
+                      onFocus={() => {
+                        setActiveSuggestField('to');
+                        setActiveSuggestIndex(0);
+                      }}
+                      onChange={(e) => {
+                        isDraftDirtyRef.current = true;
+                        setToDraftInput(e.target.value);
+                        setActiveSuggestField('to');
+                        setActiveSuggestIndex(0);
+                        if (recipientInputError) setRecipientInputError(null);
+                      }}
+                      onBlur={() => {
+                        setActiveSuggestField((prev) => (prev === 'to' ? null : prev));
+                        if (splitEmailTokens(toDraftInput).length > 0) {
+                          commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown' && toSuggestions.length > 0) {
+                          e.preventDefault();
+                          setActiveSuggestField('to');
+                          setActiveSuggestIndex((prev) => (prev + 1) % toSuggestions.length);
+                          return;
+                        }
+                        if (e.key === 'ArrowUp' && toSuggestions.length > 0) {
+                          e.preventDefault();
+                          setActiveSuggestField('to');
+                          setActiveSuggestIndex(
+                            (prev) => (prev - 1 + toSuggestions.length) % toSuggestions.length
+                          );
+                          return;
+                        }
+                        if (e.key === 'Escape' && activeSuggestField === 'to') {
+                          e.preventDefault();
+                          setActiveSuggestField(null);
+                          return;
+                        }
+                        if (e.key === 'Enter' || e.key === ',') {
+                          e.preventDefault();
+                          const trimmed = toDraftInput.trim();
+                          const highlighted =
+                            activeSuggestField === 'to'
+                              ? toSuggestions[activeSuggestIndex] ?? toSuggestions[0]
+                              : undefined;
+                          if (highlighted && trimmed && splitEmailTokens(trimmed).length === 0) {
+                            handleSelectEmailSuggestion('to', highlighted);
+                            return;
+                          }
+                          commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
+                        }
+                      }}
+                      placeholder="Введите e-mail или имя..."
+                      className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        commitEmailDraft('to', toDraftInput, () => setToDraftInput(''))
                       }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ',') {
-                        e.preventDefault();
-                        commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
-                      }
-                    }}
-                    placeholder="Добавить e-mail..."
-                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      commitEmailDraft('to', toDraftInput, () => setToDraftInput(''))
-                    }
-                    aria-label="Добавить в Кому"
-                    title="Добавить получателя"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0062CC]/30 bg-[#0062CC]/12 text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
+                      aria-label="Добавить в Кому"
+                      title="Добавить получателя"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0062CC]/30 bg-[#0062CC]/12 text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {activeSuggestField === 'to' && toSuggestions.length > 0 && (
+                    <div
+                      role="listbox"
+                      aria-label="Подсказки адресов для поля Кому"
+                      className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-slate-900/[0.18] bg-white p-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1C1C1E]"
+                    >
+                      {toSuggestions.map((item, idx) => {
+                        const isHighlighted = idx === activeSuggestIndex;
+                        return (
+                          <button
+                            key={item.email}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectEmailSuggestion('to', item);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                              isHighlighted
+                                ? 'bg-[#0062CC]/12 text-[#0062CC] dark:bg-[#0A84FF]/22 dark:text-[#64D2FF]'
+                                : 'text-[#0F172A] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold">
+                                {item.label !== item.email ? item.label : item.email}
+                              </div>
+                              <div className="truncate font-mono text-[10.5px] text-[#475569] dark:text-[#98989D]">
+                                {item.email}
+                                {item.subtitle ? ` · ${item.subtitle}` : ''}
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#475569] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
+                              {getSuggestionSourceBadge(item.source)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1216,40 +1357,120 @@ export function EmailTemplatesModal({
                     ))}
                   </div>
                 )}
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="email"
-                    value={ccDraftInput}
-                    onChange={(e) => {
-                      isDraftDirtyRef.current = true;
-                      setCcDraftInput(e.target.value);
-                      if (recipientInputError) setRecipientInputError(null);
-                    }}
-                    onBlur={() => {
-                      if (splitEmailTokens(ccDraftInput).length > 0) {
-                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                <div className="relative">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="email"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={ccDraftInput}
+                      onFocus={() => {
+                        setActiveSuggestField('cc');
+                        setActiveSuggestIndex(0);
+                      }}
+                      onChange={(e) => {
+                        isDraftDirtyRef.current = true;
+                        setCcDraftInput(e.target.value);
+                        setActiveSuggestField('cc');
+                        setActiveSuggestIndex(0);
+                        if (recipientInputError) setRecipientInputError(null);
+                      }}
+                      onBlur={() => {
+                        setActiveSuggestField((prev) => (prev === 'cc' ? null : prev));
+                        if (splitEmailTokens(ccDraftInput).length > 0) {
+                          commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown' && ccSuggestions.length > 0) {
+                          e.preventDefault();
+                          setActiveSuggestField('cc');
+                          setActiveSuggestIndex((prev) => (prev + 1) % ccSuggestions.length);
+                          return;
+                        }
+                        if (e.key === 'ArrowUp' && ccSuggestions.length > 0) {
+                          e.preventDefault();
+                          setActiveSuggestField('cc');
+                          setActiveSuggestIndex(
+                            (prev) => (prev - 1 + ccSuggestions.length) % ccSuggestions.length
+                          );
+                          return;
+                        }
+                        if (e.key === 'Escape' && activeSuggestField === 'cc') {
+                          e.preventDefault();
+                          setActiveSuggestField(null);
+                          return;
+                        }
+                        if (e.key === 'Enter' || e.key === ',') {
+                          e.preventDefault();
+                          const trimmed = ccDraftInput.trim();
+                          const highlighted =
+                            activeSuggestField === 'cc'
+                              ? ccSuggestions[activeSuggestIndex] ?? ccSuggestions[0]
+                              : undefined;
+                          if (highlighted && trimmed && splitEmailTokens(trimmed).length === 0) {
+                            handleSelectEmailSuggestion('cc', highlighted);
+                            return;
+                          }
+                          commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                        }
+                      }}
+                      placeholder="Введите e-mail или имя в копию..."
+                      className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''))
                       }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ',') {
-                        e.preventDefault();
-                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
-                      }
-                    }}
-                    placeholder="Добавить e-mail в копию..."
-                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''))
-                    }
-                    aria-label="Добавить в Копия"
-                    title="Добавить в копию"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#34C759]/35 bg-[#34C759]/12 text-[#1B7A34] transition hover:bg-[#34C759]/20 dark:border-[#30D158]/35 dark:bg-[#30D158]/18 dark:text-[#30D158]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
+                      aria-label="Добавить в Копия"
+                      title="Добавить в копию"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#34C759]/35 bg-[#34C759]/12 text-[#1B7A34] transition hover:bg-[#34C759]/20 dark:border-[#30D158]/35 dark:bg-[#30D158]/18 dark:text-[#30D158]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {activeSuggestField === 'cc' && ccSuggestions.length > 0 && (
+                    <div
+                      role="listbox"
+                      aria-label="Подсказки адресов для поля Копия"
+                      className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-slate-900/[0.18] bg-white p-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1C1C1E]"
+                    >
+                      {ccSuggestions.map((item, idx) => {
+                        const isHighlighted = idx === activeSuggestIndex;
+                        return (
+                          <button
+                            key={item.email}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectEmailSuggestion('cc', item);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                              isHighlighted
+                                ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                                : 'text-[#0F172A] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold">
+                                {item.label !== item.email ? item.label : item.email}
+                              </div>
+                              <div className="truncate font-mono text-[10.5px] text-[#475569] dark:text-[#98989D]">
+                                {item.email}
+                                {item.subtitle ? ` · ${item.subtitle}` : ''}
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#475569] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
+                              {getSuggestionSourceBadge(item.source)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1439,7 +1660,7 @@ export function EmailTemplatesModal({
 
           {/* Переключатель группы сценариев */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap rounded-full border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+            <div className="inline-flex flex-wrap rounded-2xl border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('anton')}
@@ -1883,7 +2104,7 @@ export function EmailTemplatesModal({
           </div>
         </div>
 
-        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.12] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.12] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
           <button
             type="button"
             onClick={handleCloseWithDraftSave}

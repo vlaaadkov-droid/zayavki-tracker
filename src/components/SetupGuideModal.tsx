@@ -93,14 +93,14 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
       className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {isAlice ? (
               <Sparkles className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             ) : (
               <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             )}
-            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            <h2 className="min-w-0 text-[13px] font-semibold leading-snug text-[#0F172A] sm:text-sm dark:text-[#F5F5F7]">
               {isAlice
                 ? 'Пошаговая инструкция: как подключить Алису AI'
                 : 'Пошаговая инструкция: подключение Яндекс.Почты'}
@@ -110,23 +110,23 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
             type="button"
             onClick={onClose}
             aria-label="Закрыть инструкцию"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5 text-xs">
-          <div className="rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.06] px-4 py-3 text-[#1C1C1E] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/[0.12] dark:text-[#F5F5F7]">
-            <div className="flex items-center gap-2 font-semibold">
-              <BookOpen className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs sm:p-5">
+          <div className="rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.06] px-4 py-3 text-[#0F172A] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/[0.12] dark:text-[#F5F5F7]">
+            <div className="flex items-start gap-2 font-semibold">
+              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
               <span>
                 {isAlice
                   ? 'Подключение занимает 3–5 минут и делается один раз для вашего аккаунта.'
                   : 'Отправка идёт строго с вашего ящика @yandex.ru — письма не попадают в спам и видны коллегам.'}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#D1D1D6]">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#475569] dark:text-[#D1D1D6]">
               {isAlice
                 ? 'Ключи сохраняются в защищённой облачной строке вашего профиля (никто из коллег не имеет к ним доступа и не тратит ваш баланс).'
                 : 'Пароль приложения можно в любой момент отозвать в личном кабинете Яндекса. Для каждого сотрудника настройки почты свои.'}
@@ -139,34 +139,35 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
                 key={step.title}
                 className="ios-card rounded-2xl p-3.5 space-y-2"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0062CC] text-[11px] font-bold text-white dark:bg-[#0A84FF]">
-                      {index + 1}
-                    </span>
-                    <h3 className="text-xs font-semibold text-[#1C1C1E] sm:text-[13px] dark:text-[#F5F5F7]">
-                      {step.title}
-                    </h3>
-                  </div>
-                  {step.linkUrl && step.linkLabel && (
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0062CC] text-[11px] font-bold text-white dark:bg-[#0A84FF]">
+                    {index + 1}
+                  </span>
+                  <h3 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[#0F172A] dark:text-[#F5F5F7]">
+                    {step.title}
+                  </h3>
+                </div>
+
+                <p className="text-[12px] leading-relaxed text-[#334155] sm:pl-8 dark:text-[#E5E5EA]">
+                  {step.body}
+                </p>
+
+                {step.linkUrl && step.linkLabel && (
+                  <div className="pt-0.5 sm:pl-8">
                     <a
                       href={step.linkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                      className="ios-pill-btn inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-[11.5px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                     >
-                      <span>{step.linkLabel}</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <span className="truncate">{step.linkLabel}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
-                  )}
-                </div>
-
-                <p className="pl-8 text-[12px] leading-relaxed text-[#3A3A3C] dark:text-[#E5E5EA]">
-                  {step.body}
-                </p>
+                  </div>
+                )}
 
                 {step.tip && (
-                  <div className="ml-8 flex items-start gap-2 rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-[11px] leading-relaxed text-[#8C5200] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                  <div className="flex items-start gap-2 rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-[11px] leading-relaxed text-[#8C5200] sm:ml-8 dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{step.tip}</span>
                   </div>
@@ -176,15 +177,15 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
           </div>
 
           <div className="rounded-2xl border border-[#34C759]/25 bg-[#34C759]/[0.08] px-4 py-3 dark:border-[#30D158]/30 dark:bg-[#30D158]/[0.1]">
-            <div className="flex items-center gap-2 font-semibold text-[#1B7A34] dark:text-[#30D158]">
+            <div className="flex items-start gap-2 font-semibold text-[#1B7A34] dark:text-[#30D158]">
               {isAlice ? (
-                <KeyRound className="h-4 w-4 shrink-0" />
+                <KeyRound className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               )}
               <span>Частые ошибки, если что-то не сработало с первого раза:</span>
             </div>
-            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[11px] leading-relaxed text-[#3A3A3C] dark:text-[#E5E5EA]">
+            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[11px] leading-relaxed text-[#334155] dark:text-[#E5E5EA]">
               {isAlice ? (
                 <>
                   <li>
@@ -208,11 +209,11 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
           </div>
         </div>
 
-        <div className="safe-bottom flex shrink-0 justify-end border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 justify-end border-t border-slate-900/[0.1] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
           <button
             type="button"
             onClick={onClose}
-            className="ios-btn-blue inline-flex h-9 items-center justify-center rounded-full px-5 text-xs font-medium"
+            className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-5 text-xs font-medium sm:w-auto"
           >
             Понятно, вернуться в настройки
           </button>

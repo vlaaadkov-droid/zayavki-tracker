@@ -76,6 +76,7 @@ interface CompanyViewProps {
     position?: string;
     isActive: boolean;
   }) => Promise<boolean>;
+  onUpdateMyProfile?: (fullName: string, position: string) => Promise<boolean>;
   onAddSite: (name: string, code: string) => Promise<boolean>;
   onRenameSite?: (siteId: string, name: string) => Promise<boolean>;
   onToggleSiteArchive: (siteId: string, isArchived: boolean) => Promise<void>;
@@ -114,6 +115,7 @@ export function CompanyView({
   onCreateInvite,
   onDeleteInvite,
   onUpdateMember,
+  onUpdateMyProfile,
   onAddSite,
   onRenameSite,
   onToggleSiteArchive,
@@ -147,6 +149,10 @@ export function CompanyView({
   const [isSavingSiteName, setIsSavingSiteName] = useState(false);
 
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
+  const [editingProfileUserId, setEditingProfileUserId] = useState<string | null>(null);
+  const [editFullNameDraft, setEditFullNameDraft] = useState('');
+  const [editPositionDraft, setEditPositionDraft] = useState('');
+  const [isSavingMemberProfile, setIsSavingMemberProfile] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
 
   const [supName, setSupName] = useState('');
@@ -189,9 +195,9 @@ export function CompanyView({
           setIsCreatingOrg(false);
         }
       }}
-      className="ios-card space-y-3 rounded-3xl p-5"
+      className="ios-card space-y-3 rounded-3xl p-4 sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
           <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -657,14 +663,14 @@ export function CompanyView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Сотрудники */}
         <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5 lg:col-span-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+              <Users className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
               <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Сотрудники ({members.length})
               </h3>
             </div>
-            <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+            <span className="text-[11px] text-[#475569] dark:text-[#98989D]">
               Сотрудник площадки видит заявки своей площадки
             </span>
           </div>
@@ -674,6 +680,11 @@ export function CompanyView({
               const memberSite = sites.find((s) => s.id === member.siteId);
               const isSelf = member.userId === currentUserId;
               const isBusy = busyMemberId === member.userId;
+              const canEditProfile = (isSelf && Boolean(onUpdateMyProfile)) || isOrgAdmin;
+              const isEditingThisProfile = editingProfileUserId === member.userId;
+              const hasPlaceholderName =
+                !member.fullName.trim() ||
+                (Boolean(member.loginId) && member.fullName.trim() === member.loginId);
 
               return (
                 <div
@@ -709,11 +720,34 @@ export function CompanyView({
                             Отключён
                           </span>
                         )}
+                        {canEditProfile && !isEditingThisProfile && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingProfileUserId(member.userId);
+                              setEditFullNameDraft(
+                                hasPlaceholderName ? '' : member.fullName.trim()
+                              );
+                              setEditPositionDraft(member.position.trim());
+                            }}
+                            title="Изменить ФИО и должность"
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition ${
+                              isSelf && hasPlaceholderName
+                                ? 'bg-[#0062CC]/12 text-[#0062CC] hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
+                                : 'text-[#475569] hover:bg-slate-900/[0.08] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white'
+                            }`}
+                          >
+                            <Pencil className="h-2.5 w-2.5" />
+                            <span>
+                              {isSelf && hasPlaceholderName ? 'Указать ФИО' : 'ФИО'}
+                            </span>
+                          </button>
+                        )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#475569] dark:text-[#98989D]">
                         {member.position && <span>{member.position}</span>}
                         {member.loginId && <span className="font-mono">@{member.loginId}</span>}
-                        {member.email && <span>{member.email}</span>}
+                        {member.email && <span className="break-all">{member.email}</span>}
                         {memberSite && (
                           <span className="inline-flex items-center gap-1 text-[#1C1C1E] dark:text-[#E5E5EA]">
                             <MapPin className="h-3 w-3 text-[#0062CC] dark:text-[#64D2FF]" />
@@ -806,6 +840,79 @@ export function CompanyView({
                       </div>
                     )}
                   </div>
+
+                  {isEditingThisProfile && (
+                    <div className="mt-2.5 space-y-2 border-t border-slate-900/[0.08] pt-2.5 dark:border-white/[0.09]">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-medium text-[#334155] dark:text-[#98989D]">
+                            Фамилия, имя, отчество *
+                          </label>
+                          <input
+                            type="text"
+                            value={editFullNameDraft}
+                            onChange={(e) => setEditFullNameDraft(e.target.value)}
+                            placeholder="Иванов Сергей Александрович"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-medium text-[#334155] dark:text-[#98989D]">
+                            Должность
+                          </label>
+                          <input
+                            type="text"
+                            value={editPositionDraft}
+                            onChange={(e) => setEditPositionDraft(e.target.value)}
+                            placeholder="Напр. Снабженец"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isSavingMemberProfile || editFullNameDraft.trim().length < 2}
+                          onClick={async () => {
+                            setIsSavingMemberProfile(true);
+                            try {
+                              const ok =
+                                isSelf && onUpdateMyProfile
+                                  ? await onUpdateMyProfile(editFullNameDraft, editPositionDraft)
+                                  : await onUpdateMember({
+                                      userId: member.userId,
+                                      role: member.role,
+                                      siteId: member.siteId ?? null,
+                                      fullName: editFullNameDraft,
+                                      position: editPositionDraft,
+                                      isActive: member.isActive,
+                                    });
+                              if (ok) setEditingProfileUserId(null);
+                            } finally {
+                              setIsSavingMemberProfile(false);
+                            }
+                          }}
+                          className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
+                        >
+                          {isSavingMemberProfile ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Check className="h-3 w-3" />
+                          )}
+                          <span>Сохранить</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingMemberProfile}
+                          onClick={() => setEditingProfileUserId(null)}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-[11px] font-medium text-[#334155] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                        >
+                          <X className="h-3 w-3" />
+                          <span>Отмена</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

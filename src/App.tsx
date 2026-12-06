@@ -147,11 +147,13 @@ export function App() {
     isAuthChecking,
     workspacePrefs,
     emailSignature,
+    knownEmails,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
     handleSaveEmailSignature,
+    handleRememberEmails,
     handleSaveLoginId,
     handleSignOut,
   } = useAuthAndSettings({
@@ -305,6 +307,7 @@ export function App() {
     handleCreateInvite,
     handleDeleteInvite,
     handleUpdateMember,
+    handleUpdateMyProfile,
     handleAddSite,
     handleRenameSite,
     handleToggleSiteArchive,
@@ -1066,6 +1069,7 @@ export function App() {
               onCreateInvite={handleCreateInvite}
               onDeleteInvite={handleDeleteInvite}
               onUpdateMember={handleUpdateMember}
+              onUpdateMyProfile={handleUpdateMyProfile}
               onAddSite={handleAddSite}
               onRenameSite={handleRenameSite}
               onToggleSiteArchive={handleToggleSiteArchive}
@@ -1219,6 +1223,8 @@ export function App() {
           aiKeyVersion={aiKeyVersion}
           orgMembers={members}
           orgSuppliers={suppliers}
+          knownEmails={knownEmails}
+          onRememberEmails={handleRememberEmails}
           currentUserId={authUser?.id ?? null}
           currentUserEmail={authUser?.email ?? null}
           currentUserRole={membership?.role ?? null}
@@ -1242,11 +1248,25 @@ export function App() {
           localBackupCount={localBackupCount}
           userEmail={authUser?.email ?? null}
           userLoginId={userLoginId}
+          userFullName={
+            (membership?.fullName?.trim() && membership.fullName.trim() !== userLoginId
+              ? membership.fullName.trim()
+              : typeof authUser?.user_metadata?.full_name === 'string'
+                ? authUser.user_metadata.full_name.trim()
+                : membership?.fullName?.trim()) ?? ''
+          }
+          userPosition={
+            (membership?.position?.trim() ||
+              (typeof authUser?.user_metadata?.position === 'string'
+                ? authUser.user_metadata.position.trim()
+                : '')) ?? ''
+          }
           isInOrganization={Boolean(organization)}
           workspacePrefs={workspacePrefs}
           emailSignature={emailSignature}
           onSaveEmailSignature={handleSaveEmailSignature}
           onSignOut={handleSignOut}
+          onSaveMyProfile={authUser ? handleUpdateMyProfile : undefined}
           onSaveLoginId={async (nextLoginId) => {
             const ok = await handleSaveLoginId(nextLoginId);
             if (ok) {

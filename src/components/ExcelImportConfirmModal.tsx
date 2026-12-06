@@ -17,7 +17,7 @@ interface ExcelImportConfirmModalProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
 export function ExcelImportConfirmModal({
   pendingImport,
@@ -84,10 +84,10 @@ export function ExcelImportConfirmModal({
       className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
           <div className="flex min-w-0 items-center gap-2">
             <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#248A3D] dark:text-[#30D158]" />
-            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            <h2 className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
               Подтверждение импорта из Excel
             </h2>
           </div>
@@ -96,13 +96,13 @@ export function ExcelImportConfirmModal({
             disabled={isSaving}
             onClick={onClose}
             aria-label="Закрыть окно импорта"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
           <div className="ios-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
             <div className="min-w-0">
               <div className="truncate font-mono text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -199,7 +199,7 @@ export function ExcelImportConfirmModal({
           )}
         </div>
 
-        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-900/[0.1] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
           <button
             type="button"
             disabled={isSaving}

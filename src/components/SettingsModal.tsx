@@ -111,12 +111,15 @@ interface SettingsModalProps {
   localBackupCount: number;
   userEmail?: string | null;
   userLoginId?: string | null;
+  userFullName?: string | null;
+  userPosition?: string | null;
   isInOrganization?: boolean;
   workspacePrefs?: WorkspacePreferences;
   emailSignature?: string;
   onSaveEmailSignature?: (signature: string) => Promise<void>;
   onSignOut?: () => Promise<void>;
   onSaveLoginId?: (loginId: string) => Promise<boolean>;
+  onSaveMyProfile?: (fullName: string, position: string) => Promise<boolean>;
   onCopyText?: (text: string, label: string) => void;
   onCloudSettingsChange?: (patch: Partial<UserCloudSettings>) => void;
   onExportJson: () => void;
@@ -136,12 +139,15 @@ export function SettingsModal({
   localBackupCount,
   userEmail,
   userLoginId,
+  userFullName,
+  userPosition,
   isInOrganization = false,
   workspacePrefs,
   emailSignature,
   onSaveEmailSignature,
   onSignOut,
   onSaveLoginId,
+  onSaveMyProfile,
   onCopyText,
   onCloudSettingsChange,
   onExportJson,
@@ -186,6 +192,9 @@ export function SettingsModal({
   const [loginIdDraft, setLoginIdDraft] = useState('');
   const [isEditingLoginId, setIsEditingLoginId] = useState(false);
   const [isSavingLoginId, setIsSavingLoginId] = useState(false);
+  const [profileFullNameDraft, setProfileFullNameDraft] = useState('');
+  const [profilePositionDraft, setProfilePositionDraft] = useState('');
+  const [isSavingMyProfile, setIsSavingMyProfile] = useState(false);
   const [signatureInput, setSignatureInput] = useState('');
   const [isSavingSignature, setIsSavingSignature] = useState(false);
 
@@ -213,8 +222,12 @@ export function SettingsModal({
     );
     setLoginIdDraft(userLoginId ?? '');
     setIsEditingLoginId(!userLoginId);
+    const cleanFullName = (userFullName ?? '').trim();
+    const isJustLogin = Boolean(userLoginId && cleanFullName === userLoginId);
+    setProfileFullNameDraft(isJustLogin ? '' : cleanFullName);
+    setProfilePositionDraft((userPosition ?? '').trim());
     setSignatureInput(emailSignature ?? getEmailSignature());
-  }, [isOpen, initialTab, userLoginId, workspacePrefs, emailSignature]);
+  }, [isOpen, initialTab, userLoginId, userFullName, userPosition, workspacePrefs, emailSignature, userEmail]);
 
   if (!isOpen) return null;
 
@@ -383,10 +396,10 @@ export function SettingsModal({
       className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.1] px-5 py-3.5 dark:border-white/[0.09]">
-          <div className="flex items-center gap-2">
-            <Settings className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-            <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
+          <div className="flex min-w-0 items-center gap-2">
+            <Settings className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
               Настройки
             </h2>
           </div>
@@ -394,13 +407,13 @@ export function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Закрыть настройки"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="shrink-0 px-5 pt-3.5 pb-2">
+        <div className="shrink-0 px-4 pt-3.5 pb-2 sm:px-5">
           <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 sm:grid-cols-4 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
@@ -478,109 +491,144 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="safe-bottom-lg min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 pt-2 text-xs">
-          {userEmail && (
-            <div className="ios-card space-y-2.5 rounded-2xl px-3.5 py-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <UserCircle2 className="h-5 w-5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                        {userEmail}
-                      </span>
-                      {userLoginId && !isEditingLoginId && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onCopyText?.(userLoginId, `Логин @${userLoginId} скопирован`)
-                          }
-                          title="Нажмите, чтобы скопировать короткий логин"
-                          className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
-                        >
-                          <span>@{userLoginId}</span>
-                          {onCopyText && <Copy className="h-2.5 w-2.5" />}
-                        </button>
+        <div className="safe-bottom-lg min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 pt-2 text-xs sm:px-5">
+          {userEmail && (() => {
+            const cleanAccFullName = (userFullName ?? '').trim();
+            const hasRealFullName = Boolean(
+              cleanAccFullName && cleanAccFullName !== userLoginId
+            );
+            const cleanAccPosition = (userPosition ?? '').trim();
+            return (
+              <div className="ios-card space-y-2.5 rounded-2xl px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <UserCircle2 className="h-5 w-5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+                    <div className="min-w-0">
+                      {hasRealFullName && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                            {cleanAccFullName}
+                          </span>
+                          {cleanAccPosition && (
+                            <span className="truncate text-[11px] text-[#475569] dark:text-[#98989D]">
+                              · {cleanAccPosition}
+                            </span>
+                          )}
+                        </div>
                       )}
-                      {userLoginId && !isEditingLoginId && onSaveLoginId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLoginIdDraft(userLoginId);
-                            setIsEditingLoginId(true);
-                          }}
-                          title="Изменить короткий логин"
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white"
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`truncate ${
+                            hasRealFullName
+                              ? 'text-[11px] text-[#475569] dark:text-[#98989D]'
+                              : 'font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]'
+                          }`}
                         >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
-                      Синхронизация аккаунта активна
+                          {userEmail}
+                        </span>
+                        {userLoginId && !isEditingLoginId && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onCopyText?.(userLoginId, `Логин @${userLoginId} скопирован`)
+                            }
+                            title="Нажмите, чтобы скопировать короткий логин"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                          >
+                            <span>@{userLoginId}</span>
+                            {onCopyText && <Copy className="h-2.5 w-2.5" />}
+                          </button>
+                        )}
+                        {userLoginId && !isEditingLoginId && onSaveLoginId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoginIdDraft(userLoginId);
+                              setIsEditingLoginId(true);
+                            }}
+                            title="Изменить короткий логин"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        {!hasRealFullName && onSaveMyProfile && activeTab !== 'profile' && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('profile')}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                          >
+                            <Plus className="h-2.5 w-2.5" />
+                            <span>Указать ФИО</span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
+                        Синхронизация аккаунта активна
+                      </div>
                     </div>
                   </div>
-                </div>
-                {onSignOut && (
-                  <button
-                    type="button"
-                    onClick={() => void onSignOut()}
-                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Выйти</span>
-                  </button>
-                )}
-              </div>
-
-              {onSaveLoginId && (isEditingLoginId || !userLoginId) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-slate-900/[0.07] pt-2 dark:border-white/[0.08]">
-                  <div className="relative min-w-[180px] flex-1">
-                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-[#8E8E93]">
-                      @
-                    </span>
-                    <input
-                      type="text"
-                      value={loginIdDraft}
-                      onChange={(e) => setLoginIdDraft(e.target.value)}
-                      spellCheck={false}
-                      placeholder="Короткий логин (напр. ivanov_s)"
-                      className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isSavingLoginId || !loginIdDraft.trim()}
-                    onClick={async () => {
-                      setIsSavingLoginId(true);
-                      try {
-                        const ok = await onSaveLoginId(loginIdDraft);
-                        if (ok) setIsEditingLoginId(false);
-                      } finally {
-                        setIsSavingLoginId(false);
-                      }
-                    }}
-                    className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
-                  >
-                    {isSavingLoginId && <Loader2 className="h-3 w-3 animate-spin" />}
-                    <span>Сохранить логин</span>
-                  </button>
-                  {userLoginId && (
+                  {onSignOut && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setLoginIdDraft(userLoginId);
-                        setIsEditingLoginId(false);
-                      }}
-                      className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                      onClick={() => void onSignOut()}
+                      className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 text-xs font-medium leading-none text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
                     >
-                      Отмена
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Выйти</span>
                     </button>
                   )}
                 </div>
-              )}
-            </div>
-          )}
+
+                {onSaveLoginId && (isEditingLoginId || !userLoginId) && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-900/[0.07] pt-2 dark:border-white/[0.08]">
+                    <div className="relative min-w-[180px] flex-1">
+                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-[#8E8E93]">
+                        @
+                      </span>
+                      <input
+                        type="text"
+                        value={loginIdDraft}
+                        onChange={(e) => setLoginIdDraft(e.target.value)}
+                        spellCheck={false}
+                        placeholder="Короткий логин (напр. ivanov_s)"
+                        className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingLoginId || !loginIdDraft.trim()}
+                      onClick={async () => {
+                        setIsSavingLoginId(true);
+                        try {
+                          const ok = await onSaveLoginId(loginIdDraft);
+                          if (ok) setIsEditingLoginId(false);
+                        } finally {
+                          setIsSavingLoginId(false);
+                        }
+                      }}
+                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
+                    >
+                      {isSavingLoginId && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>Сохранить логин</span>
+                    </button>
+                    {userLoginId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginIdDraft(userLoginId);
+                          setIsEditingLoginId(false);
+                        }}
+                        className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                      >
+                        Отмена
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {activeTab === 'ai' ? (
             <>
@@ -721,9 +769,9 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => setGuideMode('alice')}
-                      className="ios-pill-btn inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                      className="ios-pill-btn inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-left text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                     >
-                      <BookOpen className="h-3.5 w-3.5" />
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
                       <span>Полная инструкция для новичков</span>
                     </button>
                     <a
@@ -765,9 +813,9 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={() => setGuideMode('yandex_mail')}
-                  className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                  className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-[11px] font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                 >
-                  <BookOpen className="h-3.5 w-3.5" />
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
                   <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
                 </button>
 
@@ -995,6 +1043,79 @@ export function SettingsModal({
             </>
           ) : activeTab === 'profile' ? (
             <>
+              {userEmail && onSaveMyProfile && (
+                <div className="ios-card rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      Моё имя и должность
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        (userFullName ?? '').trim() &&
+                        (userFullName ?? '').trim() !== userLoginId
+                          ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                          : 'bg-[#FF9500]/15 text-[#9A5200] dark:bg-[#FF9F0A]/20 dark:text-[#FFD60A]'
+                      }`}
+                    >
+                      {(userFullName ?? '').trim() &&
+                      (userFullName ?? '').trim() !== userLoginId
+                        ? 'Заполнено'
+                        : 'Не указано'}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                    Укажите фамилию, имя и должность — коллеги будут видеть их вместо логина в заявках, списке сотрудников и обращениях писем.
+                  </p>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                        Фамилия, имя, отчество (ФИО) *
+                      </label>
+                      <input
+                        type="text"
+                        value={profileFullNameDraft}
+                        onChange={(e) => setProfileFullNameDraft(e.target.value)}
+                        placeholder="Иванов Сергей Александрович"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                        Должность
+                      </label>
+                      <input
+                        type="text"
+                        value={profilePositionDraft}
+                        onChange={(e) => setProfilePositionDraft(e.target.value)}
+                        placeholder="Напр. Снабженец / Инженер КИПиА"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isSavingMyProfile || profileFullNameDraft.trim().length < 2}
+                      onClick={async () => {
+                        setIsSavingMyProfile(true);
+                        try {
+                          await onSaveMyProfile(profileFullNameDraft, profilePositionDraft);
+                        } finally {
+                          setIsSavingMyProfile(false);
+                        }
+                      }}
+                      className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs disabled:opacity-50"
+                    >
+                      {isSavingMyProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Сохранить ФИО и должность</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {isInOrganization ? (
                 <div className="ios-card rounded-2xl p-4 space-y-1.5">
                   <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">

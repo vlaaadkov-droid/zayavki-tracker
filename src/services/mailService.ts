@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ORG_ROLE_META } from '../constants/organization';
 import type {
+  EmailContact,
   EmailDeliveryMode,
+  OrganizationMember,
+  OrganizationSupplier,
   RequestEmailLog,
   YandexMailConfig,
 } from '../types/procurement';
@@ -12,6 +16,7 @@ export const YANDEX_MAIL_PASSWORD_KEY = 'procurement_ymail_pass_v1';
 export const YANDEX_MAIL_FN_URL_KEY = 'procurement_ymail_fn_v1';
 export const EMAIL_SIGNATURE_KEY = 'procurement_email_signature_v1';
 export const EMAIL_DRAFTS_KEY = 'procurement_email_drafts_v1';
+export const KNOWN_EMAILS_KEY = 'procurement_known_emails_v1';
 export const DEFAULT_YANDEX_MAIL_FUNCTION_URL =
   'https://functions.yandexcloud.net/d4en24eh5fshvhttlvdg';
 
@@ -509,4 +514,360 @@ export async function logRequestEmail(
   }
 
   return payload.emailLog ?? null;
+}
+
+const MAX_KNOWN_EMAILS = 200;
+const EMAIL_ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface KnownEmailEntry {
+  email: string;
+  label?: string;
+  count: number;
+  lastUsedAt: string;
+}
+
+export interface EmailSuggestionItem {
+  email: string;
+  label: string;
+  subtitle?: string;
+  source: 'member' | 'supplier' | 'contact' | 'recent';
+  usageCount: number;
+}
+
+export function normalizeKnownEmailEntries(raw: unknown): KnownEmailEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const byEmail = new Map<string, KnownEmailEntry>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rawEmail =
+      typeof (item as { email?: unknown }).email === 'string'
+        ? (item as { email: string }).email.trim().toLowerCase()
+        : '';
+    if (!EMAIL_ADDRESS_RE.test(rawEmail)) continue;
+
+    const rawLabel =
+      typeof (item as { label?: unknown }).label === 'string'
+        ? (item as { label: string }).label.trim()
+        : '';
+    const rawCount = Number((item as { count?: unknown }).count);
+    const count = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 1;
+    const rawLastUsedAt =
+      typeof (item as { lastUsedAt?: unknown }).lastUsedAt === 'string'
+        ? (item as { lastUsedAt: string }).lastUsedAt.trim()
+        : '';
+    const lastUsedAt = rawLastUsedAt || new Date(0).toISOString();
+
+    const existing = byEmail.get(rawEmail);
+    if (!existing) {
+      byEmail.set(rawEmail, {
+        email: rawEmail,
+        ...(rawLabel ? { label: rawLabel } : {}),
+        count,
+        lastUsedAt,
+      });
+    } else {
+      const nextTime =
+        Date.parse(lastUsedAt) > Date.parse(existing.lastUsedAt)
+          ? lastUsedAt
+          : existing.lastUsedAt;
+      byEmail.set(rawEmail, {
+        email: rawEmail,
+        ...(rawLabel || existing.label ? { label: rawLabel || existing.label } : {}),
+        count: Math.max(existing.count, count),
+        lastUsedAt: nextTime,
+      });
+    }
+  }
+
+  return Array.from(byEmail.values())
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return (Date.parse(b.lastUsedAt) || 0) - (Date.parse(a.lastUsedAt) || 0);
+    })
+    .slice(0, MAX_KNOWN_EMAILS);
+}
+
+export function getKnownEmails(): KnownEmailEntry[] {
+  const storage = getStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(KNOWN_EMAILS_KEY);
+    if (!raw) return [];
+    return normalizeKnownEmailEntries(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function saveKnownEmails(entries: KnownEmailEntry[]): KnownEmailEntry[] {
+  const normalized = normalizeKnownEmailEntries(entries);
+  const storage = getStorage();
+  if (!storage) return normalized;
+  try {
+    if (normalized.length === 0) {
+      storage.removeItem(KNOWN_EMAILS_KEY);
+    } else {
+      storage.setItem(KNOWN_EMAILS_KEY, JSON.stringify(normalized));
+    }
+  } catch {
+    // ignore
+  }
+  return normalized;
+}
+
+export function clearLocalKnownEmails(): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(KNOWN_EMAILS_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function mergeKnownEmailLists(
+  primary: KnownEmailEntry[],
+  secondary: KnownEmailEntry[]
+): KnownEmailEntry[] {
+  return normalizeKnownEmailEntries([...primary, ...secondary]);
+}
+
+export function rememberKnownEmails(
+  items: Array<string | { email: string; label?: string }>
+): KnownEmailEntry[] {
+  const current = getKnownEmails();
+  const map = new Map<string, KnownEmailEntry>();
+  for (const entry of current) {
+    map.set(entry.email, entry);
+  }
+
+  const nowIso = new Date().toISOString();
+  let changed = false;
+
+  for (const item of items) {
+    const rawEmail = typeof item === 'string' ? item : item.email;
+    const rawLabel = typeof item === 'string' ? '' : (item.label ?? '').trim();
+    const cleanEmail = rawEmail.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(cleanEmail)) continue;
+
+    changed = true;
+    const existing = map.get(cleanEmail);
+    if (existing) {
+      map.set(cleanEmail, {
+        email: cleanEmail,
+        ...(rawLabel || existing.label ? { label: rawLabel || existing.label } : {}),
+        count: existing.count + 1,
+        lastUsedAt: nowIso,
+      });
+    } else {
+      map.set(cleanEmail, {
+        email: cleanEmail,
+        ...(rawLabel ? { label: rawLabel } : {}),
+        count: 1,
+        lastUsedAt: nowIso,
+      });
+    }
+  }
+
+  if (!changed) return current;
+  return saveKnownEmails(Array.from(map.values()));
+}
+
+export async function syncKnownEmailsToCloud(
+  entries: KnownEmailEntry[],
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const { data: sessionData } = await client.auth.getSession();
+  if (!sessionData.session) return;
+  const trimmed = normalizeKnownEmailEntries(entries).slice(0, 100);
+  await client.auth.updateUser({
+    data: { known_emails: trimmed },
+  });
+}
+
+export async function fetchRecentLoggedEmails(
+  client: SupabaseClient | null = supabaseClient
+): Promise<KnownEmailEntry[]> {
+  if (!client) return [];
+  try {
+    const { data, error } = await client
+      .from('request_emails')
+      .select('to_emails, cc_emails, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error || !Array.isArray(data)) return [];
+    const collected: KnownEmailEntry[] = [];
+    for (const row of data as Array<{
+      to_emails?: unknown;
+      cc_emails?: unknown;
+      created_at?: unknown;
+    }>) {
+      const createdAt =
+        typeof row.created_at === 'string' && row.created_at
+          ? row.created_at
+          : new Date(0).toISOString();
+      const lists = [row.to_emails, row.cc_emails];
+      for (const list of lists) {
+        if (!Array.isArray(list)) continue;
+        for (const raw of list) {
+          if (typeof raw !== 'string') continue;
+          const clean = raw.trim().toLowerCase();
+          if (!EMAIL_ADDRESS_RE.test(clean)) continue;
+          collected.push({ email: clean, count: 1, lastUsedAt: createdAt });
+        }
+      }
+    }
+    return normalizeKnownEmailEntries(collected);
+  } catch {
+    return [];
+  }
+}
+
+const SOURCE_PRIORITY: Record<EmailSuggestionItem['source'], number> = {
+  member: 0,
+  supplier: 1,
+  contact: 2,
+  recent: 3,
+};
+
+export function searchEmailSuggestions(params: {
+  query: string;
+  excludeEmails?: string[];
+  orgMembers?: OrganizationMember[];
+  orgSuppliers?: OrganizationSupplier[];
+  personalContacts?: EmailContact[];
+  knownEmails?: KnownEmailEntry[];
+  limit?: number;
+}): EmailSuggestionItem[] {
+  const {
+    query,
+    excludeEmails = [],
+    orgMembers = [],
+    orgSuppliers = [],
+    personalContacts = [],
+    knownEmails = [],
+    limit = 8,
+  } = params;
+
+  const excluded = new Set(excludeEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const pool = new Map<string, EmailSuggestionItem>();
+
+  const usageByEmail = new Map<string, number>();
+  for (const k of knownEmails) {
+    const clean = k.email.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(clean)) continue;
+    usageByEmail.set(clean, Math.max(usageByEmail.get(clean) ?? 0, k.count));
+  }
+
+  for (const m of orgMembers) {
+    if (!m.isActive || !m.email) continue;
+    const email = m.email.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(email) || excluded.has(email) || pool.has(email)) continue;
+
+    const label = m.fullName.trim() || (m.loginId ? `@${m.loginId}` : email);
+    const roleLabel = ORG_ROLE_META[m.role]?.shortLabel;
+    const subParts = [m.position.trim() || roleLabel, m.loginId ? `@${m.loginId}` : ''].filter(
+      Boolean
+    );
+    pool.set(email, {
+      email,
+      label,
+      subtitle: subParts.join(' · ') || 'Сотрудник',
+      source: 'member',
+      usageCount: usageByEmail.get(email) ?? 0,
+    });
+  }
+
+  for (const s of orgSuppliers) {
+    if (!s.email) continue;
+    const email = s.email.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(email) || excluded.has(email) || pool.has(email)) continue;
+
+    const subParts = ['Поставщик', s.contactName.trim()].filter(Boolean);
+    pool.set(email, {
+      email,
+      label: s.name.trim() || email,
+      subtitle: subParts.join(' · '),
+      source: 'supplier',
+      usageCount: usageByEmail.get(email) ?? 0,
+    });
+  }
+
+  for (const c of personalContacts) {
+    if (!c.email) continue;
+    const email = c.email.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(email) || excluded.has(email) || pool.has(email)) continue;
+
+    const fio = [c.lastName, c.firstName, c.middleName]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(' ');
+    const label = fio || c.position.trim() || email;
+    pool.set(email, {
+      email,
+      label,
+      subtitle: c.position.trim() || 'Контакт',
+      source: 'contact',
+      usageCount: usageByEmail.get(email) ?? 0,
+    });
+  }
+
+  for (const k of knownEmails) {
+    const email = k.email.trim().toLowerCase();
+    if (!EMAIL_ADDRESS_RE.test(email) || excluded.has(email) || pool.has(email)) continue;
+
+    pool.set(email, {
+      email,
+      label: k.label?.trim() || email,
+      subtitle: 'Ранее использовался',
+      source: 'recent',
+      usageCount: k.count,
+    });
+  }
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+
+  const scored: Array<{ item: EmailSuggestionItem; score: number }> = [];
+
+  for (const item of pool.values()) {
+    const emailLower = item.email.toLowerCase();
+    const labelLower = item.label.toLowerCase();
+    const subtitleLower = (item.subtitle ?? '').toLowerCase();
+    const searchable = `${emailLower} ${labelLower} ${subtitleLower}`;
+
+    if (tokens.length > 0 && !tokens.every((t) => searchable.includes(t))) {
+      continue;
+    }
+
+    let score = 0;
+    if (normalizedQuery) {
+      const q = tokens[0] ?? normalizedQuery;
+      const labelWords = labelLower.split(/[\s,._@-]+/).filter(Boolean);
+      if (emailLower.startsWith(normalizedQuery) || emailLower.startsWith(q)) {
+        score = 3;
+      } else if (labelWords.some((w) => w.startsWith(q)) || labelLower.startsWith(normalizedQuery)) {
+        score = 2;
+      } else if (subtitleLower.includes(`@${q}`) || subtitleLower.startsWith(q)) {
+        score = 1;
+      }
+    }
+
+    scored.push({ item, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.item.usageCount !== a.item.usageCount) {
+      return b.item.usageCount - a.item.usageCount;
+    }
+    const sourceDiff = SOURCE_PRIORITY[a.item.source] - SOURCE_PRIORITY[b.item.source];
+    if (sourceDiff !== 0) return sourceDiff;
+    return a.item.email.localeCompare(b.item.email, 'ru');
+  });
+
+  return scored.slice(0, limit).map((entry) => entry.item);
 }

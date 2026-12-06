@@ -2,9 +2,16 @@ import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMyLoginId, saveMyLoginId, signOut } from '../services/authService';
 import {
+  fetchRecentLoggedEmails,
   getEmailSignature,
+  getKnownEmails,
+  mergeKnownEmailLists,
+  rememberKnownEmails,
   saveEmailSignature,
+  saveKnownEmails,
   syncEmailSignatureToCloud,
+  syncKnownEmailsToCloud,
+  type KnownEmailEntry,
 } from '../services/mailService';
 import { isSupabaseConfigured, supabaseClient } from '../services/supabaseClient';
 import {
@@ -44,6 +51,7 @@ export function useAuthAndSettings({
     getWorkspacePreferences
   );
   const [emailSignature, setEmailSignature] = useState<string>(getEmailSignature);
+  const [knownEmails, setKnownEmails] = useState<KnownEmailEntry[]>(getKnownEmails);
   const [aiKeyVersion, setAiKeyVersion] = useState(0);
 
   const authUserMetaRef = useRef<Record<string, unknown> | undefined>(undefined);
@@ -109,6 +117,7 @@ export function useAuthAndSettings({
     if (!authUserId) {
       setUserLoginId(null);
       setEmailSignature('');
+      setKnownEmails([]);
       onSignedOutResetRef.current();
       return;
     }
@@ -116,9 +125,10 @@ export function useAuthAndSettings({
     let cancelled = false;
     const bootstrapUserSession = async () => {
       try {
-        const [synced, loginId] = await Promise.all([
+        const [synced, loginId, recentLogged] = await Promise.all([
           syncSettingsOnLogin(authUserId, latestThemeRef.current),
           fetchMyLoginId(authUserId),
+          fetchRecentLoggedEmails().catch(() => []),
         ]);
         if (!cancelled) {
           setTheme(synced.theme);
@@ -131,6 +141,17 @@ export function useAuthAndSettings({
           } else {
             setEmailSignature(getEmailSignature());
           }
+          const metaKnownRaw = authUserMetaRef.current?.known_emails;
+          const metaKnown = Array.isArray(metaKnownRaw)
+            ? (metaKnownRaw as KnownEmailEntry[])
+            : [];
+          const mergedKnown = saveKnownEmails(
+            mergeKnownEmailLists(
+              mergeKnownEmailLists(getKnownEmails(), metaKnown),
+              recentLogged
+            )
+          );
+          setKnownEmails(mergedKnown);
           setAiKeyVersion((v) => v + 1);
           setUserLoginId(loginId);
         }
@@ -247,11 +268,23 @@ export function useAuthAndSettings({
     [authUserId, onShowToast]
   );
 
+  const handleRememberEmails = useCallback(
+    (items: Array<string | { email: string; label?: string }>) => {
+      const updated = rememberKnownEmails(items);
+      setKnownEmails(updated);
+      if (authUserId) {
+        void syncKnownEmailsToCloud(updated).catch(() => {});
+      }
+    },
+    [authUserId]
+  );
+
   const handleSignOut = useCallback(async () => {
     try {
       await signOut();
       setUserLoginId(null);
       setEmailSignature('');
+      setKnownEmails([]);
       setWorkspacePrefs(getWorkspacePreferences());
       onSignedOutResetRef.current();
       setAiKeyVersion((v) => v + 1);
@@ -269,11 +302,13 @@ export function useAuthAndSettings({
     isAuthChecking,
     workspacePrefs,
     emailSignature,
+    knownEmails,
     aiKeyVersion,
     bumpAiKeyVersion,
     handleToggleTheme,
     handleCloudSettingsChange,
     handleSaveEmailSignature,
+    handleRememberEmails,
     handleSaveLoginId,
     handleSignOut,
   };

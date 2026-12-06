@@ -13,6 +13,7 @@ import {
   getSavedWorkspaceId,
   migrateMyRequestsToOrg,
   setSavedWorkspaceId,
+  updateMyOrgProfile,
   updateOrgMember,
   updateOrgSite,
 } from '../services/organizationService';
@@ -332,6 +333,49 @@ export function useOrganization({
     [context.organization, onShowToast, refreshOrganization]
   );
 
+  const handleUpdateMyProfile = useCallback(
+    async (fullName: string, position: string): Promise<boolean> => {
+      try {
+        const res = await updateMyOrgProfile({
+          fullName,
+          position,
+          orgId: context.organization?.id ?? null,
+          currentUserId: authUserId,
+          currentRole: context.membership?.role ?? null,
+          currentSiteId: context.membership?.siteId ?? null,
+          currentIsActive: context.membership?.isActive ?? true,
+        });
+        if (res.syncedToCompany) {
+          await refreshOrganization(activeWorkspaceRef.current || undefined);
+          await onOrgRequestsChanged?.();
+          onShowToast(`Профиль сохранён: ${res.fullName}`, 'success');
+        } else {
+          onShowToast(
+            'ФИО сохранено в вашем аккаунте. Чтобы его увидели коллеги по компании, нужно применить SQL-обновление в Supabase',
+            'info'
+          );
+        }
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось сохранить ФИО и должность',
+          'error'
+        );
+        return false;
+      }
+    },
+    [
+      authUserId,
+      context.membership?.isActive,
+      context.membership?.role,
+      context.membership?.siteId,
+      context.organization?.id,
+      onOrgRequestsChanged,
+      onShowToast,
+      refreshOrganization,
+    ]
+  );
+
   const handleAddSite = useCallback(
     async (name: string, code: string): Promise<boolean> => {
       if (!context.organization) return false;
@@ -470,6 +514,7 @@ export function useOrganization({
     handleCreateInvite,
     handleDeleteInvite,
     handleUpdateMember,
+    handleUpdateMyProfile,
     handleAddSite,
     handleRenameSite,
     handleToggleSiteArchive,

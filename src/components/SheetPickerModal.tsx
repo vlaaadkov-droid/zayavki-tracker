@@ -15,27 +15,28 @@ export function SheetPickerModal({
   if (!inspected) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-md">
-      <div className="ios-sheet w-full max-w-lg rounded-3xl">
-        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
+    <div className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
+      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
           <div className="flex items-center gap-2 min-w-0">
-            <Layers className="h-4 w-4 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
-            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            <Layers className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+            <h2 className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
               Выберите лист для импорта
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1 text-[#8E8E93] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+            aria-label="Закрыть выбор листа"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-5">
-          <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-            В файле <span className="font-mono font-semibold">{inspected.fileName}</span>{' '}
+        <div className="safe-bottom min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <p className="text-xs text-[#475569] dark:text-[#98989D]">
+            В файле <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F5F5F7]">{inspected.fileName}</span>{' '}
             найдено несколько листов ({inspected.sheets.length}). Выберите нужный:
           </p>
 
@@ -49,17 +50,17 @@ export function SheetPickerModal({
                   onClick={() => onSelectSheet(sheet.name)}
                   className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${
                     isRecommended
-                      ? 'border-[#007AFF]/35 bg-[#007AFF]/[0.06] hover:bg-[#007AFF]/[0.12] dark:border-[#0A84FF]/40 dark:bg-[#0A84FF]/10'
-                      : 'border-black/[0.08] hover:bg-black/[0.04] dark:border-white/[0.1] dark:hover:bg-white/[0.06]'
+                      ? 'border-[#0062CC]/35 bg-[#0062CC]/[0.06] hover:bg-[#0062CC]/[0.12] dark:border-[#0A84FF]/40 dark:bg-[#0A84FF]/10'
+                      : 'border-slate-900/[0.14] bg-white hover:bg-slate-50 dark:border-white/[0.1] dark:bg-transparent dark:hover:bg-white/[0.06]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#6E6E73] dark:text-[#98989D]" />
+                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#475569] dark:text-[#98989D]" />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                      <div className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                         {sheet.name}
                       </div>
-                      <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      <div className="text-[11px] text-[#475569] dark:text-[#98989D]">
                         Совпало колонок: {sheet.matchedColumns} · Строк данных: ~
                         {sheet.estimatedRows}
                       </div>

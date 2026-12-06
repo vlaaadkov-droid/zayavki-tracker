@@ -298,6 +298,106 @@ export async function updateOrgMember(
   }
 }
 
+export interface UpdateMyProfileResult {
+  fullName: string;
+  position: string;
+  syncedToCompany: boolean;
+}
+
+export async function updateMyOrgProfile(
+  params: {
+    fullName: string;
+    position?: string;
+    orgId?: string | null;
+    currentUserId?: string | null;
+    currentRole?: OrgRole | null;
+    currentSiteId?: string | null;
+    currentIsActive?: boolean;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<UpdateMyProfileResult> {
+  const cleanFullName = params.fullName.trim();
+  const cleanPosition = (params.position ?? '').trim();
+
+  if (cleanFullName.length < 2) {
+    throw new Error('Укажите имя и фамилию (минимум 2 символа)');
+  }
+
+  if (!client) {
+    return {
+      fullName: cleanFullName,
+      position: cleanPosition,
+      syncedToCompany: false,
+    };
+  }
+
+  const { error: metaError } = await client.auth.updateUser({
+    data: {
+      full_name: cleanFullName,
+      position: cleanPosition,
+    },
+  });
+  if (metaError) {
+    throw new Error(
+      metaError.message || 'Не удалось сохранить ФИО и должность в аккаунте'
+    );
+  }
+
+  const { error } = await client.rpc('update_my_org_profile', {
+    p_full_name: cleanFullName,
+    p_position: cleanPosition,
+  });
+
+  if (!error) {
+    return {
+      fullName: cleanFullName,
+      position: cleanPosition,
+      syncedToCompany: true,
+    };
+  }
+
+  const msg = (error.message ?? '').toLowerCase();
+  const isMissingRpc =
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    msg.includes('could not find the function') ||
+    msg.includes('does not exist');
+
+  if (isMissingRpc) {
+    if (
+      params.currentRole === 'admin' &&
+      params.orgId &&
+      params.currentUserId
+    ) {
+      await updateOrgMember(
+        {
+          orgId: params.orgId,
+          userId: params.currentUserId,
+          role: 'admin',
+          siteId: params.currentSiteId ?? null,
+          fullName: cleanFullName,
+          position: cleanPosition,
+          isActive: params.currentIsActive ?? true,
+        },
+        client
+      );
+      return {
+        fullName: cleanFullName,
+        position: cleanPosition,
+        syncedToCompany: true,
+      };
+    }
+
+    return {
+      fullName: cleanFullName,
+      position: cleanPosition,
+      syncedToCompany: false,
+    };
+  }
+
+  throw new Error(error.message || 'Не удалось обновить ФИО и должность');
+}
+
 export async function createOrgSite(
   params: { orgId: string; name: string; code?: string; sortOrder?: number },
   client: SupabaseClient | null = supabaseClient
