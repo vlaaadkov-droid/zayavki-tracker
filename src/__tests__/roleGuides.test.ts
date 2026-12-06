@@ -4,13 +4,20 @@ import {
   applyToggleAllItemsReceived,
   changeRequestStatus,
 } from '../services/storageService';
-import type { ProcurementRequest, RequestStatus } from '../types/procurement';
+import type {
+  OrganizationMember,
+  ProcurementRequest,
+  RequestStatus,
+} from '../types/procurement';
 import {
   canDeleteRequest,
+  formatDeliveryEtaSummary,
   getBuyerAssignmentPermissions,
   getNextActionForRequest,
   getRoleOnboardingConfig,
+  resolveAutoStatusAfterEmailSend,
 } from '../utils/roleGuides';
+import { EMAIL_TEMPLATES } from '../utils/templates';
 import { DEFAULT_WORKSPACE_PREFERENCES } from '../utils/workspacePrefs';
 
 function makeRequest(
@@ -288,5 +295,120 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
         hasAssignHandler: true,
       })
     ).toEqual({ canSelectAnyBuyer: false, canClaimUnassigned: false });
+  });
+
+  it('automatically transitions request status after email sends across the whole workflow', () => {
+    const members: OrganizationMember[] = [
+      {
+        orgId: 'org-1',
+        userId: 'user-buyer',
+        role: 'buyer',
+        fullName: 'Петров Владимир',
+        position: 'Снабженец',
+        isActive: true,
+        joinedAt: '2026-01-01T00:00:00Z',
+        loginId: 'vladkv',
+        email: 'buyer@agrolip.ru',
+      },
+      {
+        orgId: 'org-1',
+        userId: 'user-dir',
+        role: 'director',
+        fullName: 'Аничкин Сергей Александрович',
+        position: 'Директор',
+        isActive: true,
+        joinedAt: '2026-01-01T00:00:00Z',
+        loginId: 'director_s',
+        email: 'director@agrolip.ru',
+      },
+    ];
+
+    // 1. Черновик -> У снабженца + автоназначение снабженца по e-mail
+    const draftToBuyer = resolveAutoStatusAfterEmailSend({
+      request: makeRequest({ status: 'draft', assignedBuyerId: null }),
+      templateId: 'anton_new',
+      recipientGroup: 'anton',
+      toEmails: ['buyer@agrolip.ru'],
+      ccEmails: ['director@agrolip.ru'],
+      orgMembers: members,
+      currentUserRole: 'initiator',
+    });
+    expect(draftToBuyer.nextStatus).toBe('waiting_invoice');
+    expect(draftToBuyer.autoAssignBuyerId).toBe('user-buyer');
+    expect(draftToBuyer.notifyEvent).toBe('sent_to_supply');
+
+    // 2. У снабженца + счёт -> На согласовании + создание согласования директору
+    const buyerToDirector = resolveAutoStatusAfterEmailSend({
+      request: makeRequest({
+        status: 'waiting_invoice',
+        assignedBuyerId: 'user-buyer',
+        invoices: [
+          {
+            id: 'inv-1',
+            number: 'T-55',
+            supplier: 'Агромакс',
+            amount: 18000,
+            paymentStatus: 'unpaid',
+            createdAt: '2026-12-06T10:00:00Z',
+          },
+        ],
+      }),
+      templateId: 'director_approval',
+      recipientGroup: 'director',
+      toEmails: ['director@agrolip.ru'],
+      ccEmails: [],
+      orgMembers: members,
+      currentUserRole: 'buyer',
+    });
+    expect(buyerToDirector.nextStatus).toBe('waiting_approval');
+    expect(buyerToDirector.createApprovalTarget).toEqual({
+      target: 'director_s',
+      targetType: 'login',
+    });
+
+    // 3. На согласовании + письмо руководителя «Согласовано — в закупку» -> Согласовано / В пути
+    const directorApproved = resolveAutoStatusAfterEmailSend({
+      request: makeRequest({ status: 'waiting_approval' }),
+      templateId: 'director_approved',
+      recipientGroup: 'director',
+      toEmails: ['init@agrolip.ru', 'buyer@agrolip.ru'],
+      ccEmails: [],
+      orgMembers: members,
+      currentUserRole: 'director',
+    });
+    expect(directorApproved.nextStatus).toBe('in_delivery');
+    expect(directorApproved.directApprove).toBe(true);
+
+    // 4. В пути и закрытые заявки не меняются от уточняющих писем
+    const deliveryPing = resolveAutoStatusAfterEmailSend({
+      request: makeRequest({ status: 'in_delivery' }),
+      templateId: 'anton_delivery',
+      recipientGroup: 'anton',
+      toEmails: ['buyer@agrolip.ru'],
+      ccEmails: [],
+      orgMembers: members,
+      currentUserRole: 'initiator',
+    });
+    expect(deliveryPing.nextStatus).toBeNull();
+  });
+
+  it('formats delivery ETA summary and builds director_approved email template', () => {
+    const fixedNow = Date.parse('2026-12-06T10:00:00Z');
+    expect(formatDeliveryEtaSummary('2026-12-11', fixedNow)).toBe('до 11.12.2026 (≈ 5 дн.)');
+    expect(formatDeliveryEtaSummary('2026-12-06', fixedNow)).toBe('сегодня (06.12.2026)');
+    expect(formatDeliveryEtaSummary('')).toBe('');
+
+    const tpl = EMAIL_TEMPLATES.find((t) => t.id === 'director_approved');
+    expect(tpl).toBeDefined();
+    expect(tpl!.buildSubject(makeRequest({ invoiceNumber: 'Т-12' }))).toContain('Согласовано в работу');
+    const body = tpl!.buildBody(
+      makeRequest({ invoiceNumber: 'Т-12', invoiceAmount: 19500 }),
+      fixedNow,
+      DEFAULT_WORKSPACE_PREFERENCES,
+      'Коллеги'
+    );
+    expect(body).toContain('Коллеги, добрый день!');
+    expect(body).toContain('согласовал');
+    expect(body).toContain('плановый срок поставки');
   });
 });

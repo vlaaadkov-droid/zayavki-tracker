@@ -28,6 +28,7 @@ import { useAuthAndSettings } from './hooks/useAuthAndSettings';
 import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
+import { notifyOrgRequestEvent } from './services/commentService';
 import { openSharedStorageFile } from './services/invoiceFileStore';
 import { hasYandexMailAutoConfig } from './services/mailService';
 import { clearSavedWorkspaceId } from './services/organizationService';
@@ -38,6 +39,8 @@ import {
 } from './services/supplierService';
 import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
 import { storageService } from './services/storageService';
+import { resolveAutoStatusAfterEmailSend } from './utils/roleGuides';
+import type { EmailRecipient } from './utils/templates';
 import type {
   AppView,
   DashboardFilter,
@@ -87,7 +90,19 @@ export function App() {
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
   const [itemModalOverrideRequest, setItemModalOverrideRequest] =
     useState<ProcurementRequest | null>(null);
-  const [emailModalRequest, setEmailModalRequest] = useState<ProcurementRequest | null>(null);
+  const [emailModalState, setEmailModalState] = useState<{
+    request: ProcurementRequest;
+    templateId?: string | null;
+  } | null>(null);
+  const openEmailModal = useCallback(
+    (request: ProcurementRequest, preset?: { templateId?: string }) => {
+      setEmailModalState({
+        request,
+        templateId: preset?.templateId ?? null,
+      });
+    },
+    []
+  );
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
   const [commentsRealtimeVersion, setCommentsRealtimeVersion] = useState(0);
   const [emailLogVersion, setEmailLogVersion] = useState(0);
@@ -680,6 +695,92 @@ export function App() {
     workspacePrefs,
   ]);
 
+  const handleEmailSentWorkflow = useCallback(
+    async (payload: {
+      request: ProcurementRequest;
+      templateId: string;
+      recipientGroup: EmailRecipient;
+      toEmails: string[];
+      ccEmails: string[];
+      deliveryMode: 'smtp_auto' | 'yandex_compose';
+    }) => {
+      const liveReq =
+        requests.find((r) => r.id === payload.request.id) ?? payload.request;
+
+      const decision = resolveAutoStatusAfterEmailSend({
+        request: liveReq,
+        templateId: payload.templateId,
+        recipientGroup: payload.recipientGroup,
+        toEmails: payload.toEmails,
+        ccEmails: payload.ccEmails,
+        orgMembers: members,
+        currentUserRole: membership?.role ?? null,
+      });
+
+      const ownerId = liveReq.ownerId || authUser?.id || '';
+
+      if (decision.directApprove && ownerId && liveReq.orgId) {
+        const ok = await handleDirectDecideApproval(
+          ownerId,
+          liveReq.id,
+          'approved',
+          'Согласовано письмом'
+        );
+        if (ok) {
+          void refreshApprovalsAndNotifications();
+        }
+        return;
+      }
+
+      if (decision.nextStatus && decision.nextStatus !== liveReq.status) {
+        await handleChangeStatus(liveReq, decision.nextStatus);
+      }
+
+      if (decision.autoAssignBuyerId && ownerId && liveReq.orgId) {
+        await handleAssignBuyer(ownerId, liveReq.id, decision.autoAssignBuyerId);
+      }
+
+      if (decision.createApprovalTarget && liveReq.orgId && authUser?.id) {
+        const commentText = liveReq.invoiceNumber
+          ? `Счёт № ${liveReq.invoiceNumber} отправлен на согласование по почте`
+          : 'Счёт отправлен на согласование по почте';
+        await handleSendForApproval(
+          liveReq.id,
+          decision.createApprovalTarget.target,
+          commentText,
+          decision.createApprovalTarget.targetType,
+          liveReq.ownerId ?? null
+        );
+      }
+
+      if (decision.notifyEvent === 'sent_to_supply' && ownerId && liveReq.orgId) {
+        void notifyOrgRequestEvent(
+          ownerId,
+          liveReq.id,
+          'sent_to_supply',
+          payload.toEmails.join(', ')
+        );
+      }
+
+      if (decision.toastMessage) {
+        showToast(decision.toastMessage, 'success');
+      }
+      void refreshApprovalsAndNotifications();
+    },
+    [
+      authUser?.id,
+      handleAssignBuyer,
+      handleChangeStatus,
+      handleDirectDecideApproval,
+      handleSendForApproval,
+      members,
+      membership?.role,
+      refreshApprovalsAndNotifications,
+      requests,
+      showToast,
+    ]
+  );
+
   // Закрытие выдвижной карточки по Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -687,7 +788,7 @@ export function App() {
         e.key === 'Escape' &&
         selectedId &&
         !isItemModalOpen &&
-        !emailModalRequest &&
+        !emailModalState &&
         !isWelcomeOpen
       ) {
         setSelectedId(null);
@@ -695,7 +796,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [emailModalRequest, isItemModalOpen, isWelcomeOpen, selectedId, setSelectedId]);
+  }, [emailModalState, isItemModalOpen, isWelcomeOpen, selectedId, setSelectedId]);
 
   if (isSupabaseConfigured && isAuthChecking) {
     return (
@@ -1035,7 +1136,7 @@ export function App() {
               }}
               onDownloadExcel={(req) => void handleExportExcel(req)}
               onOpenSharedFile={handleOpenSharedStorageFile}
-              onOpenEmailTemplates={(req) => setEmailModalRequest(req)}
+              onOpenEmailTemplates={(req, preset) => openEmailModal(req, preset)}
               onCopyText={(text, label) => void handleCopyText(text, label)}
               onNotify={showToast}
               onEditItem={(req, item) => {
@@ -1124,7 +1225,7 @@ export function App() {
           onDeleteInvoice={handleDeleteInvoice}
           onOpenInvoiceFile={handleOpenInvoiceFile}
           onExportExcel={(req) => void handleExportExcel(req)}
-          onOpenEmailTemplates={(req) => setEmailModalRequest(req)}
+          onOpenEmailTemplates={(req, preset) => openEmailModal(req, preset)}
           onOpenAddItem={() => {
             setEditingItem(null);
             setIsItemModalOpen(true);
@@ -1146,6 +1247,7 @@ export function App() {
           orgMembers={members}
           currentUserId={authUser?.id ?? null}
           currentUserRole={membership?.role ?? null}
+          isPlatformAdmin={isPlatformAdmin}
           onAssignBuyer={handleAssignBuyer}
         />
 
@@ -1168,7 +1270,7 @@ export function App() {
           onConfirm={async (options) => {
             await confirmExcelImport({
               ...options,
-              onOpenEmailAfter: (req) => setEmailModalRequest(req),
+              onOpenEmailAfter: (req) => openEmailModal(req),
             });
           }}
           onClose={cancelPendingExcelImport}
@@ -1205,17 +1307,18 @@ export function App() {
         />
 
         <EmailTemplatesModal
-          request={emailModalRequest}
-          isOpen={emailModalRequest !== null}
-          onClose={() => setEmailModalRequest(null)}
+          request={emailModalState?.request ?? null}
+          initialTemplateId={emailModalState?.templateId ?? null}
+          isOpen={emailModalState !== null}
+          onClose={() => setEmailModalState(null)}
           onCopyText={(text, label) => void handleCopyText(text, label)}
           onOpenAiSettings={() => {
-            setEmailModalRequest(null);
+            setEmailModalState(null);
             setSettingsTab('ai');
             setIsSettingsOpen(true);
           }}
           onOpenMailSettings={() => {
-            setEmailModalRequest(null);
+            setEmailModalState(null);
             setSettingsTab('mail');
             setIsSettingsOpen(true);
           }}
@@ -1230,6 +1333,7 @@ export function App() {
           currentUserRole={membership?.role ?? null}
           emailSignature={emailSignature}
           onSaveEmailSignature={handleSaveEmailSignature}
+          onEmailSentSuccess={handleEmailSentWorkflow}
           onAddSupplier={organization ? handleAddOrgSupplier : undefined}
           onEmailLogged={() => {
             setEmailLogVersion((v) => v + 1);

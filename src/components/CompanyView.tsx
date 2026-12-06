@@ -391,7 +391,7 @@ export function CompanyView({
             <button
               type="submit"
               disabled={isJoiningOrg || !joinCode.trim()}
-              className="ios-pill-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-900/[0.14] bg-white text-xs font-semibold text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-900/[0.14] bg-white text-xs font-semibold text-[#1C1C1E] transition hover:bg-slate-100 dark:hover:bg-white/[0.14] disabled:opacity-50 dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               {isJoiningOrg ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -905,7 +905,7 @@ export function CompanyView({
                           type="button"
                           disabled={isSavingMemberProfile}
                           onClick={() => setEditingProfileUserId(null)}
-                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#334155] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#334155] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                         >
                           <X className="h-3 w-3" />
                           <span>Отмена</span>

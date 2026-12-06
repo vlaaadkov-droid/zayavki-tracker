@@ -89,7 +89,16 @@ interface EmailTemplatesModalProps {
   currentUserEmail?: string | null;
   currentUserRole?: OrgRole | null;
   emailSignature?: string;
+  initialTemplateId?: string | null;
   onSaveEmailSignature?: (signature: string) => Promise<void>;
+  onEmailSentSuccess?: (payload: {
+    request: ProcurementRequest;
+    templateId: string;
+    recipientGroup: EmailRecipient;
+    toEmails: string[];
+    ccEmails: string[];
+    deliveryMode: 'smtp_auto' | 'yandex_compose';
+  }) => Promise<void> | void;
   onAddSupplier?: (params: {
     name: string;
     email?: string;
@@ -146,7 +155,9 @@ export function EmailTemplatesModal({
   currentUserEmail = null,
   currentUserRole = null,
   emailSignature,
+  initialTemplateId = null,
   onSaveEmailSignature,
+  onEmailSentSuccess,
   onAddSupplier,
   onEmailLogged,
   onExportExcel,
@@ -211,9 +222,37 @@ export function EmailTemplatesModal({
 
   const resolveOrgDefaultsForScenario = (
     targetReq: ProcurementRequest,
-    rec: EmailRecipient
+    rec: EmailRecipient,
+    templateIdOverride?: string
   ): { to: string[]; cc: string[] } => {
     const activeMembers = orgMembers.filter((m) => m.isActive && Boolean(m.email));
+
+    if (templateIdOverride === 'director_approved') {
+      const creatorMember = targetReq.ownerId
+        ? activeMembers.find(
+            (m) => m.userId === targetReq.ownerId && m.userId !== currentUserId
+          )
+        : undefined;
+      const buyerMemberForApproved =
+        (targetReq.assignedBuyerId
+          ? activeMembers.find(
+              (m) => m.userId === targetReq.assignedBuyerId && m.userId !== currentUserId
+            )
+          : undefined) ??
+        activeMembers.find((m) => m.userId !== currentUserId && m.role === 'buyer') ??
+        orgMembers.find((m) => m.isActive && m.role === 'buyer' && Boolean(m.email));
+
+      const toList = Array.from(
+        new Set(
+          [
+            normalizeEmailToken(creatorMember?.email ?? ''),
+            normalizeEmailToken(buyerMemberForApproved?.email ?? ''),
+          ].filter(Boolean)
+        )
+      );
+      return { to: toList, cc: [] };
+    }
+
     const directorMember =
       activeMembers.find((m) => m.userId !== currentUserId && m.role === 'director') ??
       activeMembers.find((m) => m.userId !== currentUserId && m.role === 'admin') ??
@@ -247,7 +286,10 @@ export function EmailTemplatesModal({
     return { to: [], cc: [] };
   };
 
-  const applyDefaultDraft = (targetReq: ProcurementRequest) => {
+  const applyDefaultDraft = (
+    targetReq: ProcurementRequest,
+    templateIdOverride?: string | null
+  ) => {
     const list = getContactsList(prefs);
     const hasInvoices = (targetReq.invoices?.length ?? 0) > 0;
     const shouldBuyerSendForApproval =
@@ -257,13 +299,22 @@ export function EmailTemplatesModal({
       targetReq.status !== 'completed' &&
       targetReq.status !== 'rejected';
 
-    const defaultRec: EmailRecipient = shouldBuyerSendForApproval
-      ? 'director'
-      : getDefaultRecipientForStatus(targetReq.status);
-    const defaultTplId =
-      shouldBuyerSendForApproval && targetReq.status !== 'waiting_approval'
+    const overrideTpl = templateIdOverride
+      ? EMAIL_TEMPLATES.find((t) => t.id === templateIdOverride)
+      : undefined;
+
+    const defaultRec: EmailRecipient = overrideTpl
+      ? overrideTpl.recipient
+      : shouldBuyerSendForApproval
+        ? 'director'
+        : getDefaultRecipientForStatus(targetReq.status);
+    const defaultTplId = overrideTpl
+      ? overrideTpl.id
+      : shouldBuyerSendForApproval && targetReq.status !== 'waiting_approval'
         ? 'director_approval'
-        : getDefaultTemplateIdForRequest(targetReq, prefs);
+        : currentUserRole === 'director' && targetReq.status === 'waiting_approval'
+          ? 'director_approved'
+          : getDefaultTemplateIdForRequest(targetReq, prefs);
     const tpl =
       EMAIL_TEMPLATES.find((t) => t.id === defaultTplId) ??
       EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
@@ -290,7 +341,7 @@ export function EmailTemplatesModal({
     let orgGreeting: string | undefined;
 
     if (targetReq.orgId) {
-      const defaults = resolveOrgDefaultsForScenario(targetReq, tpl.recipient);
+      const defaults = resolveOrgDefaultsForScenario(targetReq, tpl.recipient, tpl.id);
       nextTo = defaults.to;
       nextCc = defaults.cc;
       orgGreeting = resolveGreetingForOrgRecipients({
@@ -349,7 +400,7 @@ export function EmailTemplatesModal({
     const saved = getEmailDraft(draftKey);
     const activeSig = (emailSignature ?? getEmailSignature()).trim();
 
-    if (saved) {
+    if (saved && (!initialTemplateId || saved.selectedId === initialTemplateId)) {
       const validInvoiceIds = new Set((request.invoices ?? []).map((inv) => inv.id));
       const list = getContactsList(prefs);
       setPrimaryContactId(saved.primaryContactId || list[0]?.id || '');
@@ -373,7 +424,7 @@ export function EmailTemplatesModal({
       isDraftDirtyRef.current = true;
       setHasSavedDraft(true);
     } else {
-      applyDefaultDraft(request);
+      applyDefaultDraft(request, initialTemplateId);
       isDraftDirtyRef.current = false;
       setHasSavedDraft(false);
     }
@@ -392,7 +443,7 @@ export function EmailTemplatesModal({
     setNewSupName('');
     setNewSupEmail('');
     setNewSupContact('');
-  }, [isOpen, request]);
+  }, [isOpen, request, initialTemplateId]);
 
   useEffect(() => {
     if (!isOpen || !request) return;
@@ -745,6 +796,14 @@ export function EmailTemplatesModal({
         'success'
       );
       onRememberEmails?.([...finalTo, ...finalCc]);
+      await onEmailSentSuccess?.({
+        request,
+        templateId: selectedId,
+        recipientGroup: recipient,
+        toEmails: finalTo,
+        ccEmails: finalCc,
+        deliveryMode: 'smtp_auto',
+      });
       clearEmailDraft(buildEmailDraftKey(request));
       isDraftDirtyRef.current = false;
       setHasSavedDraft(false);
@@ -785,6 +844,14 @@ export function EmailTemplatesModal({
         .catch(() => {});
     }
     onNotify?.('Открыта форма письма в Яндекс.Почте (не забудьте приложить Excel)', 'info');
+    void onEmailSentSuccess?.({
+      request,
+      templateId: selectedId,
+      recipientGroup: recipient,
+      toEmails: finalTo,
+      ccEmails: finalCc,
+      deliveryMode: 'yandex_compose',
+    });
   };
 
   const rebuildDraft = (
@@ -879,7 +946,16 @@ export function EmailTemplatesModal({
     if (tpl.recipient === 'director' && selectedInvoiceIds.length === 0 && requestInvoices.length > 0) {
       setSelectedInvoiceIds(requestInvoices.map((inv) => inv.id));
     }
-    rebuildDraft(tpl, primaryContact, additionalContacts, prefs, toEmails, tpl.recipient);
+    let nextTo = toEmails;
+    if (request.orgId && tpl.id === 'director_approved') {
+      const def = resolveOrgDefaultsForScenario(request, 'director', 'director_approved');
+      if (def.to.length > 0) {
+        nextTo = def.to;
+        setToEmails(def.to);
+        setCcEmails([]);
+      }
+    }
+    rebuildDraft(tpl, primaryContact, additionalContacts, prefs, nextTo, tpl.recipient);
   };
 
   const handleSelectPrimaryContact = (nextId: string) => {
@@ -1071,7 +1147,7 @@ export function EmailTemplatesModal({
                   type="button"
                   onClick={handleResetSavedDraft}
                   title="Сбросить сохранённый черновик к шаблону по умолчанию"
-                  className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-xs font-semibold text-[#334155] hover:bg-white dark:bg-black/25 dark:text-[#F5F5F7]"
+                  className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-xs font-semibold text-[#334155] hover:bg-white dark:hover:bg-black/45 dark:bg-black/25 dark:text-[#F5F5F7]"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
                   <span>Сбросить</span>
@@ -1642,7 +1718,7 @@ export function EmailTemplatesModal({
                   <button
                     type="button"
                     onClick={() => handleSaveInlineContact('copy')}
-                    className="ios-pill-btn inline-flex h-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                    className="ios-pill-btn inline-flex h-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                   >
                     Добавить в письмо
                   </button>
@@ -1754,7 +1830,7 @@ export function EmailTemplatesModal({
                 <button
                   type="button"
                   onClick={() => onCopyText(finalSubject, 'Тема письма')}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 py-0.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 py-0.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <Copy className="h-3 w-3" />
                   <span>Копировать тему</span>
@@ -1846,7 +1922,7 @@ export function EmailTemplatesModal({
                       setBody(previousBody);
                       setPreviousBody(null);
                     }}
-                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Вернуть исходник</span>
@@ -1886,7 +1962,7 @@ export function EmailTemplatesModal({
                 <button
                   type="button"
                   onClick={onOpenAiSettings}
-                  className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
+                  className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:hover:bg-black/45 dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
                 >
                   <Settings className="h-3 w-3" />
                   <span>Открыть Настройки</span>
@@ -2093,7 +2169,7 @@ export function EmailTemplatesModal({
                   <button
                     type="button"
                     onClick={onOpenMailSettings}
-                    className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
+                    className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:hover:bg-black/45 dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
                   >
                     <Settings className="h-3 w-3" />
                     <span>Настройки почты</span>
@@ -2117,7 +2193,7 @@ export function EmailTemplatesModal({
             <button
               type="button"
               onClick={() => onCopyText(collectFinalBody(), 'Текст письма')}
-              className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>Копировать</span>

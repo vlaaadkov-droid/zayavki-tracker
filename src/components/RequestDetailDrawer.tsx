@@ -25,7 +25,9 @@ import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
 import {
   canDeleteRequest,
+  formatDeliveryEtaSummary,
   getBuyerAssignmentPermissions,
+  getDeliveryDaysCount,
   getNextActionForRequest,
 } from '../utils/roleGuides';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
@@ -105,7 +107,10 @@ interface RequestDetailDrawerProps {
     ownerId?: string
   ) => Promise<void>;
   onExportExcel: (request: ProcurementRequest) => void;
-  onOpenEmailTemplates: (request: ProcurementRequest) => void;
+  onOpenEmailTemplates: (
+    request: ProcurementRequest,
+    preset?: { templateId?: string }
+  ) => void;
   onOpenAddItem: () => void;
   onOpenEditItem: (item: RequestItem) => void;
   onCopyText: (text: string, label: string) => void;
@@ -132,6 +137,7 @@ interface RequestDetailDrawerProps {
   orgMembers?: OrganizationMember[];
   currentUserId?: string | null;
   currentUserRole?: OrgRole | null;
+  isPlatformAdmin?: boolean;
   onAssignBuyer?: (
     requestOwnerId: string,
     requestId: string,
@@ -230,6 +236,7 @@ export function RequestDetailDrawer({
   orgMembers = [],
   currentUserId = null,
   currentUserRole = null,
+  isPlatformAdmin = false,
   onAssignBuyer,
 }: RequestDetailDrawerProps) {
   const workspacePrefs = useWorkspacePrefs();
@@ -249,6 +256,7 @@ export function RequestDetailDrawer({
   const [isAssigningBuyer, setIsAssigningBuyer] = useState(false);
   const [isQuickSendingApproval, setIsQuickSendingApproval] = useState(false);
   const [showExtraLink, setShowExtraLink] = useState(false);
+  const [showOwnerStatusOverride, setShowOwnerStatusOverride] = useState(false);
   const [emailLogs, setEmailLogs] = useState<RequestEmailLog[]>([]);
 
   const allContacts = getContactsList(workspacePrefs);
@@ -303,6 +311,7 @@ export function RequestDetailDrawer({
 
   useEffect(() => {
     setIsApprovalFormOpen(false);
+    setShowOwnerStatusOverride(false);
     setApprovalCommentInput('');
     setDirectApprovalComment('');
     setIsSubmittingDirectDecision(false);
@@ -615,6 +624,51 @@ export function RequestDetailDrawer({
     label: getStatusMeta(s, workspacePrefs, isOrgMode).label,
   }));
 
+  const emailCtaLabel =
+    request.status === 'draft'
+      ? 'Отправить письмо снабженцу'
+      : request.status === 'waiting_invoice' &&
+          invoices.length > 0 &&
+          (currentUserRole === 'buyer' || currentUserRole === 'admin')
+        ? 'Отправить счёт на согласование'
+        : request.status === 'waiting_approval' &&
+            (currentUserRole === 'director' || currentUserRole === 'admin')
+          ? 'Написать письмо о согласовании'
+          : 'Написать письмо';
+
+  const canSetDeliveryEta =
+    !isOrgMode ||
+    currentUserRole === 'buyer' ||
+    currentUserRole === 'admin';
+
+  const addDaysIso = (days: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const applyDeliveryDate = (nextIso: string) => {
+    const clean = nextIso.trim();
+    setExpectedDeliveryDateDraft(clean);
+    if (metaTimerRef.current !== null) {
+      window.clearTimeout(metaTimerRef.current);
+      metaTimerRef.current = null;
+    }
+    metaDirtyRef.current = false;
+    void onUpdateRequestMeta({
+      ...request,
+      title: titleDraft.trim() || request.title,
+      emailUrl: emailUrlDraft.trim() || undefined,
+      notes: notesDraft,
+      expectedDeliveryDate: clean || undefined,
+    });
+  };
+
+  const deliveryDaysLeft = getDeliveryDaysCount(expectedDeliveryDateDraft);
+
   const handleDeleteItem = (itemId: string) => {
     if (onDeleteItem) {
       void onDeleteItem(request, itemId);
@@ -725,16 +779,6 @@ export function RequestDetailDrawer({
 
               <button
                 type="button"
-                onClick={() => onOpenEmailTemplates(request)}
-                className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
-                title={`Подготовить письмо (${workspacePrefs.supplyName} / ${workspacePrefs.directorGreeting})`}
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>Письмо</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => onExportExcel(request)}
                 className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
                 title={
@@ -758,36 +802,91 @@ export function RequestDetailDrawer({
             </div>
           </div>
 
-          {/* Быстрая смена статуса и удаление */}
+          {/* Главная кнопка «Письмо» + автоматический статус (и скрытая правка только для владельца) */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="w-[240px]">
-                <CustomSelect
-                  value={request.status}
-                  onChange={(val) => {
-                    flushAllDrafts();
-                    void onChangeStatus(request, val as RequestStatus);
-                  }}
-                  options={statusOptions}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => onOpenEmailTemplates(request)}
+                className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap transition active:scale-[0.98]"
+                title="Открыть отправку письма через Яндекс.Почту или веб-почту"
+              >
+                <Mail className="h-4 w-4" />
+                <span>{emailCtaLabel}</span>
+              </button>
 
-              {quickNext && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    flushAllDrafts();
-                    void onChangeStatus(request, quickNext.next);
-                  }}
-                  className={
-                    quickNext.tone === 'green'
-                      ? 'ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-medium text-white whitespace-nowrap shadow-xs transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E] dark:hover:bg-[#3CE065]'
-                      : `${SECONDARY_PILL_BTN_CLASS} h-9`
-                  }
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{quickNext.label}</span>
-                </button>
+              {!isOrgMode ? (
+                <>
+                  <div className="w-[240px]">
+                    <CustomSelect
+                      value={request.status}
+                      onChange={(val) => {
+                        flushAllDrafts();
+                        void onChangeStatus(request, val as RequestStatus);
+                      }}
+                      options={statusOptions}
+                    />
+                  </div>
+
+                  {quickNext && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        flushAllDrafts();
+                        void onChangeStatus(request, quickNext.next);
+                      }}
+                      className={
+                        quickNext.tone === 'green'
+                          ? 'ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-3.5 text-xs font-medium text-white whitespace-nowrap shadow-xs transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E] dark:hover:bg-[#3CE065]'
+                          : `${SECONDARY_PILL_BTN_CLASS} h-9`
+                      }
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>{quickNext.label}</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                    Статус меняется автоматически при отправке писем и согласовании
+                  </span>
+
+                  {isPlatformAdmin && (
+                    showOwnerStatusOverride ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="w-[220px]">
+                          <CustomSelect
+                            value={request.status}
+                            ariaLabel="Ручная смена статуса (владелец)"
+                            onChange={(val) => {
+                              flushAllDrafts();
+                              void onChangeStatus(request, val as RequestStatus);
+                              setShowOwnerStatusOverride(false);
+                            }}
+                            options={statusOptions}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowOwnerStatusOverride(false)}
+                          className="text-xs font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white"
+                        >
+                          Скрыть
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowOwnerStatusOverride(true)}
+                        title="Резервное изменение статуса доступно только владельцу аккаунта"
+                        className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium text-[#475569] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]"
+                      >
+                        <span>Сменить статус (владелец)</span>
+                      </button>
+                    )
+                  )}
+                </>
               )}
             </div>
 
@@ -866,20 +965,31 @@ export function RequestDetailDrawer({
               className="w-full resize-none rounded-xl border border-slate-900/[0.12] bg-white px-3 py-2 text-base font-bold leading-snug text-[#1C1C1E] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
 
-            <div className="w-full">
-              <CustomSelect
-                variant="field"
-                value={request.status}
-                onChange={(val) => {
-                  flushAllDrafts();
-                  void onChangeStatus(request, val as RequestStatus);
-                }}
-                options={statusOptions}
-              />
-            </div>
+            {!isOrgMode && (
+              <div className="w-full">
+                <CustomSelect
+                  variant="field"
+                  value={request.status}
+                  onChange={(val) => {
+                    flushAllDrafts();
+                    void onChangeStatus(request, val as RequestStatus);
+                  }}
+                  options={statusOptions}
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
-              {quickNext && (
+              <button
+                type="button"
+                onClick={() => onOpenEmailTemplates(request)}
+                className="ios-btn-blue inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap transition active:scale-[0.98]"
+              >
+                <Mail className="h-4 w-4" />
+                <span>{emailCtaLabel}</span>
+              </button>
+
+              {!isOrgMode && quickNext && (
                 <button
                   type="button"
                   onClick={() => {
@@ -895,6 +1005,41 @@ export function RequestDetailDrawer({
                   <Send className="h-3.5 w-3.5" />
                   <span>{quickNext.label}</span>
                 </button>
+              )}
+
+              {isOrgMode && isPlatformAdmin && (
+                showOwnerStatusOverride ? (
+                  <div className="flex w-full items-center gap-2 pt-1">
+                    <div className="min-w-0 flex-1">
+                      <CustomSelect
+                        variant="field"
+                        value={request.status}
+                        ariaLabel="Ручная смена статуса (владелец)"
+                        onChange={(val) => {
+                          flushAllDrafts();
+                          void onChangeStatus(request, val as RequestStatus);
+                          setShowOwnerStatusOverride(false);
+                        }}
+                        options={statusOptions}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowOwnerStatusOverride(false)}
+                      className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+                    >
+                      Скрыть
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowOwnerStatusOverride(true)}
+                    className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
+                  >
+                    <span>Сменить статус (владелец)</span>
+                  </button>
+                )
               )}
 
               {!isOrgMode && onSendForApproval && (
@@ -1104,7 +1249,7 @@ export function RequestDetailDrawer({
                           request.ownerId
                         )
                       }
-                      className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+                      className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF]"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       <span>Открыть PDF-счёт</span>
@@ -1143,7 +1288,10 @@ export function RequestDetailDrawer({
                           'approved',
                           directApprovalComment
                         );
-                        if (ok) setDirectApprovalComment('');
+                        if (ok) {
+                          setDirectApprovalComment('');
+                          onOpenEmailTemplates(request, { templateId: 'director_approved' });
+                        }
                       } finally {
                         setIsSubmittingDirectDecision(false);
                       }
@@ -1332,23 +1480,42 @@ export function RequestDetailDrawer({
                 )}
 
                 {nextAction.kind === 'confirm_receipt' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      flushAllDrafts();
-                      const completed = changeRequestStatus(
-                        applyToggleAllItemsReceived(request, true),
-                        'completed'
-                      );
-                      void onUpdateRequest(completed).then(() => {
-                        onNotify?.('Все позиции отмечены, заявка закрыта и перенесена в архив', 'success');
-                      });
-                    }}
-                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E]"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>{nextAction.buttonLabel}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canSetDeliveryEta && !expectedDeliveryDateDraft && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                          Срок поставки:
+                        </span>
+                        {[3, 5, 7, 14].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => applyDeliveryDate(addDaysIso(d))}
+                            className="ios-pill-btn inline-flex h-8 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] transition hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF] dark:hover:bg-white/[0.16]"
+                          >
+                            +{d} дн.
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        flushAllDrafts();
+                        const completed = changeRequestStatus(
+                          applyToggleAllItemsReceived(request, true),
+                          'completed'
+                        );
+                        void onUpdateRequest(completed).then(() => {
+                          onNotify?.('Все позиции отмечены, заявка закрыта и перенесена в архив', 'success');
+                        });
+                      }}
+                      className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#248A3D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E7A34] dark:bg-[#30D158] dark:text-[#0B1C0E]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>{nextAction.buttonLabel}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </section>
@@ -1966,8 +2133,8 @@ export function RequestDetailDrawer({
 
           {/* Метаданные: Ожидаемая дата поставки, Письмо / Почта, Примечание */}
           <section className="ios-card grid grid-cols-1 gap-3.5 rounded-2xl p-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="req-expected-date"
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
@@ -1975,56 +2142,49 @@ export function RequestDetailDrawer({
                   <CalendarClock className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                   <span>Плановая дата поставки</span>
                 </label>
-                {expectedDeliveryDateDraft && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpectedDeliveryDateDraft('');
-                      metaDirtyRef.current = true;
-                      if (metaTimerRef.current !== null) {
-                        window.clearTimeout(metaTimerRef.current);
-                        metaTimerRef.current = null;
-                      }
-                      metaDirtyRef.current = false;
-                      void onUpdateRequestMeta({
-                        ...request,
-                        title: titleDraft.trim() || request.title,
-                        emailUrl: emailUrlDraft.trim() || undefined,
-                        notes: notesDraft,
-                        expectedDeliveryDate: undefined,
-                      });
-                    }}
-                    className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#D70015] dark:hover:text-[#FF6961]"
-                  >
-                    Сбросить
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {expectedDeliveryDateDraft && deliveryDaysLeft !== null && (
+                    <span className="rounded-full bg-[#0062CC]/10 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                      {deliveryDaysLeft === 0 ? 'Сегодня' : `≈ ${deliveryDaysLeft} дн.`}
+                    </span>
+                  )}
+                  {expectedDeliveryDateDraft && (
+                    <button
+                      type="button"
+                      onClick={() => applyDeliveryDate('')}
+                      className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                    >
+                      Сбросить
+                    </button>
+                  )}
+                </div>
               </div>
               <input
                 id="req-expected-date"
                 type="date"
                 value={expectedDeliveryDateDraft}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setExpectedDeliveryDateDraft(val);
-                  metaDirtyRef.current = true;
-                  if (metaTimerRef.current !== null) {
-                    window.clearTimeout(metaTimerRef.current);
-                    metaTimerRef.current = null;
-                  }
-                  metaDirtyRef.current = false;
-                  void onUpdateRequestMeta({
-                    ...request,
-                    title: titleDraft.trim() || request.title,
-                    emailUrl: emailUrlDraft.trim() || undefined,
-                    notes: notesDraft,
-                    expectedDeliveryDate: val || undefined,
-                  });
-                }}
+                onChange={(e) => applyDeliveryDate(e.target.value)}
                 className={FIELD_INPUT_CLASS}
               />
+              {canSetDeliveryEta && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">Быстро:</span>
+                  {[3, 5, 7, 14].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => applyDeliveryDate(addDaysIso(d))}
+                      className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.14] bg-white px-2.5 text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    >
+                      +{d} дн.
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                Если указать дату, напоминание о задержке сработает после неё.
+                {expectedDeliveryDateDraft
+                  ? `Срок поставки: ${formatDeliveryEtaSummary(expectedDeliveryDateDraft)}. После изменения даты автор и руководитель получат уведомление.`
+                  : 'После указания даты автор заявки и руководитель сразу получат уведомление о сроке поставки.'}
               </div>
             </div>
 

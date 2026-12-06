@@ -42,7 +42,10 @@ interface ApprovalsViewProps {
   ) => Promise<boolean>;
   onDownloadExcel: (request: ProcurementRequest) => void;
   onOpenSharedFile: (storagePath: string) => Promise<void>;
-  onOpenEmailTemplates?: (request: ProcurementRequest) => void;
+  onOpenEmailTemplates?: (
+    request: ProcurementRequest,
+    preset?: { templateId?: string }
+  ) => void;
   onCopyText: (text: string, label: string) => void;
   onEditItem?: (request: ProcurementRequest, item: RequestItem) => void;
   onDeleteItem?: (request: ProcurementRequest, itemId: string) => void;
@@ -139,8 +142,12 @@ export function ApprovalsView({
         decisionComment.trim()
       );
       if (ok) {
+        const reqToEmail = selectedItem.request;
         setSelectedApprovalId(null);
         setDecisionComment('');
+        if (decision === 'approved' && reqToEmail && onOpenEmailTemplates) {
+          onOpenEmailTemplates(reqToEmail, { templateId: 'director_approved' });
+        }
       }
     } finally {
       setIsSubmittingDecision(false);
@@ -208,7 +215,7 @@ export function ApprovalsView({
             type="button"
             onClick={onRefresh}
             disabled={isLoading || !isCloudAccount}
-            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 dark:hover:bg-white/[0.14] disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Обновить</span>

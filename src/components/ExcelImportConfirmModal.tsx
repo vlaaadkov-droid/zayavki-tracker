@@ -96,7 +96,7 @@ export function ExcelImportConfirmModal({
             disabled={isSaving}
             onClick={onClose}
             aria-label="Закрыть окно импорта"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 dark:hover:bg-white/[0.14] disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -204,7 +204,7 @@ export function ExcelImportConfirmModal({
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:hover:bg-white/[0.14] disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             Отмена
           </button>
@@ -215,7 +215,7 @@ export function ExcelImportConfirmModal({
             className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-4 text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 disabled:opacity-50 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
           >
             {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>Создать заявку</span>
+            <span>{isInOrganization ? 'Сохранить черновик' : 'Создать заявку'}</span>
           </button>
           <button
             type="button"

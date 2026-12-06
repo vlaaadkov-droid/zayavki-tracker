@@ -155,7 +155,7 @@ export function RoleActionBanner({
               <button
                 type="button"
                 onClick={onOpenHelp}
-                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
                 <span>Как работать</span>
@@ -191,7 +191,7 @@ export function RoleActionBanner({
                 onSelectDashboardFilter('waiting_invoice');
                 onSelectBuyerFilter('unassigned');
               }}
-              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/16 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/18 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/28"
             >
               <span>Свободные без снабженца</span>
               <span className="rounded-full bg-[#0062CC] px-1.5 py-0.2 text-xs text-white tabular-nums dark:bg-[#0A84FF]">
@@ -205,7 +205,7 @@ export function RoleActionBanner({
                 onSelectDashboardFilter('waiting_invoice');
                 onSelectBuyerFilter('mine');
               }}
-              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               <span>Мои без счёта: {myWaitingInvoiceCount}</span>
               {myReadyToSendCount > 0 && (
@@ -315,7 +315,7 @@ export function RoleActionBanner({
             <button
               type="button"
               onClick={onOpenMailSettings}
-              className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+              className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
             >
               Подключить
             </button>

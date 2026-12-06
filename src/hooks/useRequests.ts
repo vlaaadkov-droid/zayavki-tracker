@@ -15,6 +15,7 @@ import {
   applyToggleAllItemsReceived,
   changeRequestStatus,
   exportRequestsJson,
+  getActiveOrgContext,
   getLocalStorageRequestsCount,
   migrateLocalStorageToSupabase,
   normalizeRequest,
@@ -30,6 +31,7 @@ import type {
 } from '../types/procurement';
 import { buildDemoRequests } from '../utils/demoData';
 import { computeItemsTotal, createUuid, formatCurrency } from '../utils/formatters';
+import { formatDeliveryEtaSummary } from '../utils/roleGuides';
 
 interface UseRequestsOptions {
   onShowToast: (
@@ -89,6 +91,8 @@ export function useRequests({
   const metaRevisionRef = useRef<Map<string, number>>(new Map());
   const pendingExcelFileRef = useRef<File | null>(null);
   const loadGenRef = useRef(0);
+  const requestsRef = useRef<ProcurementRequest[]>(requests);
+  requestsRef.current = requests;
 
   const selectedRequest = useMemo(
     () => requests.find((r) => r.id === selectedId) ?? null,
@@ -143,6 +147,11 @@ export function useRequests({
 
   const handleUpdateRequestMeta = useCallback(
     async (updated: ProcurementRequest) => {
+      const prevReq = requestsRef.current.find((r) => r.id === updated.id);
+      const prevEta = (prevReq?.expectedDeliveryDate ?? '').trim();
+      const nextEta = (updated.expectedDeliveryDate ?? '').trim();
+      const prevStatus = prevReq?.status;
+
       const rev = (metaRevisionRef.current.get(updated.id) ?? 0) + 1;
       metaRevisionRef.current.set(updated.id, rev);
 
@@ -154,6 +163,21 @@ export function useRequests({
         if (metaRevisionRef.current.get(updated.id) === rev) {
           setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
         }
+        const ownerId = saved.ownerId || (await getCurrentUserId()) || '';
+        if (saved.orgId && ownerId && nextEta && nextEta !== prevEta) {
+          const summary = formatDeliveryEtaSummary(nextEta);
+          void notifyOrgRequestEvent(ownerId, saved.id, 'delivery_eta_set', summary);
+          onShowToast('Срок поставки сохранён — команде отправлено уведомление', 'success');
+        }
+        if (
+          saved.orgId &&
+          ownerId &&
+          prevStatus !== undefined &&
+          prevStatus !== 'completed' &&
+          saved.status === 'completed'
+        ) {
+          void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+        }
       } catch (err) {
         onShowToast(err instanceof Error ? err.message : 'Ошибка сохранения', 'error');
       }
@@ -163,6 +187,9 @@ export function useRequests({
 
   const handleUpdateRequest = useCallback(
     async (updated: ProcurementRequest) => {
+      const prevReq = requestsRef.current.find((r) => r.id === updated.id);
+      const prevStatus = prevReq?.status;
+
       const rev = (metaRevisionRef.current.get(updated.id) ?? 0) + 1;
       metaRevisionRef.current.set(updated.id, rev);
 
@@ -172,6 +199,17 @@ export function useRequests({
         const saved = await storageService.update(normalizedLocal);
         if (metaRevisionRef.current.get(updated.id) === rev) {
           setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+        }
+        if (
+          saved.orgId &&
+          prevStatus !== undefined &&
+          prevStatus !== 'completed' &&
+          saved.status === 'completed'
+        ) {
+          const ownerId = saved.ownerId || (await getCurrentUserId()) || '';
+          if (ownerId) {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+          }
         }
       } catch (err) {
         onShowToast(err instanceof Error ? err.message : 'Ошибка сохранения', 'error');
@@ -495,9 +533,10 @@ export function useRequests({
       if (!pendingExcelImport) return null;
       const { parsed, fileName, file } = pendingExcelImport;
       try {
+        const isInOrg = Boolean(getActiveOrgContext().orgId);
         const created = await storageService.create({
           title: options.title.trim() || parsed.title,
-          status: 'waiting_invoice',
+          status: isInOrg ? 'draft' : 'waiting_invoice',
           totalAmount: parsed.totalAmount,
           excelFileName: fileName,
           siteId: options.siteId,

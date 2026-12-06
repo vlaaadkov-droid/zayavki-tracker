@@ -93,10 +93,17 @@ export async function addRequestComment(
   return payload.comment;
 }
 
+export type OrgRequestEventType =
+  | 'request_created'
+  | 'invoice_uploaded'
+  | 'sent_to_supply'
+  | 'delivery_eta_set'
+  | 'request_completed';
+
 export async function notifyOrgRequestEvent(
   requestOwnerId: string,
   requestId: string,
-  eventType: 'request_created' | 'invoice_uploaded',
+  eventType: OrgRequestEventType,
   details = '',
   client: SupabaseClient | null = supabaseClient
 ): Promise<string[]> {

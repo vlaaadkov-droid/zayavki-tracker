@@ -404,6 +404,26 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     getMissingFields: getMissingInvoiceFields,
   },
   {
+    id: 'director_approved',
+    recipient: 'director',
+    title: 'Согласовано — в закупку',
+    description: 'Подтверждение от руководителя создателю заявки и снабженцу',
+    buildSubject: (req) => {
+      const invShort = formatInvoiceNumbersShort(req);
+      return invShort
+        ? `Согласовано в работу: ${req.title} (${invShort})`
+        : `Согласовано в работу: ${req.title}`;
+    },
+    buildBody: (req, _now = Date.now(), _prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, 'Коллеги');
+      const hasInv =
+        Boolean(formatInvoiceNumbersShort(req)) || req.invoiceAmount !== undefined;
+      const clause = hasInv ? ` (${formatInvoiceClause(req)})` : '';
+      return `${salutation} Заявку «${req.title}»${clause} согласовал. Можно запускать в закупку и указывать плановый срок поставки.`;
+    },
+    getMissingFields: () => [],
+  },
+  {
     id: 'other_info',
     recipient: 'other',
     title: 'Информационное письмо по заявке',

@@ -1,8 +1,13 @@
 import type {
   ApprovalStatus,
+  OrganizationMember,
   OrgRole,
   ProcurementRequest,
+  RequestStatus,
 } from '../types/procurement';
+import { formatDate } from './formatters';
+import { normalizeLoginId } from './loginId';
+import type { EmailRecipient } from './templates';
 
 export interface RoleOnboardingStep {
   title: string;
@@ -409,4 +414,194 @@ export function canDeleteRequest(
     return true;
   }
   return false;
+}
+
+export function getDeliveryDaysCount(
+  isoDate?: string | null,
+  now: number = Date.now()
+): number | null {
+  const clean = (isoDate ?? '').trim();
+  if (!clean) return null;
+  const targetMs = Date.parse(`${clean}T12:00:00`);
+  if (!Number.isFinite(targetMs)) return null;
+  const diffDays = Math.ceil((targetMs - now) / 86_400_000);
+  return Math.max(0, diffDays);
+}
+
+export function formatDeliveryEtaSummary(
+  isoDate?: string | null,
+  now: number = Date.now()
+): string {
+  const clean = (isoDate ?? '').trim();
+  if (!clean) return '';
+  const dateLabel = formatDate(clean);
+  const days = getDeliveryDaysCount(clean, now);
+  if (days === null) return `до ${dateLabel}`;
+  if (days === 0) return `сегодня (${dateLabel})`;
+  return `до ${dateLabel} (≈ ${days} дн.)`;
+}
+
+export interface EmailSentWorkflowContext {
+  request: ProcurementRequest;
+  templateId: string;
+  recipientGroup: EmailRecipient;
+  toEmails: readonly string[];
+  ccEmails: readonly string[];
+  orgMembers: readonly OrganizationMember[];
+  currentUserRole: OrgRole | null;
+}
+
+export interface EmailSentWorkflowDecision {
+  nextStatus: RequestStatus | null;
+  autoAssignBuyerId: string | null;
+  createApprovalTarget: { target: string; targetType: 'login' | 'email' } | null;
+  directApprove: boolean;
+  notifyEvent: 'sent_to_supply' | null;
+  toastMessage: string | null;
+}
+
+function normalizeMailAddr(raw?: string | null): string {
+  return (raw ?? '').trim().toLowerCase();
+}
+
+function resolveDirectorTargetFromMembers(
+  toEmails: readonly string[],
+  orgMembers: readonly OrganizationMember[]
+): { target: string; targetType: 'login' | 'email' } | null {
+  const activeMembers = orgMembers.filter((m) => m.isActive);
+  const normalizedTo = toEmails.map(normalizeMailAddr).filter(Boolean);
+
+  const matchedMember = activeMembers.find(
+    (m) =>
+      (m.role === 'director' || m.role === 'admin') &&
+      normalizedTo.includes(normalizeMailAddr(m.email))
+  );
+  const fallbackDirector =
+    matchedMember ??
+    activeMembers.find((m) => m.role === 'director') ??
+    activeMembers.find((m) => m.role === 'admin');
+
+  if (fallbackDirector) {
+    const cleanLogin = normalizeLoginId(fallbackDirector.loginId ?? '');
+    if (cleanLogin) {
+      return { target: cleanLogin, targetType: 'login' };
+    }
+    const cleanEmail = normalizeMailAddr(fallbackDirector.email);
+    if (cleanEmail) {
+      return { target: cleanEmail, targetType: 'email' };
+    }
+  }
+
+  const firstToEmail = normalizedTo.find((e) => e.includes('@'));
+  if (firstToEmail) {
+    return { target: firstToEmail, targetType: 'email' };
+  }
+  return null;
+}
+
+export function resolveAutoStatusAfterEmailSend(
+  ctx: EmailSentWorkflowContext
+): EmailSentWorkflowDecision {
+  const { request, templateId, recipientGroup, toEmails, orgMembers, currentUserRole } = ctx;
+  const isOrg = Boolean(request.orgId);
+  const normalizedTo = toEmails.map(normalizeMailAddr).filter(Boolean);
+  const activeBuyers = orgMembers.filter(
+    (m) => m.isActive && m.role === 'buyer' && Boolean(m.email)
+  );
+  const matchedBuyer = activeBuyers.find((m) =>
+    normalizedTo.includes(normalizeMailAddr(m.email))
+  );
+  const autoAssignBuyerId =
+    isOrg && !request.assignedBuyerId && matchedBuyer ? matchedBuyer.userId : null;
+
+  const hasDirectorRecipient = orgMembers.some(
+    (m) =>
+      m.isActive &&
+      (m.role === 'director' || m.role === 'admin') &&
+      normalizedTo.includes(normalizeMailAddr(m.email))
+  );
+  const hasInvoices = (request.invoices?.length ?? 0) > 0;
+  const isSendingForApproval =
+    templateId === 'director_approval' ||
+    templateId === 'director_urgent' ||
+    (recipientGroup === 'director' && templateId !== 'director_approved') ||
+    (isOrg && currentUserRole === 'buyer' && hasInvoices && hasDirectorRecipient);
+
+  if (request.status === 'draft') {
+    if (isSendingForApproval) {
+      return {
+        nextStatus: 'waiting_approval',
+        autoAssignBuyerId,
+        createApprovalTarget: isOrg
+          ? resolveDirectorTargetFromMembers(toEmails, orgMembers)
+          : null,
+        directApprove: false,
+        notifyEvent: null,
+        toastMessage: 'Счёт отправлен руководителю — статус «На согласовании»',
+      };
+    }
+
+    return {
+      nextStatus: 'waiting_invoice',
+      autoAssignBuyerId,
+      createApprovalTarget: null,
+      directApprove: false,
+      notifyEvent: isOrg ? 'sent_to_supply' : null,
+      toastMessage: 'Заявка отправлена снабженцу — статус «У снабженца»',
+    };
+  }
+
+  if (request.status === 'waiting_invoice') {
+    if (isSendingForApproval) {
+      return {
+        nextStatus: 'waiting_approval',
+        autoAssignBuyerId,
+        createApprovalTarget: isOrg
+          ? resolveDirectorTargetFromMembers(toEmails, orgMembers)
+          : null,
+        directApprove: false,
+        notifyEvent: null,
+        toastMessage: 'Счёт отправлен руководителю — статус «На согласовании»',
+      };
+    }
+    return {
+      nextStatus: null,
+      autoAssignBuyerId,
+      createApprovalTarget: null,
+      directApprove: false,
+      notifyEvent: null,
+      toastMessage: null,
+    };
+  }
+
+  if (request.status === 'waiting_approval') {
+    const canApprove = !isOrg || currentUserRole === 'director' || currentUserRole === 'admin';
+    if (templateId === 'director_approved' && canApprove) {
+      return {
+        nextStatus: 'in_delivery',
+        autoAssignBuyerId: null,
+        createApprovalTarget: null,
+        directApprove: isOrg,
+        notifyEvent: null,
+        toastMessage: 'Заявка согласована — статус «Согласовано / В пути»',
+      };
+    }
+    return {
+      nextStatus: null,
+      autoAssignBuyerId: null,
+      createApprovalTarget: null,
+      directApprove: false,
+      notifyEvent: null,
+      toastMessage: null,
+    };
+  }
+
+  return {
+    nextStatus: null,
+    autoAssignBuyerId: null,
+    createApprovalTarget: null,
+    directApprove: false,
+    notifyEvent: null,
+    toastMessage: null,
+  };
 }

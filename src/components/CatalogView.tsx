@@ -470,7 +470,7 @@ export function CatalogView({
                       <button
                         type="button"
                         onClick={() => onCopyText(item.article, 'Артикул')}
-                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 font-mono text-xs text-[#1C1C1E] hover:bg-black/[0.07] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7]"
+                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 font-mono text-xs text-[#1C1C1E] hover:bg-black/[0.07] dark:hover:bg-white/[0.14] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7]"
                       >
                         <span>{item.article}</span>
                         <Copy className="h-3 w-3 opacity-55" />
