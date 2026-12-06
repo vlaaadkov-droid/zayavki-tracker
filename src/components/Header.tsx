@@ -127,17 +127,17 @@ export function Header({
 
   return (
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-slate-900/[0.12] dark:border-white/[0.1]">
-      <div className="mx-auto max-w-[1440px] px-3 py-2.5 sm:px-6 space-y-2 md:space-y-0">
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
             <button
               type="button"
               onClick={onOpenWelcome}
               title="Показать приветственное окно"
-              className="group flex items-center gap-2.5 min-w-0 rounded-2xl pr-1 text-left transition hover:opacity-90 active:scale-[0.98]"
+              className="group flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-2xl pr-0.5 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-1"
             >
               <BrandLogoOrbit size="sm" />
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-hidden">
                 <BrandWordmark size="sm" as="h1" />
                 <p className="mt-0.5 hidden pl-1 text-[11px] font-medium text-[#475569] lg:block dark:text-[#98989D]">
                   {organizationName
@@ -149,7 +149,7 @@ export function Header({
               </div>
             </button>
 
-            <div className="hidden md:block">{viewSwitcher}</div>
+            <div className="hidden md:block shrink-0">{viewSwitcher}</div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -174,7 +174,7 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <HelpCircle className="h-4 w-4" />
               </button>
@@ -229,7 +229,7 @@ export function Header({
                   type="button"
                   onClick={onOpenQuickDraft}
                   aria-label="Создать новую заявку"
-                  className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 text-[13px] transition active:scale-[0.98]"
+                  className="ios-btn-blue inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] transition active:scale-[0.98] sm:w-auto sm:px-3.5"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                   <span className="hidden sm:inline">Новая заявка</span>

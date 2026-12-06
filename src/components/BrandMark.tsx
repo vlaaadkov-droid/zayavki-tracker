@@ -12,7 +12,7 @@ const LOGO_SIZE_CONFIG: Record<
   { box: string; ringPadding: string; glowBlur: string }
 > = {
   sm: {
-    box: 'h-10 w-10',
+    box: 'h-8 w-8 sm:h-10 sm:w-10',
     ringPadding: 'p-[2px]',
     glowBlur: 'blur-[6px]',
   },
@@ -71,9 +71,9 @@ const WORDMARK_SIZE_CONFIG: Record<
   { shell: string; primaryWord: string; badgeWord: string }
 > = {
   sm: {
-    shell: 'gap-1.5 px-2.5 py-0.5',
-    primaryWord: 'pl-0.5 text-[13.5px] sm:text-[14.5px]',
-    badgeWord: 'px-2 py-0.5 text-[11.5px] sm:text-[12.5px]',
+    shell: 'gap-1 px-2 py-0.5 sm:gap-1.5 sm:px-2.5',
+    primaryWord: 'pl-0.5 text-[12px] sm:text-[14.5px]',
+    badgeWord: 'px-1.5 py-0.5 text-[10.5px] sm:px-2 sm:text-[12.5px]',
   },
   md: {
     shell: 'gap-2 px-3.5 py-1',
@@ -101,7 +101,7 @@ export function BrandWordmark({
     <Tag
       id={id}
       style={style}
-      className={`inline-flex items-center whitespace-nowrap rounded-full border border-[#007AFF]/20 bg-gradient-to-b from-white/95 to-[#ECF3FF]/85 shadow-[0_6px_18px_-10px_rgba(0,98,204,0.22),inset_0_1px_0_rgba(255,255,255,1)] dark:border-white/[0.16] dark:from-white/[0.12] dark:to-white/[0.04] dark:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.24)] ${cfg.shell} ${className}`.trim()}
+      className={`inline-flex max-w-full items-center whitespace-nowrap rounded-full border border-[#007AFF]/20 bg-gradient-to-b from-white/95 to-[#ECF3FF]/85 shadow-[0_6px_18px_-10px_rgba(0,98,204,0.22),inset_0_1px_0_rgba(255,255,255,1)] dark:border-white/[0.16] dark:from-white/[0.12] dark:to-white/[0.04] dark:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.24)] ${cfg.shell} ${className}`.trim()}
     >
       <span
         className={`font-bold tracking-[-0.025em] text-[#1C1C1E] dark:text-[#F5F5F7] ${cfg.primaryWord}`}
