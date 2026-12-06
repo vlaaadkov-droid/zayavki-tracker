@@ -21,15 +21,20 @@ vi.mock('../services/pushService', () => ({
 import { buildRequestExcelBase64 } from '../services/excelExporter';
 import {
   appendEmailSignature,
+  buildEmailDraftKey,
   buildYandexComposeUrl,
+  clearAllEmailDrafts,
+  clearEmailDraft,
   clearLocalEmailSignature,
   clearLocalYandexMailConfig,
   DEFAULT_YANDEX_MAIL_FUNCTION_URL,
   ensureRequestTagInSubject,
+  getEmailDraft,
   getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   logRequestEmail,
+  saveEmailDraft,
   saveEmailSignature,
   saveYandexMailConfig,
   sendYandexSmtpEmail,
@@ -308,5 +313,67 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     saveEmailSignature(sampleSig);
     await clearCrossUserBrowserState();
     expect(getEmailSignature()).toBe('');
+  });
+
+  it('persists, restores and clears per-request email drafts cleanly', async () => {
+    const key = buildEmailDraftKey({
+      id: 'REQ-2026-006',
+      ownerId: 'user-1',
+      orgId: 'org-1',
+    });
+    expect(getEmailDraft(key)).toBeNull();
+
+    saveEmailDraft(key, {
+      toEmails: ['director@agrolip.ru', 'extra@company.ru'],
+      ccEmails: ['engineer_kipia@agrolip.ru'],
+      toDraftInput: 'pending@',
+      ccDraftInput: '',
+      recipient: 'director',
+      selectedId: 'director_approval',
+      subject: 'Согласование Т-101',
+      body: 'Сергей Александрович, добрый день! Прошу согласовать счёт.',
+      isBodyManuallyEdited: true,
+      includeRequestTag: true,
+      attachExcel: false,
+      selectedInvoiceIds: ['inv-1'],
+      includeSignature: true,
+      primaryContactId: '',
+      additionalContactIds: [],
+      updatedAt: '2026-12-06T12:20:00Z',
+    });
+
+    const loaded = getEmailDraft(key);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.toEmails).toEqual(['director@agrolip.ru', 'extra@company.ru']);
+    expect(loaded?.ccEmails).toEqual(['engineer_kipia@agrolip.ru']);
+    expect(loaded?.toDraftInput).toBe('pending@');
+    expect(loaded?.attachExcel).toBe(false);
+    expect(loaded?.selectedInvoiceIds).toEqual(['inv-1']);
+    expect(loaded?.body).toContain('Сергей Александрович');
+
+    clearEmailDraft(key);
+    expect(getEmailDraft(key)).toBeNull();
+
+    saveEmailDraft(key, {
+      toEmails: ['director@agrolip.ru'],
+      ccEmails: [],
+      toDraftInput: '',
+      ccDraftInput: '',
+      recipient: 'director',
+      selectedId: 'director_approval',
+      subject: 'Тест',
+      body: 'Текст',
+      isBodyManuallyEdited: false,
+      includeRequestTag: true,
+      attachExcel: true,
+      selectedInvoiceIds: [],
+      includeSignature: false,
+      primaryContactId: '',
+      additionalContactIds: [],
+      updatedAt: '2026-12-06T12:21:00Z',
+    });
+    await clearCrossUserBrowserState();
+    expect(getEmailDraft(key)).toBeNull();
+    clearAllEmailDrafts();
   });
 });

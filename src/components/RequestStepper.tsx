@@ -13,10 +13,10 @@ interface StepDef {
 }
 
 const CHAIN_STEPS: readonly StepDef[] = [
-  { id: 'created', label: '1. Создана (Инженер)', shortLabel: 'Создана' },
-  { id: 'supply', label: '2. У снабженца (Ждём счёт)', shortLabel: 'У снабженца' },
+  { id: 'created', label: '1. Создана', shortLabel: 'Создана' },
+  { id: 'supply', label: '2. У снабженца', shortLabel: 'У снабженца' },
   { id: 'approval', label: '3. На согласовании', shortLabel: 'Согласование' },
-  { id: 'delivery', label: '4. Согласовано · Ждёт поставки', shortLabel: 'Ждёт поставки' },
+  { id: 'delivery', label: '4. Согласовано · В пути', shortLabel: 'В пути' },
   { id: 'done', label: '5. Закрыто', shortLabel: 'Закрыто' },
 ];
 
@@ -61,18 +61,18 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
           const dotClass = isCompleted
             ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-[#0B1C0E]'
             : isDeliveryYellow
-              ? 'border-[#E5A400] bg-[#FFCC00] text-[#5C4100] ring-4 ring-[#FFCC00]/20 dark:border-[#FFD60A] dark:bg-[#FFD60A] dark:text-[#1C1C1E] dark:ring-[#FFD60A]/20'
+              ? 'border-[#D97706] bg-[#FEF3C7] text-[#92400E] ring-4 ring-[#F59E0B]/25 dark:border-[#FFD60A] dark:bg-[#FFD60A] dark:text-[#1C1C1E] dark:ring-[#FFD60A]/20'
               : isCurrent
                 ? 'border-[#0062CC] bg-[#0062CC] text-white ring-4 ring-[#0062CC]/18 dark:border-[#0A84FF] dark:bg-[#0A84FF] dark:ring-[#0A84FF]/22'
-                : 'border-slate-900/18 bg-white text-[#8E8E93] dark:border-white/18 dark:bg-zinc-900 dark:text-[#8E8E93]';
+                : 'border-slate-300 bg-slate-100 text-[#475569] dark:border-white/18 dark:bg-zinc-900 dark:text-[#8E8E93]';
 
           const textClass = isCompleted
             ? 'text-[#1B7A34] dark:text-[#30D158]'
             : isDeliveryYellow
-              ? 'font-semibold text-[#8C6500] dark:text-[#FFD60A]'
+              ? 'font-semibold text-[#92400E] dark:text-[#FFD60A]'
               : isCurrent
                 ? 'font-semibold text-[#0062CC] dark:text-[#64D2FF]'
-                : 'text-[#8E8E93]';
+                : 'text-[#475569] dark:text-[#8E8E93]';
 
           return (
             <div key={step.id} className="flex min-w-0 flex-col items-center text-center">
@@ -99,8 +99,8 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
       </div>
 
       {currentOwnerHint && (
-        <div className="mt-2 border-t border-black/[0.05] pt-1.5 text-center text-[11px] text-[#6E6E73] dark:border-white/[0.06] dark:text-[#98989D]">
-          Сейчас этап: <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">{currentOwnerHint}</strong>
+        <div className="mt-2 border-t border-slate-900/[0.1] pt-1.5 text-center text-[11px] text-[#475569] dark:border-white/[0.06] dark:text-[#98989D]">
+          Сейчас этап: <strong className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">{currentOwnerHint}</strong>
         </div>
       )}
     </div>

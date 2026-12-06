@@ -90,12 +90,12 @@ export function SlaBadge({
 
   return (
     <div className="inline-flex flex-col items-start gap-0.5">
-      <span className="inline-flex items-center gap-1 text-xs leading-none text-zinc-500 tabular-nums dark:text-zinc-400">
-        <Clock className="h-3 w-3 shrink-0 opacity-70" />
+      <span className="inline-flex items-center gap-1 text-xs font-medium leading-none text-[#475569] tabular-nums dark:text-zinc-400">
+        <Clock className="h-3 w-3 shrink-0 opacity-80" />
         <span className="leading-none">{formatDays(sla.days)}</span>
       </span>
       {showHint && sla.hint && (
-        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+        <span className="text-[11px] text-[#475569] dark:text-[#98989D]">
           {sla.hint}
         </span>
       )}

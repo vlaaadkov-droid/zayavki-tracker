@@ -55,7 +55,7 @@ export function ItemsDesktopTable({
     <div className="ios-card hidden md:block overflow-x-auto rounded-2xl">
       <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-black/[0.06] bg-black/[0.025] text-[11px] font-medium text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-[11px] font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
             {!readOnly && (
               <th className="w-16 px-2.5 py-2 text-center" title="Выбрать или снять все позиции">
                 <label className="inline-flex cursor-pointer items-center justify-center gap-1">
@@ -88,7 +88,7 @@ export function ItemsDesktopTable({
             {!readOnly && <th className="w-14 px-2 py-2 text-right">Правка</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+        <tbody className="divide-y divide-slate-900/[0.09] dark:divide-white/[0.06]">
           {items.map((item) => {
             const showSection = Boolean(item.section && item.section !== lastSection);
             if (item.section) {
@@ -101,10 +101,10 @@ export function ItemsDesktopTable({
             return (
               <Fragment key={item.id}>
                 {showSection && (
-                  <tr className="bg-black/[0.035] dark:bg-white/[0.05]">
+                  <tr className="bg-[#F1F5F9] dark:bg-white/[0.05]">
                     <td
                       colSpan={readOnly ? 11 : 13}
-                      className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]"
+                      className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#334155] dark:text-[#98989D]"
                     >
                       {item.section}
                     </td>

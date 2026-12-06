@@ -33,7 +33,7 @@ export interface StatusMeta {
 }
 
 const NEUTRAL_PILL =
-  'bg-slate-900/[0.06] text-[#1C1C1E] border-slate-900/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
+  'bg-slate-100 text-[#0F172A] border-slate-300/90 dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
 
 export function buildStatusMetaMap(
   prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
@@ -47,30 +47,30 @@ export function buildStatusMetaMap(
       label: 'Черновик',
       shortLabel: 'Черновик',
       badgeClass: NEUTRAL_PILL,
-      dotClass: 'bg-zinc-400 dark:bg-zinc-500',
+      dotClass: 'bg-slate-500 dark:bg-zinc-500',
     },
     waiting_invoice: {
-      label: isInOrganization ? 'У снабженца (ждём счёт)' : `Жду счёт (${supplyName})`,
+      label: isInOrganization ? 'У снабженца' : `Жду счёт (${supplyName})`,
       shortLabel: isInOrganization ? 'У снабженца' : 'Жду счёт',
       responsible: isInOrganization ? undefined : supplyName,
       badgeClass: NEUTRAL_PILL,
-      dotClass: 'bg-[#FF9500] dark:bg-[#FF9F0A]',
+      dotClass: 'bg-[#EA580C] dark:bg-[#FF9F0A]',
     },
     waiting_approval: {
       label: isInOrganization
-        ? 'На согласовании у руководителя'
+        ? 'На согласовании'
         : `На согласовании (${directorName})`,
-      shortLabel: 'Согласование',
+      shortLabel: 'На согласовании',
       responsible: isInOrganization ? undefined : directorName,
       badgeClass: NEUTRAL_PILL,
-      dotClass: 'bg-[#007AFF] dark:bg-[#0A84FF]',
+      dotClass: 'bg-[#0062CC] dark:bg-[#0A84FF]',
     },
     in_delivery: {
       label: 'Согласовано / В пути',
       shortLabel: 'В пути',
       badgeClass:
-        'bg-[#FFCC00]/18 text-[#8C6500] border-[#FFCC00]/45 dark:bg-[#FFD60A]/18 dark:text-[#FFD60A] dark:border-[#FFD60A]/35',
-      dotClass: 'bg-[#E5A400] dark:bg-[#FFD60A]',
+        'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/55 dark:bg-[#FFD60A]/18 dark:text-[#FFD60A] dark:border-[#FFD60A]/35',
+      dotClass: 'bg-[#D97706] dark:bg-[#FFD60A]',
     },
     partial: {
       label: 'Частично получено',

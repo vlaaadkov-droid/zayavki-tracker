@@ -765,7 +765,7 @@ export function App() {
                 <Building2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
                 {isPlatformAdmin || organizations.length > 1 || personalRequestsCount > 0 ? (
                   <>
-                    <span className="font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    <span className="font-medium text-[#475569] dark:text-[#98989D]">
                       Пространство:
                     </span>
                     <div className="min-w-[190px]">

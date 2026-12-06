@@ -124,13 +124,13 @@ export function WelcomeModal({
             )}
 
             <h3
-              className="welcome-stagger mt-3 text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]"
+              className="welcome-stagger mt-3 text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]"
               style={{ animationDelay: '150ms' }}
             >
               {guide.headline}
             </h3>
             <p
-              className="welcome-stagger mt-1 max-w-md text-[12.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]"
+              className="welcome-stagger mt-1 max-w-md text-[12.5px] leading-relaxed text-[#475569] dark:text-[#98989D]"
               style={{ animationDelay: '170ms' }}
             >
               {guide.summary}
@@ -138,7 +138,7 @@ export function WelcomeModal({
 
             {/* Наглядная цепочка из 5 шагов с подсветкой текущей роли */}
             <div
-              className="welcome-stagger mt-3.5 flex w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.03] px-2.5 py-2 dark:border-white/[0.09] dark:bg-white/[0.04]"
+              className="welcome-stagger mt-3.5 flex w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-900/[0.14] bg-white px-2.5 py-2 shadow-xs dark:border-white/[0.09] dark:bg-white/[0.04]"
               style={{ animationDelay: '190ms' }}
             >
               {ROLE_CHAIN_STEPS.map((chainStep, idx) => {
@@ -149,7 +149,7 @@ export function WelcomeModal({
                     className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
                       isMine
                         ? 'bg-[#0062CC] font-semibold text-white dark:bg-[#0A84FF]'
-                        : 'text-[#6E6E73] dark:text-[#98989D]'
+                        : 'text-[#475569] dark:text-[#98989D]'
                     }`}
                   >
                     {chainStep.label}

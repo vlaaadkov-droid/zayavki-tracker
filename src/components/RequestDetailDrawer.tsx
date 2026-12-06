@@ -148,13 +148,13 @@ const PAYMENT_STATUS_OPTIONS: Array<{ value: InvoicePaymentStatus; label: string
 ];
 
 const SECONDARY_PILL_BTN_CLASS =
-  'ios-pill-btn inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] whitespace-nowrap transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]';
+  'ios-pill-btn inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs whitespace-nowrap transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]';
 
 const PRIMARY_BLUE_PILL_CLASS =
   'ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.98] disabled:opacity-50';
 
 const FIELD_INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
 function getQuickNextStatusAction(
   status: RequestStatus
@@ -955,7 +955,7 @@ export function RequestDetailDrawer({
           {/* Срочность, объект (цех) и ответственный снабженец */}
           <section className="ios-card grid grid-cols-1 gap-3 rounded-2xl p-3.5 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
                 Срочность заявки
               </label>
               <CustomSelect<RequestUrgency>
@@ -978,7 +978,7 @@ export function RequestDetailDrawer({
 
             {organization && activeOrgSites.length > 0 && (
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
                   Площадка
                 </label>
                 {currentUserRole === 'admin' ? (
@@ -1002,7 +1002,7 @@ export function RequestDetailDrawer({
                     ]}
                   />
                 ) : (
-                  <div className="rounded-xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2 text-xs text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
+                  <div className="rounded-xl border border-slate-900/[0.14] bg-slate-100 px-3 py-2 text-xs font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
                     {activeOrgSites.find((s) => s.id === request.siteId)?.name ??
                       'Без привязки к площадке'}
                   </div>
@@ -1012,7 +1012,7 @@ export function RequestDetailDrawer({
 
             {organization && request.orgId && (
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
                   Ответственный снабженец
                 </label>
                 <div className="flex items-center gap-2">
@@ -1052,7 +1052,7 @@ export function RequestDetailDrawer({
                         ]}
                       />
                     ) : (
-                      <div className="rounded-xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2 text-xs text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
+                      <div className="rounded-xl border border-slate-900/[0.14] bg-slate-100 px-3 py-2 text-xs font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
                         {request.assignedBuyerName || 'Не назначен'}
                       </div>
                     )}
@@ -1727,7 +1727,7 @@ export function RequestDetailDrawer({
             </div>
 
             {invoices.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-900/[0.15] bg-slate-900/[0.025] px-4 py-4 text-center text-xs text-[#6E6E73] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#98989D]">
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs font-medium text-[#475569] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#98989D]">
                 Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.
               </div>
             ) : (
@@ -1745,11 +1745,11 @@ export function RequestDetailDrawer({
                   return (
                     <div
                       key={inv.id}
-                      className="space-y-3 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.025] p-3.5 dark:border-white/[0.1] dark:bg-white/[0.035]"
+                      className="space-y-3 rounded-2xl border border-slate-900/[0.14] bg-slate-50/90 p-3.5 dark:border-white/[0.1] dark:bg-white/[0.035]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-slate-900/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.12] dark:text-[#F5F5F7]">
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0F172A] dark:border-transparent dark:bg-white/[0.12] dark:text-[#F5F5F7]">
                             Счёт #{idx + 1}
                           </span>
                           {inv.fileName ? (

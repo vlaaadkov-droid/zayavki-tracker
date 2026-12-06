@@ -45,7 +45,7 @@ export function DashboardCards({
       count: waitingInvoice.length,
       amount: sumAmount(waitingInvoice),
       icon: FileText,
-      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#98989D]',
     },
     {
       id: 'waiting_approval',
@@ -54,7 +54,7 @@ export function DashboardCards({
       count: waitingApproval.length,
       amount: sumAmount(waitingApproval),
       icon: ShieldCheck,
-      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#98989D]',
     },
     {
       id: 'in_delivery_or_partial',
@@ -63,7 +63,7 @@ export function DashboardCards({
       count: inDeliveryOrPartial.length,
       amount: sumAmount(inDeliveryOrPartial),
       icon: Truck,
-      iconClass: 'text-[#6E6E73] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#98989D]',
     },
     {
       id: 'overdue',
@@ -75,7 +75,7 @@ export function DashboardCards({
       iconClass:
         overdue.length > 0
           ? 'text-[#FF3B30] dark:text-[#FF453A]'
-          : 'text-[#6E6E73] dark:text-[#98989D]',
+          : 'text-[#475569] dark:text-[#98989D]',
     },
   ];
 
@@ -92,26 +92,26 @@ export function DashboardCards({
             className={`ios-card group flex flex-col justify-between rounded-2xl p-3.5 text-left transition ${
               isActive
                 ? '!border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:!border-[#0A84FF] dark:ring-[#0A84FF]/25'
-                : 'hover:border-slate-900/25 dark:hover:border-white/25'
+                : 'hover:border-[#0062CC]/45 hover:shadow-md dark:hover:border-white/25'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-semibold leading-snug text-[#3A3A3C] dark:text-[#D1D1D6]">
+              <span className="text-xs font-semibold leading-snug text-[#1E293B] dark:text-[#D1D1D6]">
                 {card.title}
               </span>
               <Icon className={`h-4 w-4 shrink-0 ${card.iconClass}`} />
             </div>
 
             <div className="mt-2.5 flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
                 {card.count}
               </span>
-              <span className="truncate text-xs font-medium tabular-nums text-[#6E6E73] dark:text-[#98989D]">
+              <span className="truncate text-xs font-semibold tabular-nums text-[#334155] dark:text-[#98989D]">
                 {formatCurrency(card.amount)}
               </span>
             </div>
 
-            <div className="mt-1 flex items-center justify-between text-[11px] text-[#8E8E93]">
+            <div className="mt-1 flex items-center justify-between text-[11px] font-medium text-[#475569] dark:text-[#8E8E93]">
               <span className="truncate">{card.subtitle}</span>
               {isActive && (
                 <span className="ml-1 font-semibold text-[#007AFF] dark:text-[#0A84FF]">

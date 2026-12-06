@@ -28,12 +28,16 @@ import {
 import { downloadStorageFileAsBase64 } from '../services/invoiceFileStore';
 import {
   appendEmailSignature,
+  buildEmailDraftKey,
   buildYandexComposeUrl,
+  clearEmailDraft,
   ensureRequestTagInSubject,
+  getEmailDraft,
   getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   logRequestEmail,
+  saveEmailDraft,
   sendYandexSmtpEmail,
   type EmailAttachmentPayload,
 } from '../services/mailService';
@@ -189,8 +193,11 @@ export function EmailTemplatesModal({
   const [activeImproveMode, setActiveImproveMode] = useState<'auto' | 'custom' | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [showAiSection, setShowAiSection] = useState(false);
+  const [hasSavedDraft, setHasSavedDraft] = useState(false);
 
   const isBodyManuallyEditedRef = useRef(false);
+  const hydratedDraftKeyRef = useRef<string | null>(null);
+  const isDraftDirtyRef = useRef(false);
   const isImproving = activeImproveMode !== null;
 
   const resolveOrgDefaultsForScenario = (
@@ -231,24 +238,23 @@ export function EmailTemplatesModal({
     return { to: [], cc: [] };
   };
 
-  useEffect(() => {
-    if (!isOpen || !request) return;
+  const applyDefaultDraft = (targetReq: ProcurementRequest) => {
     const list = getContactsList(prefs);
-    const hasInvoices = (request.invoices?.length ?? 0) > 0;
+    const hasInvoices = (targetReq.invoices?.length ?? 0) > 0;
     const shouldBuyerSendForApproval =
-      Boolean(request.orgId) &&
+      Boolean(targetReq.orgId) &&
       currentUserRole === 'buyer' &&
       hasInvoices &&
-      request.status !== 'completed' &&
-      request.status !== 'rejected';
+      targetReq.status !== 'completed' &&
+      targetReq.status !== 'rejected';
 
     const defaultRec: EmailRecipient = shouldBuyerSendForApproval
       ? 'director'
-      : getDefaultRecipientForStatus(request.status);
+      : getDefaultRecipientForStatus(targetReq.status);
     const defaultTplId =
-      shouldBuyerSendForApproval && request.status !== 'waiting_approval'
+      shouldBuyerSendForApproval && targetReq.status !== 'waiting_approval'
         ? 'director_approval'
-        : getDefaultTemplateIdForRequest(request, prefs);
+        : getDefaultTemplateIdForRequest(targetReq, prefs);
     const tpl =
       EMAIL_TEMPLATES.find((t) => t.id === defaultTplId) ??
       EMAIL_TEMPLATES.find((t) => t.recipient === defaultRec) ??
@@ -268,14 +274,14 @@ export function EmailTemplatesModal({
     setAdditionalContactIds([]);
     setRecipient(tpl.recipient);
     setSelectedId(tpl.id);
-    setSubject(tpl.buildSubject(request));
+    setSubject(tpl.buildSubject(targetReq));
 
     let nextTo: string[] = [];
     let nextCc: string[] = [];
     let orgGreeting: string | undefined;
 
-    if (request.orgId) {
-      const defaults = resolveOrgDefaultsForScenario(request, tpl.recipient);
+    if (targetReq.orgId) {
+      const defaults = resolveOrgDefaultsForScenario(targetReq, tpl.recipient);
       nextTo = defaults.to;
       nextCc = defaults.cc;
       orgGreeting = resolveGreetingForOrgRecipients({
@@ -300,23 +306,72 @@ export function EmailTemplatesModal({
     setRecipientInputError(null);
 
     setBody(
-      buildEmailBodyWithContacts(tpl, request, {
+      buildEmailBodyWithContacts(tpl, targetReq, {
         primaryContact: defaultPrimary,
         additionalContacts: [],
         prefs,
-        ...(request.orgId ? { greetingOverride: orgGreeting ?? '' } : {}),
+        ...(targetReq.orgId ? { greetingOverride: orgGreeting ?? '' } : {}),
       })
     );
 
     const activeSig = (emailSignature ?? getEmailSignature()).trim();
     setSignatureDraft(activeSig);
     setIncludeSignature(Boolean(activeSig));
-    setIsEditingSignature(false);
+    setIncludeRequestTag(true);
+    setAttachExcel(true);
+    setSelectedInvoiceIds(
+      targetReq.status === 'waiting_approval' || tpl.recipient === 'director'
+        ? (targetReq.invoices ?? []).map((inv) => inv.id)
+        : []
+    );
+    setPreviousBody(null);
+  };
 
+  useEffect(() => {
+    if (!isOpen || !request) {
+      hydratedDraftKeyRef.current = null;
+      isDraftDirtyRef.current = false;
+      return;
+    }
+
+    const draftKey = buildEmailDraftKey(request);
+    const saved = getEmailDraft(draftKey);
+    const activeSig = (emailSignature ?? getEmailSignature()).trim();
+
+    if (saved) {
+      const validInvoiceIds = new Set((request.invoices ?? []).map((inv) => inv.id));
+      const list = getContactsList(prefs);
+      setPrimaryContactId(saved.primaryContactId || list[0]?.id || '');
+      setAdditionalContactIds(saved.additionalContactIds);
+      setRecipient(saved.recipient);
+      setSelectedId(saved.selectedId);
+      setSubject(saved.subject);
+      setBody(saved.body);
+      isBodyManuallyEditedRef.current = Boolean(saved.isBodyManuallyEdited);
+      setToEmails(saved.toEmails);
+      setCcEmails(saved.ccEmails);
+      setToDraftInput(saved.toDraftInput);
+      setCcDraftInput(saved.ccDraftInput);
+      setRecipientInputError(null);
+      setIncludeRequestTag(saved.includeRequestTag);
+      setAttachExcel(saved.attachExcel);
+      setSelectedInvoiceIds(saved.selectedInvoiceIds.filter((id) => validInvoiceIds.has(id)));
+      setSignatureDraft(activeSig);
+      setIncludeSignature(Boolean(activeSig) && saved.includeSignature);
+      setPreviousBody(null);
+      isDraftDirtyRef.current = true;
+      setHasSavedDraft(true);
+    } else {
+      applyDefaultDraft(request);
+      isDraftDirtyRef.current = false;
+      setHasSavedDraft(false);
+    }
+
+    hydratedDraftKeyRef.current = draftKey;
+    setIsEditingSignature(false);
     setIsAddContactOpen(false);
     setContactFormError(null);
     setCustomInstruction('');
-    setPreviousBody(null);
     setAiError(null);
     setShowAiSection(false);
     setSendError(null);
@@ -324,15 +379,50 @@ export function EmailTemplatesModal({
     setNewSupName('');
     setNewSupEmail('');
     setNewSupContact('');
-
-    setIncludeRequestTag(true);
-    setAttachExcel(true);
-    setSelectedInvoiceIds(
-      request.status === 'waiting_approval' || tpl.recipient === 'director'
-        ? (request.invoices ?? []).map((inv) => inv.id)
-        : []
-    );
   }, [isOpen, request]);
+
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    const draftKey = buildEmailDraftKey(request);
+    if (hydratedDraftKeyRef.current !== draftKey || !isDraftDirtyRef.current) return;
+
+    saveEmailDraft(draftKey, {
+      toEmails,
+      ccEmails,
+      toDraftInput,
+      ccDraftInput,
+      recipient,
+      selectedId,
+      subject,
+      body,
+      isBodyManuallyEdited: isBodyManuallyEditedRef.current,
+      includeRequestTag,
+      attachExcel,
+      selectedInvoiceIds,
+      includeSignature,
+      primaryContactId,
+      additionalContactIds,
+      updatedAt: new Date().toISOString(),
+    });
+    setHasSavedDraft(true);
+  }, [
+    isOpen,
+    request,
+    toEmails,
+    ccEmails,
+    toDraftInput,
+    ccDraftInput,
+    recipient,
+    selectedId,
+    subject,
+    body,
+    includeRequestTag,
+    attachExcel,
+    selectedInvoiceIds,
+    includeSignature,
+    primaryContactId,
+    additionalContactIds,
+  ]);
 
   useEffect(() => {
     if (aiKeyVersion > 0 && hasAliceConfig()) {
@@ -411,6 +501,7 @@ export function EmailTemplatesModal({
   };
 
   const updateToEmails = (updater: (prev: string[]) => string[]) => {
+    isDraftDirtyRef.current = true;
     const next = Array.from(new Set(updater(toEmails).map(normalizeEmailToken).filter(Boolean)));
     setToEmails(next);
     setRecipientInputError(null);
@@ -418,6 +509,7 @@ export function EmailTemplatesModal({
   };
 
   const updateCcEmails = (updater: (prev: string[]) => string[]) => {
+    isDraftDirtyRef.current = true;
     const next = Array.from(new Set(updater(ccEmails).map(normalizeEmailToken).filter(Boolean)));
     setCcEmails(next);
     setRecipientInputError(null);
@@ -594,6 +686,9 @@ export function EmailTemplatesModal({
         `Письмо отправлено через Яндекс.Почту (${finalTo.join(', ')})`,
         'success'
       );
+      clearEmailDraft(buildEmailDraftKey(request));
+      isDraftDirtyRef.current = false;
+      setHasSavedDraft(false);
       onClose();
     } catch (err) {
       setSendError(err instanceof Error ? err.message : 'Не удалось отправить письмо');
@@ -648,6 +743,7 @@ export function EmailTemplatesModal({
   };
 
   const handleSelectRecipient = (nextRec: EmailRecipient) => {
+    isDraftDirtyRef.current = true;
     setRecipient(nextRec);
     const first = EMAIL_TEMPLATES.find((t) => t.recipient === nextRec);
     let nextPrimary = primaryContact;
@@ -718,6 +814,7 @@ export function EmailTemplatesModal({
   const handleSelectTemplate = (tplId: string) => {
     const tpl = EMAIL_TEMPLATES.find((t) => t.id === tplId);
     if (!tpl) return;
+    isDraftDirtyRef.current = true;
     setSelectedId(tpl.id);
     if (tpl.recipient === 'director' && selectedInvoiceIds.length === 0 && requestInvoices.length > 0) {
       setSelectedInvoiceIds(requestInvoices.map((inv) => inv.id));
@@ -728,6 +825,7 @@ export function EmailTemplatesModal({
   const handleSelectPrimaryContact = (nextId: string) => {
     const nextPrimary = findContactById(contacts, nextId);
     if (!nextPrimary) return;
+    isDraftDirtyRef.current = true;
     const nextAdditionalIds = additionalContactIds.filter((id) => id !== nextId);
     const nextAdditional = nextAdditionalIds
       .map((id) => findContactById(contacts, id))
@@ -749,6 +847,7 @@ export function EmailTemplatesModal({
       setContactFormError('Укажите хотя бы имя или должность участника');
       return;
     }
+    isDraftDirtyRef.current = true;
 
     const created: EmailContact = {
       id: createContactId(),
@@ -842,6 +941,7 @@ export function EmailTemplatesModal({
         },
       });
       setPreviousBody(snapshot);
+      isDraftDirtyRef.current = true;
       isBodyManuallyEditedRef.current = true;
       setBody(improved);
     } catch (err) {
@@ -851,26 +951,79 @@ export function EmailTemplatesModal({
     }
   };
 
+  const handleCloseWithDraftSave = () => {
+    const extraTo = splitEmailTokens(toDraftInput);
+    const extraCc = splitEmailTokens(ccDraftInput);
+    const mergedTo = extraTo.length > 0 ? Array.from(new Set([...toEmails, ...extraTo])) : toEmails;
+    const mergedCc = extraCc.length > 0 ? Array.from(new Set([...ccEmails, ...extraCc])) : ccEmails;
+    const cleanToDraft = extraTo.length > 0 ? '' : toDraftInput;
+    const cleanCcDraft = extraCc.length > 0 ? '' : ccDraftInput;
+
+    if (isDraftDirtyRef.current || extraTo.length > 0 || extraCc.length > 0) {
+      saveEmailDraft(buildEmailDraftKey(request), {
+        toEmails: mergedTo,
+        ccEmails: mergedCc,
+        toDraftInput: cleanToDraft,
+        ccDraftInput: cleanCcDraft,
+        recipient,
+        selectedId,
+        subject,
+        body,
+        isBodyManuallyEdited: isBodyManuallyEditedRef.current,
+        includeRequestTag,
+        attachExcel,
+        selectedInvoiceIds,
+        includeSignature,
+        primaryContactId,
+        additionalContactIds,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    onClose();
+  };
+
+  const handleResetSavedDraft = () => {
+    clearEmailDraft(buildEmailDraftKey(request));
+    applyDefaultDraft(request);
+    isDraftDirtyRef.current = false;
+    setHasSavedDraft(false);
+    onNotify?.('Черновик письма сброшен к шаблону', 'info');
+  };
+
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleCloseWithDraftSave();
       }}
       className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 py-3.5 dark:border-white/[0.09]">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.12] px-5 py-3.5 dark:border-white/[0.09]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-            <h2 className="truncate text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            <h2 className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
               Отправить письмо · {request.id}
             </h2>
+            {hasSavedDraft && (
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
+                <span>Черновик сохранён</span>
+                <button
+                  type="button"
+                  onClick={handleResetSavedDraft}
+                  title="Сбросить сохранённый черновик к шаблону по умолчанию"
+                  className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#334155] hover:bg-white dark:bg-black/25 dark:text-[#F5F5F7]"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" />
+                  <span>Сбросить</span>
+                </button>
+              </div>
+            )}
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseWithDraftSave}
             aria-label="Закрыть шаблоны писем"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.16] bg-white text-[#0F172A] shadow-xs hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -973,7 +1126,7 @@ export function EmailTemplatesModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
                   Кому
                 </label>
                 {toEmails.length > 0 && (
@@ -1004,8 +1157,14 @@ export function EmailTemplatesModal({
                     type="email"
                     value={toDraftInput}
                     onChange={(e) => {
+                      isDraftDirtyRef.current = true;
                       setToDraftInput(e.target.value);
                       if (recipientInputError) setRecipientInputError(null);
+                    }}
+                    onBlur={() => {
+                      if (splitEmailTokens(toDraftInput).length > 0) {
+                        commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ',') {
@@ -1014,7 +1173,7 @@ export function EmailTemplatesModal({
                       }
                     }}
                     placeholder="Добавить e-mail..."
-                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                   />
                   <button
                     type="button"
@@ -1031,7 +1190,7 @@ export function EmailTemplatesModal({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
                   Копия
                 </label>
                 {ccEmails.length > 0 && (
@@ -1062,8 +1221,14 @@ export function EmailTemplatesModal({
                     type="email"
                     value={ccDraftInput}
                     onChange={(e) => {
+                      isDraftDirtyRef.current = true;
                       setCcDraftInput(e.target.value);
                       if (recipientInputError) setRecipientInputError(null);
+                    }}
+                    onBlur={() => {
+                      if (splitEmailTokens(ccDraftInput).length > 0) {
+                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ',') {
@@ -1072,7 +1237,7 @@ export function EmailTemplatesModal({
                       }
                     }}
                     placeholder="Добавить e-mail в копию..."
-                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                   />
                   <button
                     type="button"
@@ -1097,7 +1262,7 @@ export function EmailTemplatesModal({
 
             {(orgMembers.some((m) => m.isActive && m.email) || orgSuppliers.some((s) => s.email)) && (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <div className="text-[11px] font-medium text-[#475569] dark:text-[#98989D]">
                   Быстрая подстановка (нажмите на получателя или «+ Копия»):
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1274,14 +1439,14 @@ export function EmailTemplatesModal({
 
           {/* Переключатель группы сценариев */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap rounded-full border border-black/[0.07] bg-black/[0.045] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+            <div className="inline-flex flex-wrap rounded-full border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('anton')}
-                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1 text-xs transition ${
                   recipient === 'anton'
-                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 Снабжение / доставка
@@ -1289,10 +1454,10 @@ export function EmailTemplatesModal({
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('director')}
-                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1 text-xs transition ${
                   recipient === 'director'
-                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 Согласование
@@ -1300,10 +1465,10 @@ export function EmailTemplatesModal({
               <button
                 type="button"
                 onClick={() => handleSelectRecipient('other')}
-                className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-3.5 py-1 text-xs transition ${
                   recipient === 'other'
-                    ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 Общие
@@ -1320,16 +1485,16 @@ export function EmailTemplatesModal({
                   key={tpl.id}
                   type="button"
                   onClick={() => handleSelectTemplate(tpl.id)}
-                  className={`rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                  className={`rounded-2xl border px-3.5 py-2.5 text-left shadow-xs transition ${
                     active
-                      ? 'border-[#0062CC] bg-[#0062CC]/[0.08] dark:border-[#0066D6] dark:bg-[#0066D6]/20'
-                      : 'border-black/[0.08] bg-black/[0.02] hover:bg-black/[0.05] dark:border-white/[0.1] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]'
+                      ? 'border-[#0062CC] bg-[#EFF6FF] ring-1 ring-[#0062CC]/25 dark:border-[#0066D6] dark:bg-[#0066D6]/20 dark:ring-0'
+                      : 'border-slate-900/[0.14] bg-white hover:border-[#0062CC]/45 hover:bg-[#F8FAFC] dark:border-white/[0.1] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     {tpl.title}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="mt-0.5 text-[11px] text-[#475569] dark:text-[#98989D]">
                     {tpl.description}
                   </div>
                 </button>
@@ -1349,15 +1514,18 @@ export function EmailTemplatesModal({
           {/* Тема письма + тег для обратной привязки счёта */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="text-xs font-semibold text-[#334155] dark:text-[#98989D]">
                 Тема письма
               </label>
               <div className="flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-[#98989D]">
                   <input
                     type="checkbox"
                     checked={includeRequestTag}
-                    onChange={(e) => setIncludeRequestTag(e.target.checked)}
+                    onChange={(e) => {
+                      isDraftDirtyRef.current = true;
+                      setIncludeRequestTag(e.target.checked);
+                    }}
                     className="h-3.5 w-3.5 rounded accent-[#0062CC]"
                   />
                   <span>Добавить [{request.id}] в тему</span>
@@ -1365,7 +1533,7 @@ export function EmailTemplatesModal({
                 <button
                   type="button"
                   onClick={() => onCopyText(finalSubject, 'Тема письма')}
-                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <Copy className="h-3 w-3" />
                   <span>Копировать тему</span>
@@ -1375,15 +1543,18 @@ export function EmailTemplatesModal({
             <input
               type="text"
               value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-xl border border-black/[0.08] bg-white/90 px-3 py-2 text-xs font-medium text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              onChange={(e) => {
+                isDraftDirtyRef.current = true;
+                setSubject(e.target.value);
+              }}
+              className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs font-medium text-[#0F172A] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
           </div>
 
           {/* Вложения к письму */}
           <div className="ios-card rounded-2xl p-3.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                 <Paperclip className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                 <span>Вложения к письму</span>
               </div>
@@ -1399,11 +1570,14 @@ export function EmailTemplatesModal({
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.1] bg-white px-3 py-1 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-slate-50 px-3 py-1 text-[11px] font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                 <input
                   type="checkbox"
                   checked={attachExcel}
-                  onChange={(e) => setAttachExcel(e.target.checked)}
+                  onChange={(e) => {
+                    isDraftDirtyRef.current = true;
+                    setAttachExcel(e.target.checked);
+                  }}
                   className="h-3.5 w-3.5 rounded accent-[#0062CC]"
                 />
                 <span>Excel-файл ({request.excelFileName || `${request.id}.xlsx`})</span>
@@ -1411,12 +1585,13 @@ export function EmailTemplatesModal({
               {requestInvoices.map((inv, idx) => (
                 <label
                   key={inv.id}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.1] bg-white px-3 py-1 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-slate-50 px-3 py-1 text-[11px] font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <input
                     type="checkbox"
                     checked={selectedInvoiceIds.includes(inv.id)}
                     onChange={(e) => {
+                      isDraftDirtyRef.current = true;
                       setSelectedInvoiceIds((prev) =>
                         e.target.checked
                           ? [...prev, inv.id]
@@ -1437,7 +1612,7 @@ export function EmailTemplatesModal({
           {/* Редактируемый текст письма + ИИ-редактор */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="text-xs font-semibold text-[#334155] dark:text-[#98989D]">
                 Текст письма
               </label>
 
@@ -1446,10 +1621,11 @@ export function EmailTemplatesModal({
                   <button
                     type="button"
                     onClick={() => {
+                      isDraftDirtyRef.current = true;
                       setBody(previousBody);
                       setPreviousBody(null);
                     }}
-                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-black/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 text-[11px] font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Вернуть исходник</span>
@@ -1460,7 +1636,7 @@ export function EmailTemplatesModal({
                   className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium ${
                     hasAliceReady
                       ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                      : 'bg-slate-900/[0.06] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
+                      : 'border border-slate-900/[0.14] bg-white text-[#475569] dark:border-transparent dark:bg-white/[0.08] dark:text-[#98989D]'
                   }`}
                 >
                   <Sparkles className="h-3 w-3" />
@@ -1471,7 +1647,7 @@ export function EmailTemplatesModal({
                   <button
                     type="button"
                     onClick={onOpenAiSettings}
-                    className="ios-pill-btn inline-flex h-7 items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-2.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    className="ios-pill-btn inline-flex h-7 items-center justify-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 text-[11px] font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                   >
                     <Settings className="h-3 w-3" />
                     <span>Настроить ключ</span>
@@ -1501,28 +1677,32 @@ export function EmailTemplatesModal({
               rows={5}
               value={body}
               onChange={(e) => {
+                isDraftDirtyRef.current = true;
                 isBodyManuallyEditedRef.current = true;
                 setBody(e.target.value);
               }}
               placeholder="Текст письма..."
-              className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.2] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
 
             {/* Личная подпись пользователя */}
-            <div className="mt-2.5 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] px-3 py-2.5 space-y-2 dark:border-white/[0.09] dark:bg-white/[0.035]">
+            <div className="ios-card mt-2.5 rounded-2xl px-3.5 py-2.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {effectiveSignature ? (
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F5F5F7]">
                     <input
                       type="checkbox"
                       checked={includeSignature}
-                      onChange={(e) => setIncludeSignature(e.target.checked)}
+                      onChange={(e) => {
+                        isDraftDirtyRef.current = true;
+                        setIncludeSignature(e.target.checked);
+                      }}
                       className="h-3.5 w-3.5 rounded accent-[#0062CC]"
                     />
                     <span>Добавлять мою подпись</span>
                   </label>
                 ) : (
-                  <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  <span className="text-[11px] font-medium text-[#475569] dark:text-[#98989D]">
                     Личная подпись для вашего аккаунта ещё не задана
                   </span>
                 )}
@@ -1547,7 +1727,7 @@ export function EmailTemplatesModal({
               </div>
 
               {!isEditingSignature && effectiveSignature && includeSignature && (
-                <div className="whitespace-pre-wrap rounded-xl border border-slate-900/[0.08] bg-white/80 px-3 py-2 text-[11px] leading-relaxed text-[#48484A] dark:border-white/[0.08] dark:bg-zinc-900/70 dark:text-[#AEAEB2]">
+                <div className="whitespace-pre-wrap rounded-xl border border-slate-900/[0.1] bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-[#334155] dark:border-white/[0.08] dark:bg-zinc-900/70 dark:text-[#AEAEB2]">
                   {effectiveSignature}
                 </div>
               )}
@@ -1559,13 +1739,13 @@ export function EmailTemplatesModal({
                     value={signatureDraft}
                     onChange={(e) => setSignatureDraft(e.target.value)}
                     placeholder={`--\nС уважением,\nДолжность\nООО «Название»\nФамилия Имя Отчество\nМоб. телефон +7...`}
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                   />
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsEditingSignature(false)}
-                      className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.12] bg-white px-3 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                      className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.16] bg-white px-3 text-[11px] font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                     >
                       Отмена
                     </button>
@@ -1578,6 +1758,7 @@ export function EmailTemplatesModal({
                         try {
                           await onSaveEmailSignature(signatureDraft);
                           const hasSig = Boolean(signatureDraft.trim());
+                          isDraftDirtyRef.current = true;
                           setIncludeSignature(hasSig);
                           setIsEditingSignature(false);
                         } finally {
@@ -1600,11 +1781,11 @@ export function EmailTemplatesModal({
 
             {/* Вторая строка: задача для ИИ (свёрнута, если Алиса не подключена) */}
             {!hasAliceReady && !showAiSection ? (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.03]">
+              <div className="ios-card mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2">
                 <button
                   type="button"
                   onClick={() => setShowAiSection(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                   <span>Улучшить текст с Алисой AI (по желанию)</span>
@@ -1613,7 +1794,7 @@ export function EmailTemplatesModal({
                 <button
                   type="button"
                   onClick={onOpenAiSettings}
-                  className="text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                  className="text-[11px] font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                 >
                   Подключить ключ
                 </button>
@@ -1621,10 +1802,10 @@ export function EmailTemplatesModal({
             ) : (
               <div className="mt-3">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  <label className="text-xs font-semibold text-[#334155] dark:text-[#98989D]">
                     Задача для Алисы AI (необязательно)
                   </label>
-                  <span className="hidden sm:inline text-[11px] text-[#8E8E93]">
+                  <span className="hidden sm:inline text-[11px] text-[#475569] dark:text-[#8E8E93]">
                     Ctrl + Enter — применить задачу
                   </span>
                 </div>
@@ -1642,7 +1823,7 @@ export function EmailTemplatesModal({
                     }
                   }}
                   placeholder="Например: сделай короче и строже, добавь маркированный список позиций, попроси ответить сегодня до 16:00..."
-                  className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.14] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                  className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.2] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                 />
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -1650,7 +1831,7 @@ export function EmailTemplatesModal({
                     type="button"
                     disabled={isImproving || !body.trim() || !customInstruction.trim()}
                     onClick={() => void handleImproveWithAi('custom')}
-                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                   >
                     {activeImproveMode === 'custom' && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1702,11 +1883,11 @@ export function EmailTemplatesModal({
           </div>
         </div>
 
-        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.1] px-5 pt-3.5 dark:border-white/[0.09]">
+        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.12] px-5 pt-3.5 dark:border-white/[0.09]">
           <button
             type="button"
-            onClick={onClose}
-            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            onClick={handleCloseWithDraftSave}
+            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white px-4 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <span>Закрыть</span>
           </button>

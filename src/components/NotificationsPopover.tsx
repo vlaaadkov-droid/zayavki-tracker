@@ -62,7 +62,7 @@ export function NotificationsPopover({
             ? `Уведомления (${unreadCount} непрочитанных)`
             : 'Уведомления и Push'
         }
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
       >
         {isPushSubscribed ? (
           <BellRing className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
@@ -108,18 +108,18 @@ export function NotificationsPopover({
           </div>
 
           {/* Настройка Web Push на этом устройстве */}
-          <div className="shrink-0 border-b border-slate-900/[0.08] bg-slate-900/[0.025] px-4 py-2.5 dark:border-white/[0.09] dark:bg-white/[0.03]">
+          <div className="shrink-0 border-b border-slate-900/[0.12] bg-white/80 px-4 py-2.5 dark:border-white/[0.09] dark:bg-white/[0.03]">
             {needsIosPwaInstall ? (
-              <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-                Для Push на экран iPhone: откройте сайт через <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«На экран „Домой“»</strong> (Поделиться → На экран «Домой»).
+              <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                Для Push на экран iPhone: откройте сайт через <strong className="text-[#0F172A] dark:text-[#F5F5F7]">«На экран „Домой“»</strong> (Поделиться → На экран «Домой»).
               </p>
             ) : pushSupported ? (
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  <div className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     {isPushSubscribed ? 'Push на этом устройстве включён' : 'Push-уведомления на экран'}
                   </div>
-                  <div className="text-[10.5px] text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="text-[10.5px] text-[#475569] dark:text-[#98989D]">
                     {isPushSubscribed
                       ? 'Работают на экране блокировки без VPN'
                       : 'Чтобы не пропускать согласования и ответы'}

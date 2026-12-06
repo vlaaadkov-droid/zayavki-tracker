@@ -57,11 +57,11 @@ export function RequestsCardList({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-[11px] font-medium text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                <span className="font-mono text-[11px] font-medium text-[#475569] tabular-nums dark:text-[#98989D]">
                   {request.id}
                 </span>
                 {request.invoiceNumber && (
-                  <span className="truncate rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                  <span className="truncate rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                     {invoicesCount > 1 ? `Счета (${invoicesCount}): ` : 'Счёт № '}
                     {request.invoiceNumber}
                   </span>
@@ -163,12 +163,12 @@ export function RequestsCardList({
               </div>
             )}
 
-            <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+            <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-slate-900/[0.1] pt-2.5 dark:border-white/[0.08]">
               <div className="flex flex-1 items-center gap-2">
-                <span className="font-mono text-xs font-medium text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                <span className="font-mono text-xs font-medium text-[#475569] tabular-nums dark:text-[#98989D]">
                   Приход: {receivedCount}/{totalCount}
                 </span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/[0.12]">
                   <div
                     className={`h-full rounded-full ${
                       pct === 100

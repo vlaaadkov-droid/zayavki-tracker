@@ -272,19 +272,19 @@ export function CatalogView({
         {/* Поиск + фильтр частоты + сортировка */}
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#475569]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Поиск по названию, модели, артикулу..."
-              className="h-9 w-full rounded-full border border-slate-900/[0.14] bg-white pr-8 pl-9 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9 text-xs text-[#0F172A] shadow-xs placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#8E8E93] hover:text-[#1C1C1E]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#475569] hover:text-[#0F172A]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -292,7 +292,7 @@ export function CatalogView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border border-black/[0.07] bg-black/[0.045] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+            <div className="inline-flex rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
               {(
                 [
                   { id: 'all', label: 'Все' },
@@ -305,10 +305,10 @@ export function CatalogView({
                   key={tab.id}
                   type="button"
                   onClick={() => setFreqFilter(tab.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  className={`rounded-full px-3 py-1 text-xs transition ${
                     freqFilter === tab.id
-                      ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                      : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                      ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   {tab.label}
@@ -342,7 +342,7 @@ export function CatalogView({
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               selectedCategory === 'all'
                 ? 'ios-btn-blue border-transparent'
-                : 'border-black/[0.08] bg-black/[0.03] text-[#6E6E73] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
             }`}
           >
             Все категории ({items.length})
@@ -359,7 +359,7 @@ export function CatalogView({
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   selected
                     ? 'ios-btn-blue border-transparent'
-                    : 'border-black/[0.08] bg-black/[0.03] text-[#6E6E73] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 {cat} ({count})

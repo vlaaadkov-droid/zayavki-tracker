@@ -59,7 +59,7 @@ export function RequestsTable({
 
       <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-black/[0.06] bg-black/[0.025] text-[11px] font-medium text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-[11px] font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
             <th className="px-3 py-2.5">Заявка</th>
             <th className="px-3 py-2.5">Статус</th>
             <th className="px-3 py-2.5 text-right">Расчёт</th>
@@ -69,7 +69,7 @@ export function RequestsTable({
             <th className="px-3 py-2.5 text-right">Действия</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+        <tbody className="divide-y divide-slate-900/[0.1] dark:divide-white/[0.06]">
           {items.map(({ request, matchedItemsCount }) => {
             const receivedCount = request.items.filter((i) => i.received).length;
             const totalCount = request.items.length;
@@ -96,16 +96,16 @@ export function RequestsTable({
                 onClick={() => onSelect(request.id)}
                 className={`cursor-pointer transition ${
                   isSelected
-                    ? 'bg-[#007AFF]/[0.08] dark:bg-[#0A84FF]/[0.14]'
-                    : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.035]'
+                    ? 'bg-[#EFF6FF] dark:bg-[#0A84FF]/[0.14]'
+                    : 'hover:bg-[#F8FAFC] dark:hover:bg-white/[0.035]'
                 }`}
               >
                 <td className="max-w-[300px] px-3 py-3 align-top">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-mono text-[11px] font-medium whitespace-nowrap text-[#6E6E73] tabular-nums dark:text-[#98989D]">
+                    <span className="font-mono text-[11px] font-medium whitespace-nowrap text-[#475569] tabular-nums dark:text-[#98989D]">
                       {request.id}
                     </span>
-                    <span className="text-[11px] whitespace-nowrap text-[#8E8E93]">
+                    <span className="text-[11px] whitespace-nowrap text-[#475569] dark:text-[#8E8E93]">
                       от {formatDate(request.createdAt)}
                     </span>
                     {matchedItemsCount > 0 && (
@@ -161,7 +161,7 @@ export function RequestsTable({
                 </td>
 
                 <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
-                  <span className="font-mono font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  <span className="font-mono font-medium text-[#475569] dark:text-[#98989D]">
                     {formatCurrency(request.totalAmount)}
                   </span>
                 </td>
@@ -239,7 +239,7 @@ export function RequestsTable({
                     <button
                       type="button"
                       onClick={() => triggerUploadFor(request)}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-black/15 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#6E6E73] transition hover:border-[#007AFF] hover:bg-[#007AFF]/[0.06] hover:text-[#007AFF] dark:border-white/20 dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#0A84FF]"
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#334155] transition hover:border-[#0062CC] hover:bg-[#EFF6FF] hover:text-[#0062CC] dark:border-white/20 dark:bg-transparent dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#0A84FF]"
                     >
                       <FileUp className="h-3.5 w-3.5" />
                       <span>Прикрепить счёт</span>
@@ -257,10 +257,10 @@ export function RequestsTable({
 
                 <td className="px-3 py-3 align-top">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-medium text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                    <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums dark:text-[#F5F5F7]">
                       {receivedCount}/{totalCount}
                     </span>
-                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200 dark:bg-white/[0.12]">
                       <div
                         className={`h-full rounded-full transition-all ${
                           pct === 100

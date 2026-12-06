@@ -178,8 +178,8 @@ export function RoleActionBanner({
               <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Ваши задачи снабженца сейчас
               </div>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                Возьмите свободную заявку, прикрепите PDF-счёт и отправьте руководителю на согласование.
+              <p className="text-[11px] text-[#475569] dark:text-[#98989D]">
+                Возьмите свободную заявку, прикрепите PDF-счёт и отправьте на согласование.
               </p>
             </div>
           </div>
@@ -295,7 +295,7 @@ export function RoleActionBanner({
           <button
             type="button"
             onClick={onOpenHelp}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
           >
             <HelpCircle className="h-3.5 w-3.5" />
             <span>Памятка по шагам</span>
@@ -304,7 +304,7 @@ export function RoleActionBanner({
       )}
 
       {!hasYandexMailConfigured && !mailDismissed && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.05] px-3.5 py-2 text-xs dark:border-[#0A84FF]/25 dark:bg-[#0A84FF]/[0.08]">
+        <div className="ios-card flex flex-wrap items-center justify-between gap-2 rounded-2xl !border-[#0062CC]/25 px-3.5 py-2 text-xs dark:!border-[#0A84FF]/30">
           <div className="flex min-w-0 items-center gap-2 text-[#1C1C1E] dark:text-[#F5F5F7]">
             <Mail className="h-3.5 w-3.5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             <span className="text-[11.5px]">

@@ -52,7 +52,7 @@ export function ItemsMobileList({
         return (
           <Fragment key={item.id}>
             {showSection && (
-              <div className="rounded-xl bg-black/[0.04] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] dark:bg-white/[0.07] dark:text-[#98989D]">
+              <div className="rounded-xl bg-[#F1F5F9] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#334155] dark:bg-white/[0.07] dark:text-[#98989D]">
                 {item.section}
               </div>
             )}

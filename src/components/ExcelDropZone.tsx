@@ -93,22 +93,22 @@ export function ExcelDropZone({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.07] bg-black/[0.04] text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.14] bg-slate-100 text-[#1E293B] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
             <FileSpreadsheet className="h-4 w-4" />
           </div>
           <div className="min-w-0 text-xs">
-            <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            <span className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
               {isProcessing
                 ? 'Разбираем Excel-файл...'
                 : 'Перетащите .xlsx заявку сюда или нажмите «Загрузить Excel»'}
             </span>
-            <p className="truncate text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+            <p className="truncate text-[11px] text-[#475569] dark:text-[#98989D]">
               Автоматически извлекаются разделы, длинные артикулы и гиперссылки из «Ссылка/фото»
             </p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
-          <Upload className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-slate-100 px-3 py-1 text-xs font-medium text-[#1E293B] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+          <Upload className="h-3.5 w-3.5 text-[#475569] dark:text-[#98989D]" />
           <span>Выбрать .xlsx</span>
         </span>
       </div>

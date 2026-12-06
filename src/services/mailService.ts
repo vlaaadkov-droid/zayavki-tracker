@@ -11,6 +11,7 @@ export const YANDEX_MAIL_ADDRESS_KEY = 'procurement_ymail_addr_v1';
 export const YANDEX_MAIL_PASSWORD_KEY = 'procurement_ymail_pass_v1';
 export const YANDEX_MAIL_FN_URL_KEY = 'procurement_ymail_fn_v1';
 export const EMAIL_SIGNATURE_KEY = 'procurement_email_signature_v1';
+export const EMAIL_DRAFTS_KEY = 'procurement_email_drafts_v1';
 export const DEFAULT_YANDEX_MAIL_FUNCTION_URL =
   'https://functions.yandexcloud.net/d4en24eh5fshvhttlvdg';
 
@@ -149,6 +150,131 @@ export function appendEmailSignature(body: string, signature: string): string {
     return `${cleanBody}\n\n${cleanSig}`;
   }
   return `${cleanBody}\n\n--\n${cleanSig}`;
+}
+
+export interface SavedEmailDraft {
+  toEmails: string[];
+  ccEmails: string[];
+  toDraftInput: string;
+  ccDraftInput: string;
+  recipient: 'anton' | 'director' | 'other';
+  selectedId: string;
+  subject: string;
+  body: string;
+  isBodyManuallyEdited: boolean;
+  includeRequestTag: boolean;
+  attachExcel: boolean;
+  selectedInvoiceIds: string[];
+  includeSignature: boolean;
+  primaryContactId: string;
+  additionalContactIds: string[];
+  updatedAt: string;
+}
+
+const MAX_SAVED_EMAIL_DRAFTS = 30;
+
+export function buildEmailDraftKey(request: {
+  id: string;
+  ownerId?: string | null;
+  orgId?: string | null;
+}): string {
+  return `${request.orgId || 'personal'}:${request.ownerId || 'local'}:${request.id}`;
+}
+
+function readAllEmailDrafts(): Record<string, SavedEmailDraft> {
+  const storage = getStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(EMAIL_DRAFTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as Record<string, SavedEmailDraft>;
+  } catch {
+    return {};
+  }
+}
+
+function writeAllEmailDrafts(drafts: Record<string, SavedEmailDraft>): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    const entries = Object.entries(drafts);
+    if (entries.length === 0) {
+      storage.removeItem(EMAIL_DRAFTS_KEY);
+      return;
+    }
+    const trimmed =
+      entries.length > MAX_SAVED_EMAIL_DRAFTS
+        ? Object.fromEntries(
+            entries
+              .sort(([, a], [, b]) => Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || ''))
+              .slice(0, MAX_SAVED_EMAIL_DRAFTS)
+          )
+        : drafts;
+    storage.setItem(EMAIL_DRAFTS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore
+  }
+}
+
+export function getEmailDraft(draftKey: string): SavedEmailDraft | null {
+  if (!draftKey) return null;
+  const drafts = readAllEmailDrafts();
+  const entry = drafts[draftKey];
+  if (!entry || typeof entry !== 'object') return null;
+  return {
+    toEmails: Array.isArray(entry.toEmails)
+      ? entry.toEmails.filter((v): v is string => typeof v === 'string')
+      : [],
+    ccEmails: Array.isArray(entry.ccEmails)
+      ? entry.ccEmails.filter((v): v is string => typeof v === 'string')
+      : [],
+    toDraftInput: typeof entry.toDraftInput === 'string' ? entry.toDraftInput : '',
+    ccDraftInput: typeof entry.ccDraftInput === 'string' ? entry.ccDraftInput : '',
+    recipient:
+      entry.recipient === 'director' || entry.recipient === 'other' ? entry.recipient : 'anton',
+    selectedId: typeof entry.selectedId === 'string' ? entry.selectedId : 'anton_new',
+    subject: typeof entry.subject === 'string' ? entry.subject : '',
+    body: typeof entry.body === 'string' ? entry.body : '',
+    isBodyManuallyEdited: Boolean(entry.isBodyManuallyEdited),
+    includeRequestTag: entry.includeRequestTag !== false,
+    attachExcel: entry.attachExcel !== false,
+    selectedInvoiceIds: Array.isArray(entry.selectedInvoiceIds)
+      ? entry.selectedInvoiceIds.filter((v): v is string => typeof v === 'string')
+      : [],
+    includeSignature: Boolean(entry.includeSignature),
+    primaryContactId: typeof entry.primaryContactId === 'string' ? entry.primaryContactId : '',
+    additionalContactIds: Array.isArray(entry.additionalContactIds)
+      ? entry.additionalContactIds.filter((v): v is string => typeof v === 'string')
+      : [],
+    updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : '',
+  };
+}
+
+export function saveEmailDraft(draftKey: string, draft: SavedEmailDraft): void {
+  if (!draftKey) return;
+  const drafts = readAllEmailDrafts();
+  drafts[draftKey] = draft;
+  writeAllEmailDrafts(drafts);
+}
+
+export function clearEmailDraft(draftKey: string): void {
+  if (!draftKey) return;
+  const drafts = readAllEmailDrafts();
+  if (!(draftKey in drafts)) return;
+  delete drafts[draftKey];
+  writeAllEmailDrafts(drafts);
+}
+
+export function clearAllEmailDrafts(): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.removeItem(EMAIL_DRAFTS_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function hasYandexMailAutoConfig(config: YandexMailConfig = getYandexMailConfig()): boolean {

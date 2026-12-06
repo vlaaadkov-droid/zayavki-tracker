@@ -67,14 +67,14 @@ export function Header({
   const roleLabel = orgRole ? ORG_ROLE_META[orgRole]?.label : null;
 
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
+    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
           activeView === 'requests'
-            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Заявки</span>
@@ -83,10 +83,10 @@ export function Header({
         <button
           type="button"
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
             activeView === 'approvals'
-              ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-              : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+              ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+              : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
           }`}
         >
           <span>Согласование</span>
@@ -100,24 +100,24 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
           activeView === 'catalog'
-            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Каталог</span>
-        <span className="hidden sm:inline font-mono text-[11px] opacity-70 tabular-nums">
+        <span className="hidden sm:inline font-mono text-[11px] opacity-75 tabular-nums">
           {catalogCount}
         </span>
       </button>
       <button
         type="button"
         onClick={() => onChangeView('company')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
           activeView === 'company'
-            ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-            : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Компания</span>
@@ -139,7 +139,7 @@ export function Header({
               <BrandLogoOrbit size="sm" />
               <div className="min-w-0">
                 <BrandWordmark size="sm" as="h1" />
-                <p className="mt-0.5 hidden pl-1 text-[11px] text-[#6E6E73] lg:block dark:text-[#98989D]">
+                <p className="mt-0.5 hidden pl-1 text-[11px] font-medium text-[#475569] lg:block dark:text-[#98989D]">
                   {organizationName
                     ? roleLabel
                       ? `${organizationName} · ${roleLabel}`
@@ -174,7 +174,7 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <HelpCircle className="h-4 w-4" />
               </button>
@@ -185,7 +185,7 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -199,7 +199,7 @@ export function Header({
                   ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <Settings className="h-4 w-4" />
               {storageMode === 'supabase' && (
@@ -219,9 +219,9 @@ export function Header({
                 <button
                   type="button"
                   onClick={onTriggerExcelUpload}
-                  className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#98989D]" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#475569] dark:text-[#98989D]" />
                   <span>Загрузить Excel</span>
                 </button>
 

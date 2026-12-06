@@ -148,7 +148,7 @@ describe('RequestDetailDrawer render & React Rules of Hooks guard', () => {
     );
     expect(openHtml).toContain('REQ-2026-101');
     expect(openHtml).toContain('Электрооборудование для цеха');
-    expect(openHtml).toContain('1. Создана (Инженер)');
+    expect(openHtml).toContain('1. Создана');
     expect(openHtml).toContain('Автоматический выключатель 16А');
   });
 

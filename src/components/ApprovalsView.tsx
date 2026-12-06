@@ -166,21 +166,21 @@ export function ApprovalsView({
               Входящие согласования
             </h2>
           </div>
-          <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
-            Все заявки компании, ожидающие вашего согласования: позиции, суммы, PDF-счета,
+          <p className="text-xs leading-relaxed text-[#475569] dark:text-[#98989D]">
+            Все заявки компании, ожидающие согласования: позиции, суммы, PDF-счета,
             переписка команды и исходный Excel.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full bg-slate-900/[0.06] p-1 dark:bg-white/[0.08]">
+          <div className="inline-flex rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-1 dark:border-transparent dark:bg-white/[0.08]">
             <button
               type="button"
               onClick={() => setSubTab('pending')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition ${
                 subTab === 'pending'
-                  ? 'bg-white text-[#1C1C1E] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                  ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-white'
               }`}
             >
               <span>Ожидают решения</span>
@@ -191,14 +191,14 @@ export function ApprovalsView({
             <button
               type="button"
               onClick={() => setSubTab('reviewed')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition ${
                 subTab === 'reviewed'
-                  ? 'bg-white text-[#1C1C1E] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                  ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-white'
               }`}
             >
               <span>Рассмотрены</span>
-              <span className="rounded-full bg-slate-900/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-[#6E6E73] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
+              <span className="rounded-full bg-slate-900/[0.1] px-1.5 py-0.5 text-[10px] font-semibold text-[#334155] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
                 {reviewedItems.length}
               </span>
             </button>
@@ -208,7 +208,7 @@ export function ApprovalsView({
             type="button"
             onClick={onRefresh}
             disabled={isLoading || !isCloudAccount}
-            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 px-3.5 text-xs font-medium disabled:opacity-50"
+            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Обновить</span>
