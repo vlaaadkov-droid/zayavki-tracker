@@ -58,7 +58,7 @@ export function ReceivedQuantityControl({
   return (
     <div
       className={`inline-flex items-center gap-1 font-mono tabular-nums ${
-        compact ? 'text-[11px]' : 'text-xs'
+        compact ? 'text-xs' : 'text-xs'
       }`}
       onClick={(e) => e.stopPropagation()}
     >
@@ -83,7 +83,7 @@ export function ReceivedQuantityControl({
         }}
         className={`w-14 rounded-lg border px-1.5 py-0.5 text-right font-mono font-semibold focus:border-[#0062CC] focus:outline-none dark:focus:border-[#0A84FF] ${toneClass}`}
       />
-      <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+      <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
         / {item.quantity}
       </span>
     </div>

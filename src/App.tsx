@@ -700,7 +700,7 @@ export function App() {
   if (isSupabaseConfigured && isAuthChecking) {
     return (
       <div className="ios-canvas flex min-h-screen items-center justify-center p-6">
-        <div className="ios-card flex items-center gap-3 rounded-2xl px-5 py-4 text-sm text-[#6E6E73] dark:text-[#98989D]">
+        <div className="ios-card flex items-center gap-3 rounded-2xl px-5 py-4 text-sm text-[#475569] dark:text-[#CBD5E1]">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#0062CC] border-t-transparent dark:border-[#0A84FF]" />
           <span>Проверяем сессию…</span>
         </div>
@@ -768,7 +768,7 @@ export function App() {
                 <Building2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
                 {isPlatformAdmin || organizations.length > 1 || personalRequestsCount > 0 ? (
                   <>
-                    <span className="font-medium text-[#475569] dark:text-[#98989D]">
+                    <span className="font-medium text-[#475569] dark:text-[#CBD5E1]">
                       Пространство:
                     </span>
                     <div className="min-w-[190px]">
@@ -797,7 +797,7 @@ export function App() {
                 )}
                 {membership && (
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       ORG_ROLE_META[membership.role].badgeClass
                     }`}
                   >
@@ -913,20 +913,20 @@ export function App() {
               />
 
               {isLoadingRequests && requests.length === 0 ? (
-                <div className="ios-card flex items-center justify-center gap-3 rounded-2xl p-10 text-sm text-[#6E6E73] dark:text-[#98989D]">
+                <div className="ios-card flex items-center justify-center gap-3 rounded-2xl p-10 text-sm text-[#475569] dark:text-[#CBD5E1]">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#0062CC] border-t-transparent dark:border-[#0A84FF]" />
                   <span>Загружаем заявки…</span>
                 </div>
               ) : filteredMatches.length === 0 ? (
                 <div className="ios-card flex flex-col items-center justify-center gap-3 rounded-2xl p-10 text-center">
-                  <Database className="h-9 w-9 text-[#8E8E93]" />
+                  <Database className="h-9 w-9 text-[#475569] dark:text-[#CBD5E1]" />
                   <div className="space-y-1">
                     <div className="text-[15px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                       {requests.length === 0
                         ? 'Пока нет ни одной заявки'
                         : 'По текущим фильтрам заявки не найдены'}
                     </div>
-                    <p className="text-[13px] text-[#6E6E73] dark:text-[#98989D]">
+                    <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                       {requests.length === 0
                         ? 'Перетащите Excel-файл заявки выше, создайте новую вручную или загрузите 4 демо-заявки для проверки.'
                         : 'Попробуйте сбросить поиск или фильтр статуса.'}
@@ -1320,7 +1320,7 @@ export function App() {
                     toast.action?.onClick();
                     setToast(null);
                   }}
-                  className="ios-btn-blue rounded-full px-3 py-1 text-[11.5px]"
+                  className="ios-btn-blue rounded-full px-3 py-1 text-xs"
                 >
                   {toast.action.label}
                 </button>

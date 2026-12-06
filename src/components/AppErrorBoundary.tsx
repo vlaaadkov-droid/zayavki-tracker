@@ -32,13 +32,13 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
             <h1 className="text-base font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
               Произошла ошибка интерфейса
             </h1>
-            <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+            <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
               Экран временно не удалось отобразить. Попробуйте обновить страницу или вернуться к списку.
             </p>
           </div>
 
           {error.message && (
-            <div className="max-h-28 overflow-auto rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-2 font-mono text-[11px] text-[#3A3A3C] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#D1D1D6]">
+            <div className="max-h-28 overflow-auto rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-2 font-mono text-xs text-[#3A3A3C] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#D1D1D6]">
               {error.message}
             </div>
           )}

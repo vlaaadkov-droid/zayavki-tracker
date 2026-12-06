@@ -109,13 +109,13 @@ export function WelcomeModal({
                 style={{ animationDelay: '130ms' }}
               >
                 {organizationName && (
-                  <span className="rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-0.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                  <span className="rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-0.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                     {organizationName}
                   </span>
                 )}
                 {roleMeta && (
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleMeta.badgeClass}`}
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${roleMeta.badgeClass}`}
                   >
                     Ваша роль: {roleMeta.label}
                   </span>
@@ -130,7 +130,7 @@ export function WelcomeModal({
               {guide.headline}
             </h3>
             <p
-              className="welcome-stagger mt-1 max-w-md text-[12.5px] leading-relaxed text-[#475569] dark:text-[#98989D]"
+              className="welcome-stagger mt-1 max-w-md text-[12.5px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]"
               style={{ animationDelay: '170ms' }}
             >
               {guide.summary}
@@ -146,10 +146,10 @@ export function WelcomeModal({
                 return (
                   <span
                     key={chainStep.id}
-                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                       isMine
                         ? 'bg-[#0062CC] font-semibold text-white dark:bg-[#0A84FF]'
-                        : 'text-[#475569] dark:text-[#98989D]'
+                        : 'text-[#475569] dark:text-[#CBD5E1]'
                     }`}
                   >
                     {chainStep.label}
@@ -160,7 +160,7 @@ export function WelcomeModal({
 
             {(activeRequestsCount > 0 || catalogCount > 0 || userEmail) && (
               <div
-                className="welcome-stagger mt-2.5 inline-flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#6E6E73] tabular-nums dark:text-[#98989D]"
+                className="welcome-stagger mt-2.5 inline-flex flex-wrap items-center justify-center gap-2 text-xs text-[#475569] tabular-nums dark:text-[#CBD5E1]"
                 style={{ animationDelay: '205ms' }}
               >
                 {activeRequestsCount > 0 && (
@@ -201,7 +201,7 @@ export function WelcomeModal({
                   <div className="text-[13px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {step.title}
                   </div>
-                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                     {step.description}
                   </p>
                 </div>

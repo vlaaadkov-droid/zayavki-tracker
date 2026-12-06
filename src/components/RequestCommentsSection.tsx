@@ -21,7 +21,7 @@ interface RequestCommentsSectionProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] placeholder:text-[#8E8E93] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+  'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-[13px] text-[#1C1C1E] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
 function getRoleLabel(role?: string): string | null {
   if (!role) return null;
@@ -102,7 +102,7 @@ export function RequestCommentsSection({
             Комментарии и лента событий
           </h3>
           {comments.length > 0 && (
-            <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] tabular-nums dark:bg-white/[0.08] dark:text-[#98989D]">
+            <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#475569] tabular-nums dark:bg-white/[0.08] dark:text-[#CBD5E1]">
               {comments.length}
             </span>
           )}
@@ -113,7 +113,7 @@ export function RequestCommentsSection({
             <button
               type="button"
               onClick={() => setShowLegacyEditor((prev) => !prev)}
-              className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+              className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white"
             >
               {showLegacyEditor ? 'Скрыть примечание' : 'Изменить старую заметку'}
             </button>
@@ -124,7 +124,7 @@ export function RequestCommentsSection({
               disabled={isLoading}
               onClick={() => void loadComments()}
               title="Обновить комментарии"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-900/[0.1] bg-white text-[#6E6E73] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-900/[0.1] bg-white text-[#475569] hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -134,7 +134,7 @@ export function RequestCommentsSection({
 
       {(legacyNotes.trim() || showLegacyEditor) && (
         <div className="rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.03]">
-          <div className="mb-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+          <div className="mb-1 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
             Заметка к заявке:
           </div>
           {showLegacyEditor || !isCloudAccount ? (
@@ -168,12 +168,12 @@ export function RequestCommentsSection({
       ) : (
         <>
           {isLoading && comments.length === 0 ? (
-            <div className="flex items-center gap-2 py-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+            <div className="flex items-center gap-2 py-2 text-xs text-[#475569] dark:text-[#CBD5E1]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               <span>Загружаем ленту…</span>
             </div>
           ) : comments.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-3 text-center text-[11px] text-[#6E6E73] dark:border-white/[0.12] dark:text-[#98989D]">
+            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-3 text-center text-[13px] text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
               Комментариев пока нет. Напишите сообщение снабженцу или руководителю ниже — оно
               сохранится в истории и отправит уведомление коллегам.
             </p>
@@ -184,7 +184,7 @@ export function RequestCommentsSection({
                   return (
                     <div
                       key={entry.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/[0.03] px-3 py-1.5 text-[11px] text-[#6E6E73] dark:bg-white/[0.035] dark:text-[#98989D]"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/[0.03] px-3 py-1.5 text-xs text-[#475569] dark:bg-white/[0.035] dark:text-[#CBD5E1]"
                     >
                       <span>
                         <strong className="font-medium text-[#3A3A3C] dark:text-[#D1D1D6]">
@@ -210,18 +210,18 @@ export function RequestCommentsSection({
                         : 'border-slate-900/[0.08] bg-slate-900/[0.025] dark:border-white/[0.1] dark:bg-white/[0.04]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                           {entry.authorName}
                         </span>
                         {roleLabel && (
-                          <span className="rounded-full bg-slate-900/[0.07] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
+                          <span className="rounded-full bg-slate-900/[0.07] px-2 py-0.5 text-xs font-medium text-[#475569] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
                             {roleLabel}
                           </span>
                         )}
                       </div>
-                      <span className="text-[#8E8E93] tabular-nums">
+                      <span className="text-[#475569] dark:text-[#CBD5E1] tabular-nums">
                         {formatDateTime(entry.createdAt)}
                       </span>
                     </div>

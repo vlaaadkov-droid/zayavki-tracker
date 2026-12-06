@@ -52,7 +52,7 @@ export function ItemsMobileList({
         return (
           <Fragment key={item.id}>
             {showSection && (
-              <div className="rounded-xl bg-[#F1F5F9] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#334155] dark:bg-white/[0.07] dark:text-[#98989D]">
+              <div className="rounded-xl bg-[#F1F5F9] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#334155] dark:bg-white/[0.07] dark:text-[#CBD5E1]">
                 {item.section}
               </div>
             )}
@@ -102,9 +102,9 @@ export function ItemsMobileList({
                   >
                     {item.name}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
                     {item.model && (
-                      <span className="font-mono text-[11px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                      <span className="font-mono text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {item.model}
                       </span>
                     )}
@@ -114,12 +114,12 @@ export function ItemsMobileList({
                         : `${item.quantity} ${item.unit}`}
                     </span>
                     {readOnly && item.sum > 0 && (
-                      <span className="font-mono text-[11px] font-medium text-[#0062CC] dark:text-[#64D2FF]">
+                      <span className="font-mono text-xs font-medium text-[#0062CC] dark:text-[#64D2FF]">
                         {formatCurrency(item.sum)}
                       </span>
                     )}
                     {item.article && (
-                      <span className="font-mono text-[11px] text-[#8E8E93]">
+                      <span className="font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
                         арт. {item.article}
                       </span>
                     )}
@@ -142,7 +142,7 @@ export function ItemsMobileList({
                     type="button"
                     onClick={() => toggleExpand(item.id)}
                     aria-label="Показать детали позиции"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] text-[#6E6E73] dark:border-white/[0.1] dark:text-[#98989D]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] text-[#475569] dark:border-white/[0.1] dark:text-[#CBD5E1]"
                   >
                     {isExpanded ? (
                       <ChevronUp className="h-4 w-4" />
@@ -154,8 +154,8 @@ export function ItemsMobileList({
               </div>
 
               {!readOnly && (
-                <div className="flex items-center justify-between border-t border-black/[0.05] px-3 py-1.5 text-[11px] dark:border-white/[0.06]">
-                  <span className="text-[#6E6E73] dark:text-[#98989D]">
+                <div className="flex items-center justify-between border-t border-black/[0.05] px-3 py-1.5 text-xs dark:border-white/[0.06]">
+                  <span className="text-[#475569] dark:text-[#CBD5E1]">
                     Принято ({item.unit}):
                   </span>
                   <ReceivedQuantityControl
@@ -171,14 +171,14 @@ export function ItemsMobileList({
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                     {item.specs && (
                       <div className="col-span-2">
-                        <dt className="text-[11px] text-[#8E8E93]">
+                        <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                           Технические хар-ки
                         </dt>
                         <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">{item.specs}</dd>
                       </div>
                     )}
                     <div>
-                      <dt className="text-[11px] text-[#8E8E93]">
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                         Артикул/Примечание
                       </dt>
                       <dd className="mt-0.5">
@@ -186,7 +186,7 @@ export function ItemsMobileList({
                           <button
                             type="button"
                             onClick={() => handleCopyArticle(item)}
-                            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2 py-0.5 font-mono text-xs font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                           >
                             <span>{item.article}</span>
                             {copiedId === item.id ? (
@@ -201,7 +201,7 @@ export function ItemsMobileList({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-[#8E8E93]">
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                         Завод изготов.
                       </dt>
                       <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -209,19 +209,19 @@ export function ItemsMobileList({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-[#8E8E93]">Цена за ед.</dt>
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Цена за ед.</dt>
                       <dd className="font-mono tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {formatCurrency(item.price)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-[#8E8E93]">Сумма</dt>
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Сумма</dt>
                       <dd className="font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {formatCurrency(item.sum)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-[#8E8E93]">Приоритет</dt>
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Приоритет</dt>
                       <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {item.priority || 'Обычный'}
                       </dd>

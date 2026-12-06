@@ -59,7 +59,7 @@ export function RequestsTable({
 
       <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-[11px] font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-xs font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
             <th className="px-3 py-2.5">Заявка</th>
             <th className="px-3 py-2.5">Статус</th>
             <th className="px-3 py-2.5 text-right">Расчёт</th>
@@ -102,14 +102,14 @@ export function RequestsTable({
               >
                 <td className="max-w-[300px] px-3 py-3 align-top">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-mono text-[11px] font-medium whitespace-nowrap text-[#475569] tabular-nums dark:text-[#98989D]">
+                    <span className="font-mono text-xs font-medium whitespace-nowrap text-[#475569] tabular-nums dark:text-[#CBD5E1]">
                       {request.id}
                     </span>
-                    <span className="text-[11px] whitespace-nowrap text-[#475569] dark:text-[#8E8E93]">
+                    <span className="text-xs whitespace-nowrap text-[#475569] dark:text-[#CBD5E1]">
                       от {formatDate(request.createdAt)}
                     </span>
                     {matchedItemsCount > 0 && (
-                      <span className="ios-btn-blue rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap">
+                      <span className="ios-btn-blue rounded-full px-2 py-0.5 text-xs whitespace-nowrap">
                         Совпадений: {matchedItemsCount}
                       </span>
                     )}
@@ -124,13 +124,13 @@ export function RequestsTable({
                     (isInOrganization && nextAction.isMyTurn)) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {isInOrganization && nextAction.isMyTurn && (
-                        <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                        <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
                           Ваш ход: {nextAction.shortTag}
                         </span>
                       )}
                       {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                             URGENCY_META[request.urgency].badgeClass
                           }`}
                         >
@@ -143,12 +143,12 @@ export function RequestsTable({
                         </span>
                       )}
                       {request.siteId && sitesMap[request.siteId] && (
-                        <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
+                        <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
                           {sitesMap[request.siteId]}
                         </span>
                       )}
                       {request.assignedBuyerName && (
-                        <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-[10px] font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
+                        <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-xs font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
                           Снабженец: {request.assignedBuyerName}
                         </span>
                       )}
@@ -161,7 +161,7 @@ export function RequestsTable({
                 </td>
 
                 <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
-                  <span className="font-mono font-medium text-[#475569] dark:text-[#98989D]">
+                  <span className="font-mono font-medium text-[#475569] dark:text-[#CBD5E1]">
                     {formatCurrency(request.totalAmount)}
                   </span>
                 </td>
@@ -174,15 +174,15 @@ export function RequestsTable({
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {request.invoiceNumber ? (
-                          <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                          <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                             № {request.invoiceNumber}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#8E8E93]">№ —</span>
+                          <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">№ —</span>
                         )}
 
                         {invoicesCount > 1 && (
-                          <span className="rounded-full bg-[#0062CC]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                          <span className="rounded-full bg-[#0062CC]/12 px-1.5 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
                             {invoicesCount} сч.
                           </span>
                         )}
@@ -195,7 +195,7 @@ export function RequestsTable({
 
                         {delta && delta.tone !== 'equal' && (
                           <span
-                            className={`font-mono text-[11px] font-medium whitespace-nowrap tabular-nums ${
+                            className={`font-mono text-xs font-medium whitespace-nowrap tabular-nums ${
                               delta.tone === 'over'
                                 ? 'text-[#D70015] dark:text-[#FF6961]'
                                 : 'text-[#248A3D] dark:text-[#30D158]'
@@ -218,7 +218,7 @@ export function RequestsTable({
                               )
                             }
                             title={`Открыть PDF: ${request.invoiceFileName}`}
-                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
+                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
                           >
                             <FileCheck2 className="h-3 w-3 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                             <span className="truncate">{request.invoiceFileName}</span>
@@ -228,7 +228,7 @@ export function RequestsTable({
                           type="button"
                           onClick={() => triggerUploadFor(request)}
                           title="Загрузить новый файл счёта (PDF)"
-                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-transparent px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:text-[#98989D] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-transparent px-2 py-0.5 text-xs font-medium text-[#475569] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:text-[#CBD5E1] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
                         >
                           <FileUp className="h-3 w-3" />
                           <span>{request.invoiceFileName ? 'Заменить' : 'PDF'}</span>
@@ -239,7 +239,7 @@ export function RequestsTable({
                     <button
                       type="button"
                       onClick={() => triggerUploadFor(request)}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#334155] transition hover:border-[#0062CC] hover:bg-[#EFF6FF] hover:text-[#0062CC] dark:border-white/20 dark:bg-transparent dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#0A84FF]"
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400/80 bg-slate-50 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-[#334155] transition hover:border-[#0062CC] hover:bg-[#EFF6FF] hover:text-[#0062CC] dark:border-white/20 dark:bg-transparent dark:text-[#CBD5E1] dark:hover:border-[#0A84FF] dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#0A84FF]"
                     >
                       <FileUp className="h-3.5 w-3.5" />
                       <span>Прикрепить счёт</span>
@@ -284,7 +284,7 @@ export function RequestsTable({
                         <button
                           type="button"
                           onClick={() => onQuickTakeInWork(request)}
-                          className="ios-btn-blue inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold leading-none whitespace-nowrap"
+                          className="ios-btn-blue inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold leading-none whitespace-nowrap"
                         >
                           <UserCheck className="h-3 w-3" />
                           <span className="leading-none">Взять себе</span>
@@ -296,9 +296,9 @@ export function RequestsTable({
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Открыть цепочку в Яндекс.Почте"
-                        className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                        className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-medium leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                       >
-                        <Mail className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
+                        <Mail className="h-3 w-3 text-[#475569] dark:text-[#CBD5E1]" />
                         <span className="leading-none">Почта</span>
                         <ExternalLink className="h-2.5 w-2.5 opacity-60" />
                       </a>
@@ -306,9 +306,9 @@ export function RequestsTable({
                     <button
                       type="button"
                       onClick={() => onSelect(request.id)}
-                      className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-semibold leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]"
+                      className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-semibold leading-none text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]"
                     >
-                      <PanelRightOpen className="h-3 w-3 text-[#6E6E73] dark:text-[#98989D]" />
+                      <PanelRightOpen className="h-3 w-3 text-[#475569] dark:text-[#CBD5E1]" />
                       <span className="leading-none">Открыть</span>
                     </button>
                   </div>

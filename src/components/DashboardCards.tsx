@@ -45,7 +45,7 @@ export function DashboardCards({
       count: waitingInvoice.length,
       amount: sumAmount(waitingInvoice),
       icon: FileText,
-      iconClass: 'text-[#475569] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#CBD5E1]',
     },
     {
       id: 'waiting_approval',
@@ -54,7 +54,7 @@ export function DashboardCards({
       count: waitingApproval.length,
       amount: sumAmount(waitingApproval),
       icon: ShieldCheck,
-      iconClass: 'text-[#475569] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#CBD5E1]',
     },
     {
       id: 'in_delivery_or_partial',
@@ -63,7 +63,7 @@ export function DashboardCards({
       count: inDeliveryOrPartial.length,
       amount: sumAmount(inDeliveryOrPartial),
       icon: Truck,
-      iconClass: 'text-[#475569] dark:text-[#98989D]',
+      iconClass: 'text-[#475569] dark:text-[#CBD5E1]',
     },
     {
       id: 'overdue',
@@ -75,7 +75,7 @@ export function DashboardCards({
       iconClass:
         overdue.length > 0
           ? 'text-[#FF3B30] dark:text-[#FF453A]'
-          : 'text-[#475569] dark:text-[#98989D]',
+          : 'text-[#475569] dark:text-[#CBD5E1]',
     },
   ];
 
@@ -106,12 +106,12 @@ export function DashboardCards({
               <span className="text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
                 {card.count}
               </span>
-              <span className="truncate text-xs font-semibold tabular-nums text-[#334155] dark:text-[#98989D]">
+              <span className="truncate text-xs font-semibold tabular-nums text-[#334155] dark:text-[#CBD5E1]">
                 {formatCurrency(card.amount)}
               </span>
             </div>
 
-            <div className="mt-1 flex items-center justify-between text-[11px] font-medium text-[#475569] dark:text-[#8E8E93]">
+            <div className="mt-1 flex items-center justify-between text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
               <span className="truncate">{card.subtitle}</span>
               {isActive && (
                 <span className="ml-1 font-semibold text-[#007AFF] dark:text-[#0A84FF]">

@@ -71,10 +71,10 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
           activeView === 'requests'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Заявки</span>
@@ -83,15 +83,15 @@ export function Header({
         <button
           type="button"
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
             activeView === 'approvals'
               ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-              : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+              : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
           }`}
         >
           <span>Согласование</span>
           {pendingApprovalsCount > 0 && (
-            <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
+            <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
               {pendingApprovalsCount}
             </span>
           )}
@@ -100,24 +100,24 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
           activeView === 'catalog'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Каталог</span>
-        <span className="hidden sm:inline font-mono text-[11px] opacity-75 tabular-nums">
+        <span className="hidden sm:inline font-mono text-xs opacity-80 tabular-nums">
           {catalogCount}
         </span>
       </button>
       <button
         type="button"
         onClick={() => onChangeView('company')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11px] sm:text-xs transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
           activeView === 'company'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
         <span>Компания</span>
@@ -139,7 +139,7 @@ export function Header({
               <BrandLogoOrbit size="sm" />
               <div className="min-w-0 overflow-hidden">
                 <BrandWordmark size="sm" as="h1" />
-                <p className="mt-0.5 hidden pl-1 text-[11px] font-medium text-[#475569] lg:block dark:text-[#98989D]">
+                <p className="mt-0.5 hidden pl-1 text-xs font-medium text-[#475569] lg:block dark:text-[#CBD5E1]">
                   {organizationName
                     ? roleLabel
                       ? `${organizationName} · ${roleLabel}`
@@ -221,7 +221,7 @@ export function Header({
                   onClick={onTriggerExcelUpload}
                   className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#475569] dark:text-[#98989D]" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#475569] dark:text-[#CBD5E1]" />
                   <span>Загрузить Excel</span>
                 </button>
 

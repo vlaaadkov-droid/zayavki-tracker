@@ -154,7 +154,7 @@ const PRIMARY_BLUE_PILL_CLASS =
   'ios-btn-blue inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.98] disabled:opacity-50';
 
 const FIELD_INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
 function getQuickNextStatusAction(
   status: RequestStatus
@@ -675,13 +675,13 @@ export function RequestDetailDrawer({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                   {request.id}
                 </span>
                 <StatusBadge status={request.status} isInOrganization={isOrgMode} />
                 {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
                   <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       slaInfo.level === 'danger'
                         ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
                         : 'bg-[#FF9500]/12 text-[#B25000] dark:bg-[#FF9F0A]/20 dark:text-[#FFB340]'
@@ -691,7 +691,7 @@ export function RequestDetailDrawer({
                   </span>
                 )}
                 {slaInfo.level === 'none' && request.expectedDeliveryDate && (
-                  <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
+                  <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-xs font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
                     План поставки: {formatDate(request.expectedDeliveryDate)}
                   </span>
                 )}
@@ -800,14 +800,14 @@ export function RequestDetailDrawer({
                   <button
                     type="button"
                     onClick={() => void onDeleteRequest(request.id)}
-                    className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#D70015] dark:bg-[#FF453A]"
+                    className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-[#D70015] dark:bg-[#FF453A]"
                   >
                     Да
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(null)}
-                    className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                    className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]"
                   >
                     Нет
                   </button>
@@ -837,7 +837,7 @@ export function RequestDetailDrawer({
               <StatusBadge status={request.status} isInOrganization={isOrgMode} />
               {(slaInfo.level === 'warning' || slaInfo.level === 'danger') && slaInfo.hint && (
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                     slaInfo.level === 'danger'
                       ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
                       : 'bg-[#FF9500]/12 text-[#B25000] dark:bg-[#FF9F0A]/20 dark:text-[#FFB340]'
@@ -847,7 +847,7 @@ export function RequestDetailDrawer({
                 </span>
               )}
               {slaInfo.level === 'none' && request.expectedDeliveryDate && (
-                <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
+                <span className="inline-flex items-center rounded-full bg-[#0062CC]/10 px-2.5 py-0.5 text-xs font-medium text-[#0062CC] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
                   План поставки: {formatDate(request.expectedDeliveryDate)}
                 </span>
               )}
@@ -927,14 +927,14 @@ export function RequestDetailDrawer({
                     <button
                       type="button"
                       onClick={() => void onDeleteRequest(request.id)}
-                      className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                      className="rounded-full bg-[#FF3B30] px-2.5 py-0.5 text-xs font-semibold text-white"
                     >
                       Да
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]"
+                      className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
                     >
                       Нет
                     </button>
@@ -955,7 +955,7 @@ export function RequestDetailDrawer({
           {/* Срочность, объект (цех) и ответственный снабженец */}
           <section className="ios-card grid grid-cols-1 gap-3 rounded-2xl p-3.5 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                 Срочность заявки
               </label>
               <CustomSelect<RequestUrgency>
@@ -978,7 +978,7 @@ export function RequestDetailDrawer({
 
             {organization && activeOrgSites.length > 0 && (
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Площадка
                 </label>
                 {currentUserRole === 'admin' ? (
@@ -1012,7 +1012,7 @@ export function RequestDetailDrawer({
 
             {organization && request.orgId && (
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Ответственный снабженец
                 </label>
                 <div className="flex items-center gap-2">
@@ -1104,7 +1104,7 @@ export function RequestDetailDrawer({
                           request.ownerId
                         )
                       }
-                      className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-[11px] font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+                      className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF]"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       <span>Открыть PDF-счёт</span>
@@ -1197,14 +1197,14 @@ export function RequestDetailDrawer({
             >
               <div className="min-w-0 flex-1 space-y-0.5 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-white/[0.12] dark:text-[#64D2FF]">
+                  <span className="rounded-full bg-white/85 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-white/[0.12] dark:text-[#64D2FF]">
                     Ваш следующий шаг
                   </span>
                   <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {nextAction.title}
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   {nextAction.description}
                 </p>
               </div>
@@ -1312,7 +1312,7 @@ export function RequestDetailDrawer({
                       <button
                         type="button"
                         onClick={() => setIsApprovalFormOpen((prev) => !prev)}
-                        className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                        className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white"
                       >
                         Выбрать получателя
                       </button>
@@ -1358,7 +1358,7 @@ export function RequestDetailDrawer({
                 <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   {nextAction.title}
                 </span>
-                <span className="ml-2 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                <span className="ml-2 text-xs text-[#475569] dark:text-[#CBD5E1]">
                   · {nextAction.description}
                 </span>
               </div>
@@ -1378,7 +1378,7 @@ export function RequestDetailDrawer({
                 <button
                   type="button"
                   onClick={() => setIsApprovalFormOpen(false)}
-                  className="text-xs font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                  className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white"
                 >
                   Отмена
                 </button>
@@ -1398,10 +1398,10 @@ export function RequestDetailDrawer({
                         setApprovalTargetType('login');
                         setApproverTargetInput(getPreferredApproverTarget('login'));
                       }}
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                         approvalTargetType === 'login'
                           ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                          : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                          : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white'
                       }`}
                     >
                       По логину
@@ -1412,10 +1412,10 @@ export function RequestDetailDrawer({
                         setApprovalTargetType('email');
                         setApproverTargetInput(getPreferredApproverTarget('email'));
                       }}
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                         approvalTargetType === 'email'
                           ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                          : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white'
+                          : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white'
                       }`}
                     >
                       По email
@@ -1425,7 +1425,7 @@ export function RequestDetailDrawer({
                   {approvalTargetType === 'login' &&
                     (contactsWithLogin.length > 0 || orgDirectorLoginChips.length > 0) && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                           Участники:
                         </span>
                         {orgDirectorLoginChips.map((chip) => {
@@ -1436,7 +1436,7 @@ export function RequestDetailDrawer({
                               key={chip.id}
                               type="button"
                               onClick={() => setApproverTargetInput(chip.value)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
                                   : 'bg-[#0062CC]/10 text-[#0058B8] hover:bg-[#0062CC]/18 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]'
@@ -1458,7 +1458,7 @@ export function RequestDetailDrawer({
                               key={contact.id}
                               type="button"
                               onClick={() => setApproverTargetInput(contactLogin)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
                                   : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
@@ -1475,7 +1475,7 @@ export function RequestDetailDrawer({
                   {approvalTargetType === 'email' &&
                     (contactsWithEmail.length > 0 || orgDirectorEmailChips.length > 0) && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                           Участники:
                         </span>
                         {orgDirectorEmailChips.map((chip) => {
@@ -1487,7 +1487,7 @@ export function RequestDetailDrawer({
                               key={chip.id}
                               type="button"
                               onClick={() => setApproverTargetInput(chip.value)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
                                   : 'bg-[#0062CC]/10 text-[#0058B8] hover:bg-[#0062CC]/18 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]'
@@ -1514,7 +1514,7 @@ export function RequestDetailDrawer({
                               key={contact.id}
                               type="button"
                               onClick={() => setApproverTargetInput(contactEmail)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
                                   : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
@@ -1531,7 +1531,7 @@ export function RequestDetailDrawer({
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {approvalTargetType === 'login' ? (
                       <div className="relative">
-                        <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-semibold text-[#8E8E93]">
+                        <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                           @
                         </span>
                         <input
@@ -1562,7 +1562,7 @@ export function RequestDetailDrawer({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                    <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                       Руководитель увидит только эту заявку (позиции, суммы, счета и
                       Excel) во вкладке «Согласование».
                     </p>
@@ -1637,7 +1637,7 @@ export function RequestDetailDrawer({
                       Комментарий руководителя: {latestApproval.decisionComment}
                     </div>
                   )}
-                  <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                     {latestApproval.decidedAt
                       ? `Решение от ${formatApprovalDateTime(latestApproval.decidedAt)}`
                       : `Отправлено ${formatApprovalDateTime(latestApproval.createdAt)}`}
@@ -1683,12 +1683,12 @@ export function RequestDetailDrawer({
                   Счета по заявке
                 </h3>
                 {invoices.length > 0 && (
-                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73] tabular-nums dark:bg-white/[0.08] dark:text-[#98989D]">
+                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-xs font-medium text-[#475569] tabular-nums dark:bg-white/[0.08] dark:text-[#CBD5E1]">
                     {invoices.length} шт. · {formatCurrency(invoiceTotalAmount)}
                   </span>
                 )}
                 {paidInvoicesCount > 0 && (
-                  <span className="inline-flex items-center rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#1B7A34] tabular-nums dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                  <span className="inline-flex items-center rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-xs font-medium text-[#1B7A34] tabular-nums dark:bg-[#30D158]/20 dark:text-[#30D158]">
                     Оплачено: {paidInvoicesCount} из {invoices.length}
                   </span>
                 )}
@@ -1727,7 +1727,7 @@ export function RequestDetailDrawer({
             </div>
 
             {invoices.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs font-medium text-[#475569] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#98989D]">
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs font-medium text-[#475569] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
                 Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.
               </div>
             ) : (
@@ -1749,7 +1749,7 @@ export function RequestDetailDrawer({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0F172A] dark:border-transparent dark:bg-white/[0.12] dark:text-[#F5F5F7]">
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-[#0F172A] dark:border-transparent dark:bg-white/[0.12] dark:text-[#F5F5F7]">
                             Счёт #{idx + 1}
                           </span>
                           {inv.fileName ? (
@@ -1770,7 +1770,7 @@ export function RequestDetailDrawer({
                               <ExternalLink className="h-3 w-3 shrink-0" />
                             </button>
                           ) : (
-                            <span className="text-[11px] text-[#8E8E93]">
+                            <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                               Без PDF-файла
                             </span>
                           )}
@@ -1793,13 +1793,13 @@ export function RequestDetailDrawer({
                           <button
                             type="button"
                             onClick={() => perInvoiceInputRefs.current[inv.id]?.click()}
-                            className={`${SECONDARY_PILL_BTN_CLASS} h-7 px-3 text-[11px]`}
+                            className={`${SECONDARY_PILL_BTN_CLASS} h-7 px-3 text-xs`}
                           >
                             <span>{inv.fileName ? 'Заменить PDF' : 'Прикрепить PDF'}</span>
                           </button>
 
                           {confirmDeleteInvoiceId === inv.id ? (
-                            <div className="flex items-center gap-1.5 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-[11px] dark:bg-[#FF453A]/18">
+                            <div className="flex items-center gap-1.5 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-xs dark:bg-[#FF453A]/18">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1813,7 +1813,7 @@ export function RequestDetailDrawer({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteInvoiceId(null)}
-                                className="text-[#6E6E73] dark:text-[#98989D]"
+                                className="text-[#475569] dark:text-[#CBD5E1]"
                               >
                                 Отмена
                               </button>
@@ -1824,7 +1824,7 @@ export function RequestDetailDrawer({
                               onClick={() => setConfirmDeleteInvoiceId(inv.id)}
                               title="Удалить счёт"
                               aria-label="Удалить счёт"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8E8E93] transition hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF6961]"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] transition hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF6961]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1834,7 +1834,7 @@ export function RequestDetailDrawer({
 
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                         <label className="block space-y-1">
-                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          <span className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             Номер счёта
                           </span>
                           <input
@@ -1855,7 +1855,7 @@ export function RequestDetailDrawer({
                         </label>
 
                         <label className="block space-y-1">
-                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          <span className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             Поставщик
                           </span>
                           <input
@@ -1876,7 +1876,7 @@ export function RequestDetailDrawer({
                         </label>
 
                         <label className="block space-y-1">
-                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          <span className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             Сумма (₽)
                           </span>
                           <input
@@ -1899,7 +1899,7 @@ export function RequestDetailDrawer({
                         </label>
 
                         <div className="space-y-1">
-                          <span className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          <span className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             Статус оплаты
                           </span>
                           <CustomSelect
@@ -1920,7 +1920,7 @@ export function RequestDetailDrawer({
             )}
 
             {/* Итоги по счетам и заявке */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-xs text-[#6E6E73] dark:border-white/[0.08] dark:text-[#98989D]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-xs text-[#475569] dark:border-white/[0.08] dark:text-[#CBD5E1]">
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span>
                   По позициям:{' '}
@@ -1970,7 +1970,7 @@ export function RequestDetailDrawer({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="req-expected-date"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
                 >
                   <CalendarClock className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                   <span>Плановая дата поставки</span>
@@ -1994,7 +1994,7 @@ export function RequestDetailDrawer({
                         expectedDeliveryDate: undefined,
                       });
                     }}
-                    className="text-[11px] font-medium text-[#8E8E93] hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                    className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#D70015] dark:hover:text-[#FF6961]"
                   >
                     Сбросить
                   </button>
@@ -2023,7 +2023,7 @@ export function RequestDetailDrawer({
                 }}
                 className={FIELD_INPUT_CLASS}
               />
-              <div className="text-[11px] text-[#8E8E93]">
+              <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                 Если указать дату, напоминание о задержке сработает после неё.
               </div>
             </div>
@@ -2034,7 +2034,7 @@ export function RequestDetailDrawer({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="req-email-url"
-                      className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]"
+                      className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
                     >
                       Ссылка на письмо / переписку (необязательно)
                     </label>
@@ -2043,7 +2043,7 @@ export function RequestDetailDrawer({
                         href={emailUrlDraft.trim()}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                       >
                         <span>Открыть</span>
                         <ExternalLink className="h-3 w-3" />
@@ -2067,13 +2067,13 @@ export function RequestDetailDrawer({
                 <button
                   type="button"
                   onClick={() => setShowExtraLink(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6E73] transition hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] transition hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                   <span>Добавить ссылку на письмо вручную</span>
                 </button>
               )}
-              <div className="text-[11px] text-[#8E8E93]">
+              <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                 Создано: {formatDate(request.createdAt)} · Статус от {formatDate(request.statusUpdatedAt)}
               </div>
             </div>
@@ -2092,17 +2092,17 @@ export function RequestDetailDrawer({
                 {emailLogs.slice(0, 5).map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-[11px] dark:border-white/[0.09] dark:bg-white/[0.035]"
+                    className="rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {log.subject}
                       </span>
-                      <span className="text-[#8E8E93] tabular-nums">
+                      <span className="text-[#475569] dark:text-[#CBD5E1] tabular-nums">
                         {formatApprovalDateTime(log.createdAt)}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[#6E6E73] dark:text-[#98989D]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[#475569] dark:text-[#CBD5E1]">
                       <span>От: {log.senderName}</span>
                       {log.toEmails.length > 0 && <span>Кому: {log.toEmails.join(', ')}</span>}
                       {log.ccEmails.length > 0 && <span>Копия: {log.ccEmails.join(', ')}</span>}
@@ -2140,7 +2140,7 @@ export function RequestDetailDrawer({
                   Позиции заявки ({request.items.length})
                 </h3>
                 {request.items.length > 0 && (
-                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73] tabular-nums dark:bg-white/[0.08] dark:text-[#98989D]">
+                  <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-xs font-medium text-[#475569] tabular-nums dark:bg-white/[0.08] dark:text-[#CBD5E1]">
                     Получено: {receivedCount} из {request.items.length}
                   </span>
                 )}

@@ -104,7 +104,7 @@ export function ItemEditModal({
   };
 
   const inputClass =
-    'mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+    'mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
   return (
     <div
@@ -133,7 +133,7 @@ export function ItemEditModal({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-4 sm:grid-cols-2 sm:p-5">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Наименование оборудования и материалов *
             </label>
             <input
@@ -146,7 +146,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Раздел / группа (опционально)
             </label>
             <input
@@ -159,7 +159,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Марка / модель
             </label>
             <input
@@ -171,7 +171,7 @@ export function ItemEditModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Технические хар-ки
             </label>
             <input
@@ -183,7 +183,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Завод изготов.
             </label>
             <input
@@ -195,7 +195,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Артикул/Примечание
             </label>
             <input
@@ -208,7 +208,7 @@ export function ItemEditModal({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Кол-во
               </label>
               <input
@@ -223,7 +223,7 @@ export function ItemEditModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Ед. изм.
               </label>
               <input
@@ -237,7 +237,7 @@ export function ItemEditModal({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Цена за ед. (₽)
               </label>
               <input
@@ -252,7 +252,7 @@ export function ItemEditModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Сумма (₽)
               </label>
               <input
@@ -266,7 +266,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Ссылка на товар (URL)
             </label>
             <input
@@ -279,7 +279,7 @@ export function ItemEditModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Приоритет
             </label>
             <input

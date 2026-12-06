@@ -421,7 +421,7 @@ export function SettingsModal({
               className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
                 activeTab === 'mail'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <Mail className="h-3.5 w-3.5 shrink-0" />
@@ -440,7 +440,7 @@ export function SettingsModal({
               className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
                 activeTab === 'profile'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
@@ -453,7 +453,7 @@ export function SettingsModal({
               className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
                 activeTab === 'ai'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -472,7 +472,7 @@ export function SettingsModal({
               className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
                 activeTab === 'storage'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
               }`}
             >
               {storageMode === 'supabase' ? (
@@ -491,7 +491,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="safe-bottom-lg min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 pt-2 text-xs sm:px-5">
+        <div className="safe-bottom-lg min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 pt-2 text-[13px] sm:px-5">
           {userEmail && (() => {
             const cleanAccFullName = (userFullName ?? '').trim();
             const hasRealFullName = Boolean(
@@ -510,7 +510,7 @@ export function SettingsModal({
                             {cleanAccFullName}
                           </span>
                           {cleanAccPosition && (
-                            <span className="truncate text-[11px] text-[#475569] dark:text-[#98989D]">
+                            <span className="truncate text-xs text-[#475569] dark:text-[#CBD5E1]">
                               · {cleanAccPosition}
                             </span>
                           )}
@@ -520,7 +520,7 @@ export function SettingsModal({
                         <span
                           className={`truncate ${
                             hasRealFullName
-                              ? 'text-[11px] text-[#475569] dark:text-[#98989D]'
+                              ? 'text-xs text-[#475569] dark:text-[#CBD5E1]'
                               : 'font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]'
                           }`}
                         >
@@ -533,7 +533,7 @@ export function SettingsModal({
                               onCopyText?.(userLoginId, `Логин @${userLoginId} скопирован`)
                             }
                             title="Нажмите, чтобы скопировать короткий логин"
-                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/12 px-2 py-0.5 font-mono text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
                           >
                             <span>@{userLoginId}</span>
                             {onCopyText && <Copy className="h-2.5 w-2.5" />}
@@ -547,7 +547,7 @@ export function SettingsModal({
                               setIsEditingLoginId(true);
                             }}
                             title="Изменить короткий логин"
-                            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.08] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-white"
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
@@ -556,14 +556,14 @@ export function SettingsModal({
                           <button
                             type="button"
                             onClick={() => setActiveTab('profile')}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#0062CC]/10 px-2 py-0.5 text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
                           >
                             <Plus className="h-2.5 w-2.5" />
                             <span>Указать ФИО</span>
                           </button>
                         )}
                       </div>
-                      <div className="text-[11px] text-[#1B7A34] dark:text-[#30D158]">
+                      <div className="text-xs text-[#1B7A34] dark:text-[#30D158]">
                         Синхронизация аккаунта активна
                       </div>
                     </div>
@@ -583,7 +583,7 @@ export function SettingsModal({
                 {onSaveLoginId && (isEditingLoginId || !userLoginId) && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-slate-900/[0.07] pt-2 dark:border-white/[0.08]">
                     <div className="relative min-w-[180px] flex-1">
-                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-[#8E8E93]">
+                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                         @
                       </span>
                       <input
@@ -592,7 +592,7 @@ export function SettingsModal({
                         onChange={(e) => setLoginIdDraft(e.target.value)}
                         spellCheck={false}
                         placeholder="Короткий логин (напр. ivanov_s)"
-                        className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                        className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                       />
                     </div>
                     <button
@@ -607,7 +607,7 @@ export function SettingsModal({
                           setIsSavingLoginId(false);
                         }
                       }}
-                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
+                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
                     >
                       {isSavingLoginId && <Loader2 className="h-3 w-3 animate-spin" />}
                       <span>Сохранить логин</span>
@@ -619,7 +619,7 @@ export function SettingsModal({
                           setLoginIdDraft(userLoginId);
                           setIsEditingLoginId(false);
                         }}
-                        className="text-[11px] font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+                        className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white"
                       >
                         Отмена
                       </button>
@@ -634,21 +634,21 @@ export function SettingsModal({
             <>
               <div className="ios-card rounded-2xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  <div className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     Алиса AI (Яндекс, без VPN)
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       hasSavedAlice
                         ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                        : 'bg-slate-900/[0.07] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D]'
+                        : 'bg-slate-900/[0.07] text-[#475569] dark:bg-white/[0.1] dark:text-[#CBD5E1]'
                     }`}
                   >
                     {hasSavedAlice ? 'Подключена' : 'Не настроена'}
                   </span>
                 </div>
 
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                   <span>
                     Официальная модель Яндекса (<code className="font-mono">aliceai-llm</code>) — работает без VPN.
@@ -661,7 +661,7 @@ export function SettingsModal({
 
                 <div className="mt-3 space-y-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                    <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                       Folder ID (Идентификатор каталога)
                     </label>
                     <input
@@ -675,12 +675,12 @@ export function SettingsModal({
                       autoComplete="off"
                       spellCheck={false}
                       aria-label="Folder ID Yandex Cloud"
-                      className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 font-mono text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                      className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                    <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                       API-ключ Yandex Cloud
                     </label>
                     <div className="relative">
@@ -696,14 +696,14 @@ export function SettingsModal({
                         autoComplete="new-password"
                         spellCheck={false}
                         aria-label="API-ключ Yandex Cloud"
-                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white py-2 pr-10 pl-3 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowAliceKey((v) => !v)}
                         aria-label={showAliceKey ? 'Скрыть ключ Алисы AI' : 'Показать ключ Алисы AI'}
                         title={showAliceKey ? 'Скрыть ключ' : 'Показать ключ'}
-                        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
                       >
                         {showAliceKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       </button>
@@ -760,7 +760,7 @@ export function SettingsModal({
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
-                  <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                  <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                     <li>В своём Yandex Cloud создайте каталог и сервисный аккаунт с ролью <code className="font-mono">ai.languageModels.user</code>.</li>
                     <li>Выпустите API-ключ для этого сервисного аккаунта.</li>
                     <li>Укажите свои <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">Folder ID</strong> и <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">API-ключ</strong> выше и нажмите <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">«Сохранить»</strong>.</li>
@@ -769,7 +769,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => setGuideMode('alice')}
-                      className="ios-pill-btn inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-left text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                      className="ios-pill-btn inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-left text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                     >
                       <BookOpen className="h-3.5 w-3.5 shrink-0" />
                       <span>Полная инструкция для новичков</span>
@@ -778,7 +778,7 @@ export function SettingsModal({
                       href="https://console.yandex.cloud/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="ios-pill-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                      className="ios-pill-btn inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                     >
                       <span>Yandex Cloud</span>
                       <ExternalLink className="h-3 w-3" />
@@ -791,21 +791,21 @@ export function SettingsModal({
             <>
               <div className="ios-card rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     Яндекс.Почта (отправка заявок и Excel)
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       hasSavedMail
                         ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                        : 'bg-slate-100 text-[#475569] dark:bg-white/[0.1] dark:text-[#98989D]'
+                        : 'bg-slate-100 text-[#475569] dark:bg-white/[0.1] dark:text-[#CBD5E1]'
                     }`}
                   >
                     {hasSavedMail ? 'Автоотправка подключена' : 'Через веб-почту (базовый)'}
                   </span>
                 </div>
 
-                <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   Укажите свой рабочий ящик (<strong className="text-[#0F172A] dark:text-[#F5F5F7]">@yandex.ru</strong> или корпоративный на Яндексе) и{' '}
                   <strong className="text-[#0F172A] dark:text-[#F5F5F7]">пароль приложения</strong>, чтобы отправлять письма с прикреплённым Excel и PDF-счетами прямо с сайта. Данные защищены и доступны только вашему аккаунту.
                 </p>
@@ -813,7 +813,7 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={() => setGuideMode('yandex_mail')}
-                  className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-[11px] font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                  className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-xs font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
                   <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
@@ -821,7 +821,7 @@ export function SettingsModal({
 
                 <div className="space-y-2.5">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                    <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                       Адрес Яндекс.Почты
                     </label>
                     <input
@@ -832,12 +832,12 @@ export function SettingsModal({
                         if (mailTestResult) setMailTestResult(null);
                       }}
                       placeholder="name@yandex.ru"
-                      className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                      className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                    <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                       Пароль приложения Яндекс.Почты (16 символов)
                     </label>
                     <div className="relative">
@@ -852,13 +852,13 @@ export function SettingsModal({
                         placeholder="abcd..."
                         autoComplete="new-password"
                         spellCheck={false}
-                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white py-2 pr-10 pl-3 font-mono text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white py-2 pr-10 pl-3 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowMailPass((v) => !v)}
                         aria-label={showMailPass ? 'Скрыть пароль' : 'Показать пароль'}
-                        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
                       >
                         {showMailPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       </button>
@@ -870,7 +870,7 @@ export function SettingsModal({
                       type="button"
                       onClick={() => setShowMailAdvanced((prev) => !prev)}
                       aria-expanded={showMailAdvanced}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6E73] transition hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] transition hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]"
                     >
                       <ChevronDown
                         className={`h-3.5 w-3.5 transition-transform ${showMailAdvanced ? 'rotate-180' : ''}`}
@@ -881,7 +881,7 @@ export function SettingsModal({
                     {showMailAdvanced && (
                       <div className="mt-2 space-y-2 rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                          <label className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             URL функции Yandex Cloud (уже подключён по умолчанию)
                           </label>
                           {mailFnUrlInput.trim() !== DEFAULT_YANDEX_MAIL_FUNCTION_URL && (
@@ -891,7 +891,7 @@ export function SettingsModal({
                                 setMailFnUrlInput(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
                                 if (mailTestResult) setMailTestResult(null);
                               }}
-                              className="text-[11px] font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                              className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                             >
                               Вернуть по умолчанию
                             </button>
@@ -906,9 +906,9 @@ export function SettingsModal({
                           }}
                           placeholder={DEFAULT_YANDEX_MAIL_FUNCTION_URL}
                           spellCheck={false}
-                          className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                          className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 font-mono text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                         />
-                        <p className="text-[10.5px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                        <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                           Общий бесплатный шлюз уже настроен для всей компании — менять это поле обычно не нужно.
                         </p>
                       </div>
@@ -973,21 +973,21 @@ export function SettingsModal({
               {/* Личная подпись пользователя к письмам */}
               <div className="ios-card rounded-2xl p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     Личная подпись к письмам
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       signatureInput.trim()
                         ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                        : 'bg-slate-100 text-[#475569] dark:bg-white/[0.1] dark:text-[#98989D]'
+                        : 'bg-slate-100 text-[#475569] dark:bg-white/[0.1] dark:text-[#CBD5E1]'
                     }`}
                   >
                     {signatureInput.trim() ? 'Настроена' : 'Не задана'}
                   </span>
                 </div>
 
-                <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   Укажите индивидуальную подпись для вашего аккаунта — она будет автоматически подставляться в конец отправляемых писем (её можно отключить перед отправкой).
                 </p>
 
@@ -996,7 +996,7 @@ export function SettingsModal({
                   value={signatureInput}
                   onChange={(e) => setSignatureInput(e.target.value)}
                   placeholder={`--\nС уважением,\nИнженер КИПиА\nООО «Компания»\nФамилия Имя Отчество\nМоб. телефон +7...`}
-                  className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                  className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1046,11 +1046,11 @@ export function SettingsModal({
               {userEmail && onSaveMyProfile && (
                 <div className="ios-card rounded-2xl p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                    <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                       Моё имя и должность
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         (userFullName ?? '').trim() &&
                         (userFullName ?? '').trim() !== userLoginId
                           ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
@@ -1064,13 +1064,13 @@ export function SettingsModal({
                     </span>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                  <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                     Укажите фамилию, имя и должность — коллеги будут видеть их вместо логина в заявках, списке сотрудников и обращениях писем.
                   </p>
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                      <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                         Фамилия, имя, отчество (ФИО) *
                       </label>
                       <input
@@ -1078,11 +1078,11 @@ export function SettingsModal({
                         value={profileFullNameDraft}
                         onChange={(e) => setProfileFullNameDraft(e.target.value)}
                         placeholder="Иванов Сергей Александрович"
-                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#334155] dark:text-[#98989D]">
+                      <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                         Должность
                       </label>
                       <input
@@ -1090,7 +1090,7 @@ export function SettingsModal({
                         value={profilePositionDraft}
                         onChange={(e) => setProfilePositionDraft(e.target.value)}
                         placeholder="Напр. Снабженец / Инженер КИПиА"
-                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                       />
                     </div>
                   </div>
@@ -1118,10 +1118,10 @@ export function SettingsModal({
 
               {isInOrganization ? (
                 <div className="ios-card rounded-2xl p-4 space-y-1.5">
-                  <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     Сотрудники и роли компании
                   </div>
-                  <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+                  <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                     Участники, должности, площадки и роли компании управляются во вкладке{' '}
                     <strong className="text-[#0F172A] dark:text-[#F5F5F7]">«Компания»</strong> —
                     дублировать список контактов здесь больше не нужно.
@@ -1145,10 +1145,10 @@ export function SettingsModal({
                   <div className="ios-card rounded-2xl p-4 space-y-3.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        <div className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                           Участники для статусов и писем
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <p className="mt-0.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                           Укажите должности и ФИО коллег — их можно выбирать в статусах и добавлять к любому письму.
                         </p>
                       </div>
@@ -1167,7 +1167,7 @@ export function SettingsModal({
                             applyContactsToDraft(p, [...getContactsList(p), created])
                           );
                         }}
-                        className="ios-pill-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/25"
+                        className="ios-pill-btn inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/25"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Добавить участника</span>
@@ -1176,7 +1176,7 @@ export function SettingsModal({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
                       <div className="min-w-0">
-                        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                        <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                           От кого ждёте счёт («Жду счёт»)
                         </label>
                         <CustomSelect
@@ -1193,7 +1193,7 @@ export function SettingsModal({
                       </div>
 
                       <div className="min-w-0">
-                        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                        <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                           Кто согласует («На согласовании»)
                         </label>
                         <CustomSelect
@@ -1227,9 +1227,9 @@ export function SettingsModal({
                             className="ios-card rounded-2xl p-3 space-y-2.5"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="min-w-0 text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                              <div className="min-w-0 text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                                 <span>Участник #{idx + 1}</span>
-                                <span className="ml-2 font-normal text-[#6E6E73] dark:text-[#98989D]">
+                                <span className="ml-2 font-normal text-[#475569] dark:text-[#CBD5E1]">
                                   · Обращение: «{formatContactGreeting(contact)}»
                                 </span>
                               </div>
@@ -1255,7 +1255,7 @@ export function SettingsModal({
 
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Должность
                                 </label>
                                 <input
@@ -1263,12 +1263,12 @@ export function SettingsModal({
                                   value={contact.position}
                                   onChange={(e) => updateField({ position: e.target.value })}
                                   placeholder="Напр. Начальник ОМТС"
-                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                 />
                               </div>
 
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Сценарий писем
                                 </label>
                                 <CustomSelect
@@ -1283,7 +1283,7 @@ export function SettingsModal({
 
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Фамилия
                                 </label>
                                 <input
@@ -1291,12 +1291,12 @@ export function SettingsModal({
                                   value={contact.lastName}
                                   onChange={(e) => updateField({ lastName: e.target.value })}
                                   placeholder="Иванов"
-                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                 />
                               </div>
 
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Имя
                                 </label>
                                 <input
@@ -1304,12 +1304,12 @@ export function SettingsModal({
                                   value={contact.firstName}
                                   onChange={(e) => updateField({ firstName: e.target.value })}
                                   placeholder="Сергей"
-                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                 />
                               </div>
 
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Отчество
                                 </label>
                                 <input
@@ -1317,18 +1317,18 @@ export function SettingsModal({
                                   value={contact.middleName}
                                   onChange={(e) => updateField({ middleName: e.target.value })}
                                   placeholder="Александрович"
-                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                 />
                               </div>
                             </div>
 
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Короткий логин в приложении (@...)
                                 </label>
                                 <div className="relative">
-                                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#8E8E93]">
+                                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                     @
                                   </span>
                                   <input
@@ -1337,13 +1337,13 @@ export function SettingsModal({
                                     onChange={(e) => updateField({ loginId: e.target.value })}
                                     spellCheck={false}
                                     placeholder="ivanov_s"
-                                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-1.5 pr-3 pl-7 font-mono text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                   />
                                 </div>
                               </div>
 
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                                   Email аккаунта в приложении
                                 </label>
                                 <input
@@ -1351,7 +1351,7 @@ export function SettingsModal({
                                   value={contact.email ?? ''}
                                   onChange={(e) => updateField({ email: e.target.value })}
                                   placeholder="director@company.ru"
-                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                                 />
                               </div>
                             </div>
@@ -1364,11 +1364,11 @@ export function SettingsModal({
               })()}
 
               <div className="ios-card rounded-2xl p-4 space-y-2.5">
-                <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                   Сроки этапов до напоминания (дней)
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold text-[#475569] dark:text-[#98989D]">
+                <div className="grid grid-cols-3 gap-2 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   <span>Этап</span>
                   <span>Жёлтый (&gt; дн.)</span>
                   <span>Красный (&gt; дн.)</span>
@@ -1476,18 +1476,18 @@ export function SettingsModal({
           ) : (
             <>
               <div className="ios-card rounded-2xl p-4">
-                <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                   Активный режим:{' '}
                   <span className="font-mono text-[#0062CC] dark:text-[#64D2FF]">
                     {storageMode === 'supabase' ? 'Облачное хранилище' : 'Локально в браузере'}
                   </span>
                 </div>
-                <p className="mt-1 text-[#475569] dark:text-[#98989D]">
+                <p className="mt-1 text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   {storageMode === 'supabase'
                     ? 'Заявки, счета и переписка автоматически синхронизируются между ПК и телефоном.'
                     : 'Данные сохраняются локально в этом браузере.'}
                 </p>
-                <div className="mt-1.5 font-mono text-[11px] text-[#475569] dark:text-[#98989D]">
+                <div className="mt-1.5 font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
                   Заявок в текущем хранилище: {requestsCount}
                 </div>
               </div>
@@ -1520,7 +1520,7 @@ export function SettingsModal({
                   onClick={onExportJson}
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 py-2 font-medium leading-none text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <Download className="h-4 w-4 text-[#6E6E73] dark:text-[#98989D]" />
+                  <Download className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
                   <span>Скачать архив (JSON)</span>
                 </button>
 
@@ -1530,7 +1530,7 @@ export function SettingsModal({
                   onClick={() => fileRef.current?.click()}
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 py-2 font-medium leading-none text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <Upload className="h-4 w-4 text-[#6E6E73] dark:text-[#98989D]" />
+                  <Upload className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
                   <span>Загрузить из JSON</span>
                 </button>
                 <input
@@ -1558,14 +1558,14 @@ export function SettingsModal({
                       setStorageBusy(false);
                     }
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-slate-900/20 px-3 py-2 font-medium leading-none text-[#6E6E73] hover:border-[#0062CC] hover:text-[#0062CC] dark:border-white/20 dark:text-[#98989D] dark:hover:border-[#0A84FF] dark:hover:text-[#0A84FF]"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-slate-900/20 px-3 py-2 font-medium leading-none text-[#475569] hover:border-[#0062CC] hover:text-[#0062CC] dark:border-white/20 dark:text-[#CBD5E1] dark:hover:border-[#0A84FF] dark:hover:text-[#0A84FF]"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Добавить 4 демо-заявки для проверки интерфейса</span>
                 </button>
               )}
 
-              <p className="text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              <p className="text-center text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 Архив (JSON) содержит только заявки и позиции — пароли и ключи в него не включаются.
               </p>
             </>

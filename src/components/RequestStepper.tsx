@@ -64,7 +64,7 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
               ? 'border-[#D97706] bg-[#FEF3C7] text-[#92400E] ring-4 ring-[#F59E0B]/25 dark:border-[#FFD60A] dark:bg-[#FFD60A] dark:text-[#1C1C1E] dark:ring-[#FFD60A]/20'
               : isCurrent
                 ? 'border-[#0062CC] bg-[#0062CC] text-white ring-4 ring-[#0062CC]/18 dark:border-[#0A84FF] dark:bg-[#0A84FF] dark:ring-[#0A84FF]/22'
-                : 'border-slate-300 bg-slate-100 text-[#475569] dark:border-white/18 dark:bg-zinc-900 dark:text-[#8E8E93]';
+                : 'border-slate-300 bg-slate-100 text-[#475569] dark:border-white/18 dark:bg-zinc-900 dark:text-[#CBD5E1]';
 
           const textClass = isCompleted
             ? 'text-[#1B7A34] dark:text-[#30D158]'
@@ -72,23 +72,23 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
               ? 'font-semibold text-[#92400E] dark:text-[#FFD60A]'
               : isCurrent
                 ? 'font-semibold text-[#0062CC] dark:text-[#64D2FF]'
-                : 'text-[#475569] dark:text-[#8E8E93]';
+                : 'text-[#475569] dark:text-[#CBD5E1]';
 
           return (
             <div key={step.id} className="flex min-w-0 flex-col items-center text-center">
               <div
-                className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold transition ${dotClass}`}
+                className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-bold transition ${dotClass}`}
               >
                 {isCompleted ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : idx + 1}
               </div>
               <span
-                className={`mt-1 hidden truncate text-[10.5px] leading-tight md:block ${textClass}`}
+                className={`mt-1 hidden truncate text-xs leading-tight md:block ${textClass}`}
                 title={step.label}
               >
                 {step.label}
               </span>
               <span
-                className={`mt-1 block max-w-full truncate text-[9.5px] leading-tight md:hidden ${textClass}`}
+                className={`mt-1 block max-w-full truncate text-[11px] leading-tight md:hidden ${textClass}`}
                 title={step.label}
               >
                 {step.shortLabel}
@@ -99,7 +99,7 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
       </div>
 
       {currentOwnerHint && (
-        <div className="mt-2 border-t border-slate-900/[0.1] pt-1.5 text-center text-[11px] text-[#475569] dark:border-white/[0.06] dark:text-[#98989D]">
+        <div className="mt-2 border-t border-slate-900/[0.1] pt-1.5 text-center text-xs text-[#475569] dark:border-white/[0.06] dark:text-[#CBD5E1]">
           Сейчас этап: <strong className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">{currentOwnerHint}</strong>
         </div>
       )}

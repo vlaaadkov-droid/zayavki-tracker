@@ -55,7 +55,7 @@ export function ItemsDesktopTable({
     <div className="ios-card hidden md:block overflow-x-auto rounded-2xl">
       <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-[11px] font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#98989D]">
+          <tr className="border-b border-slate-900/[0.12] bg-[#F1F5F9] text-xs font-semibold text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
             {!readOnly && (
               <th className="w-16 px-2.5 py-2 text-center" title="Выбрать или снять все позиции">
                 <label className="inline-flex cursor-pointer items-center justify-center gap-1">
@@ -104,7 +104,7 @@ export function ItemsDesktopTable({
                   <tr className="bg-[#F1F5F9] dark:bg-white/[0.05]">
                     <td
                       colSpan={readOnly ? 11 : 13}
-                      className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#334155] dark:text-[#98989D]"
+                      className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#334155] dark:text-[#CBD5E1]"
                     >
                       {item.section}
                     </td>
@@ -113,7 +113,7 @@ export function ItemsDesktopTable({
                 <tr
                   className={`transition ${
                     !readOnly && item.received
-                      ? 'bg-[#34C759]/[0.06] text-[#8E8E93] dark:bg-[#30D158]/[0.08]'
+                      ? 'bg-[#34C759]/[0.06] text-[#475569] dark:text-[#CBD5E1] dark:bg-[#30D158]/[0.08]'
                       : !readOnly && isPartialRow
                         ? 'bg-[#FF9500]/[0.05] dark:bg-[#FF9F0A]/[0.07]'
                         : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
@@ -138,16 +138,16 @@ export function ItemsDesktopTable({
                       {item.name}
                     </span>
                   </td>
-                  <td className="px-2.5 py-2.5 align-top text-[#6E6E73] dark:text-[#98989D]">
+                  <td className="px-2.5 py-2.5 align-top text-[#475569] dark:text-[#CBD5E1]">
                     {item.specs || '—'}
                   </td>
-                  <td className="px-2.5 py-2.5 align-top font-mono text-[11px] text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  <td className="px-2.5 py-2.5 align-top font-mono text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {item.model || '—'}
                   </td>
-                  <td className="px-2.5 py-2.5 align-top text-[#6E6E73] dark:text-[#98989D]">
+                  <td className="px-2.5 py-2.5 align-top text-[#475569] dark:text-[#CBD5E1]">
                     {item.manufacturer || '—'}
                   </td>
-                  <td className="px-2.5 py-2.5 align-top whitespace-nowrap text-[#6E6E73] dark:text-[#98989D]">
+                  <td className="px-2.5 py-2.5 align-top whitespace-nowrap text-[#475569] dark:text-[#CBD5E1]">
                     {item.unit}
                   </td>
                   <td className="px-2.5 py-2 text-right align-top whitespace-nowrap">
@@ -168,7 +168,7 @@ export function ItemsDesktopTable({
                         type="button"
                         onClick={() => handleCopyArticle(item)}
                         title="Скопировать артикул"
-                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] text-[#1C1C1E] hover:bg-black/[0.06] dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs text-[#1C1C1E] hover:bg-black/[0.06] dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
                       >
                         <span>{item.article}</span>
                         {copiedId === item.id ? (
@@ -178,7 +178,7 @@ export function ItemsDesktopTable({
                         )}
                       </button>
                     ) : (
-                      <span className="text-[#8E8E93]">—</span>
+                      <span className="text-[#475569] dark:text-[#CBD5E1]">—</span>
                     )}
                   </td>
                   <td className="px-2.5 py-2.5 text-center align-top">
@@ -194,10 +194,10 @@ export function ItemsDesktopTable({
                         <span>Открыть</span>
                       </a>
                     ) : (
-                      <span className="text-[#8E8E93]">—</span>
+                      <span className="text-[#475569] dark:text-[#CBD5E1]">—</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[#6E6E73] dark:text-[#98989D]">
+                  <td className="px-2.5 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[#475569] dark:text-[#CBD5E1]">
                     {formatCurrency(item.price)}
                   </td>
                   <td className="px-2.5 py-2.5 text-right align-top font-mono font-semibold tabular-nums whitespace-nowrap text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -205,10 +205,10 @@ export function ItemsDesktopTable({
                   </td>
                   <td className="px-2.5 py-2.5 align-top whitespace-nowrap">
                     <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                         isHighPriority
                           ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/18 dark:text-[#FF6961]'
-                          : 'bg-black/[0.045] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
+                          : 'bg-black/[0.045] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
                       }`}
                     >
                       {item.priority || 'Обычный'}
@@ -221,7 +221,7 @@ export function ItemsDesktopTable({
                           type="button"
                           onClick={() => onEditItem(item)}
                           title="Редактировать позицию"
-                          className="rounded-full p-1 text-[#6E6E73] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                          className="rounded-full p-1 text-[#475569] hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -229,7 +229,7 @@ export function ItemsDesktopTable({
                           type="button"
                           onClick={() => onDeleteItem(item.id)}
                           title="Удалить позицию"
-                          className="rounded-full p-1 text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
+                          className="rounded-full p-1 text-[#475569] dark:text-[#CBD5E1] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

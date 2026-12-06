@@ -78,11 +78,11 @@ export function FilterBar({
                 className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs transition ${
                   selected
                     ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-mono text-[11px] opacity-75 tabular-nums">
+                <span className="font-mono text-xs opacity-75 tabular-nums">
                   {tab.count}
                 </span>
               </button>
@@ -98,7 +98,7 @@ export function FilterBar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Поиск по заявкам, счёту, артикулу..."
-              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9.5 text-xs text-[#0F172A] shadow-xs placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9.5 text-[13px] text-[#0F172A] shadow-xs placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
             />
             {searchQuery && (
               <button
@@ -131,7 +131,7 @@ export function FilterBar({
         </div>
 
         {isGlobalSearch && (
-          <span className="text-[11px] font-medium text-[#007AFF] dark:text-[#0A84FF]">
+          <span className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF]">
             Сквозной поиск по всем заявкам (включая архив)
           </span>
         )}
@@ -184,10 +184,10 @@ export function FilterBar({
                   key={item.id}
                   type="button"
                   onClick={() => onBuyerFilterChange(item.id)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] transition ${
+                  className={`rounded-full px-2.5 py-1 text-xs transition ${
                     buyerFilter === item.id
                       ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
-                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-white'
+                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white'
                   }`}
                 >
                   {item.label}

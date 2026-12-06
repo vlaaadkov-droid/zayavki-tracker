@@ -17,7 +17,7 @@ interface ExcelImportConfirmModalProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
+  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
 export function ExcelImportConfirmModal({
   pendingImport,
@@ -105,19 +105,19 @@ export function ExcelImportConfirmModal({
         <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
           <div className="ios-card flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
             <div className="min-w-0">
-              <div className="truncate font-mono text-[11px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              <div className="truncate font-mono text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 {pendingImport.fileName}
               </div>
-              <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                 Лист: {pendingImport.parsed.sheetName}
               </div>
             </div>
             <div className="flex items-center gap-2 tabular-nums">
-              <span className="rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
+              <span className="rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-xs font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
                 {pendingImport.parsed.items.length} поз.
               </span>
               {pendingImport.parsed.totalAmount > 0 && (
-                <span className="rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.1] dark:text-[#F5F5F7]">
+                <span className="rounded-full bg-slate-900/[0.06] px-2.5 py-0.5 text-xs font-semibold text-[#1C1C1E] dark:bg-white/[0.1] dark:text-[#F5F5F7]">
                   {formatCurrency(pendingImport.parsed.totalAmount)}
                 </span>
               )}
@@ -125,7 +125,7 @@ export function ExcelImportConfirmModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
               Название заявки
             </label>
             <input
@@ -140,7 +140,7 @@ export function ExcelImportConfirmModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Срочность
               </label>
               <CustomSelect<RequestUrgency>
@@ -157,7 +157,7 @@ export function ExcelImportConfirmModal({
 
             {isInOrganization && activeSites.length > 0 && (
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                   Площадка
                 </label>
                 <CustomSelect<string>
@@ -176,7 +176,7 @@ export function ExcelImportConfirmModal({
 
           {isInOrganization && buyerMembers.length > 0 && (
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Ответственный снабженец (получит уведомление сразу)
               </label>
               <CustomSelect<string>

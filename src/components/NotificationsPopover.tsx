@@ -70,7 +70,7 @@ export function NotificationsPopover({
           <Bell className="h-4 w-4" />
         )}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-4 text-white ring-2 ring-white dark:bg-[#FF453A] dark:ring-[#1C1C1E]">
+          <span className="absolute -top-1 -right-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-xs font-bold leading-4 text-white ring-2 ring-white dark:bg-[#FF453A] dark:ring-[#1C1C1E]">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -90,7 +90,7 @@ export function NotificationsPopover({
                 <button
                   type="button"
                   onClick={() => void onMarkAllRead()}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-[11px] font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <CheckCheck className="h-3 w-3" />
                   <span>Прочитать все</span>
@@ -100,7 +100,7 @@ export function NotificationsPopover({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Закрыть уведомления"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -110,16 +110,16 @@ export function NotificationsPopover({
           {/* Настройка Web Push на этом устройстве */}
           <div className="shrink-0 border-b border-slate-900/[0.12] bg-white/80 px-4 py-2.5 dark:border-white/[0.09] dark:bg-white/[0.03]">
             {needsIosPwaInstall ? (
-              <p className="text-[11px] leading-relaxed text-[#475569] dark:text-[#98989D]">
+              <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                 Для Push на экран iPhone: откройте сайт через <strong className="text-[#0F172A] dark:text-[#F5F5F7]">«На экран „Домой“»</strong> (Поделиться → На экран «Домой»).
               </p>
             ) : pushSupported ? (
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     {isPushSubscribed ? 'Push на этом устройстве включён' : 'Push-уведомления на экран'}
                   </div>
-                  <div className="text-[10.5px] text-[#475569] dark:text-[#98989D]">
+                  <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                     {isPushSubscribed
                       ? 'Работают на экране блокировки без VPN'
                       : 'Чтобы не пропускать согласования и ответы'}
@@ -131,8 +131,8 @@ export function NotificationsPopover({
                   onClick={() => void onTogglePush()}
                   className={
                     isPushSubscribed
-                      ? 'ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
-                      : 'ios-btn-blue inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px]'
+                      ? 'ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
+                      : 'ios-btn-blue inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-xs'
                   }
                 >
                   {isPushBusy ? (
@@ -146,7 +146,7 @@ export function NotificationsPopover({
                 </button>
               </div>
             ) : (
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 Системные Push-уведомления в этом браузере недоступны; уведомления работают внутри сайта.
               </p>
             )}
@@ -155,11 +155,11 @@ export function NotificationsPopover({
           <div className="min-h-0 flex-1 divide-y divide-slate-900/[0.06] overflow-y-auto dark:divide-white/[0.08]">
             {notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
-                <ShieldCheck className="h-7 w-7 text-[#8E8E93] opacity-70" />
-                <p className="mt-2 text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                <ShieldCheck className="h-7 w-7 text-[#475569] dark:text-[#CBD5E1] opacity-70" />
+                <p className="mt-2 text-[13px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Пока нет уведомлений
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                <p className="mt-0.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                   Здесь появятся входящие заявки на согласование и ответы руководителя.
                 </p>
               </div>
@@ -195,11 +195,11 @@ export function NotificationsPopover({
                         {item.title}
                       </div>
                       {item.body && (
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                        <p className="mt-0.5 text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                           {item.body}
                         </p>
                       )}
-                      <div className="mt-1 text-[10px] text-[#8E8E93]">
+                      <div className="mt-1 text-xs text-[#475569] dark:text-[#CBD5E1]">
                         {formatDate(item.createdAt)}
                       </div>
                     </div>

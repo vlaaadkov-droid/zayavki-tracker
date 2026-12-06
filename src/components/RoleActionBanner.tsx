@@ -124,7 +124,7 @@ export function RoleActionBanner({
                       {formatCurrency(pendingApprovalsAmount)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                     Откройте вкладку «Согласование», чтобы проверить счета и нажать «Согласовать оплату».
                   </p>
                 </>
@@ -133,7 +133,7 @@ export function RoleActionBanner({
                   <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     Новых счетов на согласование нет
                   </div>
-                  <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                  <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                     Сейчас в пути на площадки: {inDeliveryCount}. Новые заявки на подпись появятся здесь автоматически.
                   </p>
                 </>
@@ -155,7 +155,7 @@ export function RoleActionBanner({
               <button
                 type="button"
                 onClick={onOpenHelp}
-                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
                 <span>Как работать</span>
@@ -178,7 +178,7 @@ export function RoleActionBanner({
               <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Ваши задачи снабженца сейчас
               </div>
-              <p className="text-[11px] text-[#475569] dark:text-[#98989D]">
+              <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 Возьмите свободную заявку, прикрепите PDF-счёт и отправьте на согласование.
               </p>
             </div>
@@ -191,10 +191,10 @@ export function RoleActionBanner({
                 onSelectDashboardFilter('waiting_invoice');
                 onSelectBuyerFilter('unassigned');
               }}
-              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-[11px] font-semibold text-[#0062CC] hover:bg-[#0062CC]/16 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] hover:bg-[#0062CC]/16 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
             >
               <span>Свободные без снабженца</span>
-              <span className="rounded-full bg-[#0062CC] px-1.5 py-0.2 text-[10px] text-white tabular-nums dark:bg-[#0A84FF]">
+              <span className="rounded-full bg-[#0062CC] px-1.5 py-0.2 text-xs text-white tabular-nums dark:bg-[#0A84FF]">
                 {unassignedCount}
               </span>
             </button>
@@ -205,11 +205,11 @@ export function RoleActionBanner({
                 onSelectDashboardFilter('waiting_invoice');
                 onSelectBuyerFilter('mine');
               }}
-              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-[11px] font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               <span>Мои без счёта: {myWaitingInvoiceCount}</span>
               {myReadyToSendCount > 0 && (
-                <span className="rounded-full bg-[#34C759]/18 px-1.5 py-0.2 text-[10px] font-semibold text-[#1B7A34] tabular-nums dark:text-[#30D158]">
+                <span className="rounded-full bg-[#34C759]/18 px-1.5 py-0.2 text-xs font-semibold text-[#1B7A34] tabular-nums dark:text-[#30D158]">
                   Готово к отправке: {myReadyToSendCount}
                 </span>
               )}
@@ -231,7 +231,7 @@ export function RoleActionBanner({
               <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Работа с заявками площадки
               </div>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 Загружайте заявки из Excel, отправляйте снабженцу и отмечайте приход после доставки.
               </p>
             </div>
@@ -241,7 +241,7 @@ export function RoleActionBanner({
             <button
               type="button"
               onClick={onTriggerExcelUpload}
-              className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold"
+              className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>Загрузить Excel</span>
@@ -251,7 +251,7 @@ export function RoleActionBanner({
               <button
                 type="button"
                 onClick={() => onSelectDashboardFilter('in_delivery_or_partial')}
-                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5A400]/40 bg-[#FFCC00]/16 px-3 text-[11px] font-semibold text-[#8C6500] dark:border-[#FFD60A]/35 dark:bg-[#FFD60A]/16 dark:text-[#FFD60A]"
+                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5A400]/40 bg-[#FFCC00]/16 px-3 text-xs font-semibold text-[#8C6500] dark:border-[#FFD60A]/35 dark:bg-[#FFD60A]/16 dark:text-[#FFD60A]"
               >
                 <span>Ждут приёмки: {inDeliveryCount}</span>
               </button>
@@ -265,7 +265,7 @@ export function RoleActionBanner({
           aria-label="Сводка администратора"
           className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-xs"
         >
-          <div className="flex flex-wrap items-center gap-2 text-[#6E6E73] dark:text-[#98989D]">
+          <div className="flex flex-wrap items-center gap-2 text-[#475569] dark:text-[#CBD5E1]">
             <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
               Требуют внимания:
             </span>
@@ -276,7 +276,7 @@ export function RoleActionBanner({
                   onSelectDashboardFilter('waiting_invoice');
                   onSelectBuyerFilter('unassigned');
                 }}
-                className="rounded-full bg-[#FF9500]/14 px-2.5 py-0.5 text-[11px] font-semibold text-[#B25000] transition hover:bg-[#FF9500]/22 dark:bg-[#FF9F0A]/18 dark:text-[#FFD60A]"
+                className="rounded-full bg-[#FF9500]/14 px-2.5 py-0.5 text-xs font-semibold text-[#B25000] transition hover:bg-[#FF9500]/22 dark:bg-[#FF9F0A]/18 dark:text-[#FFD60A]"
               >
                 Без снабженца: {unassignedCount}
               </button>
@@ -285,7 +285,7 @@ export function RoleActionBanner({
               <button
                 type="button"
                 onClick={onOpenApprovals}
-                className="rounded-full bg-[#0062CC]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                className="rounded-full bg-[#0062CC]/12 px-2.5 py-0.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
               >
                 На согласовании: {pendingApprovalsCount}
               </button>
@@ -295,7 +295,7 @@ export function RoleActionBanner({
           <button
             type="button"
             onClick={onOpenHelp}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]"
           >
             <HelpCircle className="h-3.5 w-3.5" />
             <span>Памятка по шагам</span>
@@ -307,7 +307,7 @@ export function RoleActionBanner({
         <div className="ios-card flex flex-wrap items-center justify-between gap-2 rounded-2xl !border-[#0062CC]/25 px-3.5 py-2 text-xs dark:!border-[#0A84FF]/30">
           <div className="flex min-w-0 items-center gap-2 text-[#1C1C1E] dark:text-[#F5F5F7]">
             <Mail className="h-3.5 w-3.5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-            <span className="text-[11.5px]">
+            <span className="text-xs">
               Подключите Яндекс.Почту (занимает 1 минуту), чтобы отправлять Excel и PDF-счета коллегам одной кнопкой.
             </span>
           </div>
@@ -315,7 +315,7 @@ export function RoleActionBanner({
             <button
               type="button"
               onClick={onOpenMailSettings}
-              className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-[11px] font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+              className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
             >
               Подключить
             </button>
@@ -324,7 +324,7 @@ export function RoleActionBanner({
               onClick={dismissMailBanner}
               aria-label="Скрыть подсказку"
               title="Скрыть подсказку"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -5,9 +5,15 @@
   body {
     font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, sans-serif;
     letter-spacing: 0;
-    text-rendering: optimizeLegibility;
+    text-rendering: auto;
     -webkit-font-smoothing: auto;
     caret-color: transparent;
+  }
+
+  .dark,
+  .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   input,
@@ -92,7 +98,7 @@
 }
 
 .dark .ios-card {
-  background-color: rgba(24, 24, 27, 0.96);
+  background-color: #18181b;
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.4),
@@ -108,7 +114,7 @@
 }
 
 .dark .ios-sheet {
-  background-color: rgba(20, 20, 22, 0.98);
+  background-color: #141416;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.72),

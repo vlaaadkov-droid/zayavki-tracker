@@ -35,7 +35,7 @@ export function SheetPickerModal({
         </div>
 
         <div className="safe-bottom min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-          <p className="text-xs text-[#475569] dark:text-[#98989D]">
+          <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
             В файле <span className="font-mono font-semibold text-[#0F172A] dark:text-[#F5F5F7]">{inspected.fileName}</span>{' '}
             найдено несколько листов ({inspected.sheets.length}). Выберите нужный:
           </p>
@@ -55,19 +55,19 @@ export function SheetPickerModal({
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#475569] dark:text-[#98989D]" />
+                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                         {sheet.name}
                       </div>
-                      <div className="text-[11px] text-[#475569] dark:text-[#98989D]">
+                      <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                         Совпало колонок: {sheet.matchedColumns} · Строк данных: ~
                         {sheet.estimatedRows}
                       </div>
                     </div>
                   </div>
                   {isRecommended && (
-                    <span className="ios-btn-blue shrink-0 rounded-full px-2.5 py-0.5 text-[11px]">
+                    <span className="ios-btn-blue shrink-0 rounded-full px-2.5 py-0.5 text-xs">
                       Подходит
                     </span>
                   )}

@@ -166,7 +166,7 @@ export function ApprovalsView({
               Входящие согласования
             </h2>
           </div>
-          <p className="text-xs leading-relaxed text-[#475569] dark:text-[#98989D]">
+          <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
             Все заявки компании, ожидающие согласования: позиции, суммы, PDF-счета,
             переписка команды и исходный Excel.
           </p>
@@ -180,11 +180,11 @@ export function ApprovalsView({
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition ${
                 subTab === 'pending'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-white'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white'
               }`}
             >
               <span>Ожидают решения</span>
-              <span className="rounded-full bg-[#FF9500]/18 px-1.5 py-0.5 text-[10px] font-semibold text-[#B25000] tabular-nums dark:bg-[#FF9F0A]/25 dark:text-[#FFD60A]">
+              <span className="rounded-full bg-[#FF9500]/18 px-1.5 py-0.5 text-xs font-semibold text-[#B25000] tabular-nums dark:bg-[#FF9F0A]/25 dark:text-[#FFD60A]">
                 {pendingItems.length}
               </span>
             </button>
@@ -194,11 +194,11 @@ export function ApprovalsView({
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition ${
                 subTab === 'reviewed'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-white'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white'
               }`}
             >
               <span>Рассмотрены</span>
-              <span className="rounded-full bg-slate-900/[0.1] px-1.5 py-0.5 text-[10px] font-semibold text-[#334155] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
+              <span className="rounded-full bg-slate-900/[0.1] px-1.5 py-0.5 text-xs font-semibold text-[#334155] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
                 {reviewedItems.length}
               </span>
             </button>
@@ -223,7 +223,7 @@ export function ApprovalsView({
           <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
             Требуется вход в облачный аккаунт
           </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+          <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
             Согласование между сотрудником и руководителем работает только при подключённом
             облачном аккаунте. Сейчас приложение открыто в локальном режиме.
           </p>
@@ -236,7 +236,7 @@ export function ApprovalsView({
               ? 'Нет заявок, ожидающих вашего решения'
               : 'Рассмотренных заявок пока нет'}
           </h3>
-          <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+          <p className="mx-auto mt-1.5 max-w-lg text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
             {subTab === 'pending'
               ? 'Когда сотрудник отправит заявку по вашему логину или email, она сразу появится здесь и придёт в уведомления.'
               : 'После того как вы согласуете заявку или вернёте её на доработку, история решений сохранится в этом разделе.'}
@@ -260,11 +260,11 @@ export function ApprovalsView({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[11px] font-semibold text-[#6E6E73] tabular-nums dark:bg-white/[0.1] dark:text-[#D1D1D6]">
+                      <span className="inline-flex items-center rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-semibold text-[#475569] tabular-nums dark:bg-white/[0.1] dark:text-[#D1D1D6]">
                         {approval.requestId}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.badgeClass}`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.badgeClass}`}
                       >
                         <BadgeIcon className="h-3 w-3" />
                         <span>{badge.label}</span>
@@ -281,7 +281,7 @@ export function ApprovalsView({
                         request?.invoiceAmount ?? request?.totalAmount ?? 0
                       )}
                     </div>
-                    <div className="text-[11px] text-[#8E8E93]">
+                    <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                       {request?.invoiceAmount !== undefined
                         ? 'По счёту'
                         : 'Плановая сумма'}
@@ -289,7 +289,7 @@ export function ApprovalsView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
                   <span className="inline-flex items-center gap-1 truncate">
                     <Mail className="h-3.5 w-3.5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
                     <span className="truncate">{formatApprovalOwnerLabel(approval)}</span>
@@ -308,7 +308,7 @@ export function ApprovalsView({
 
                 {(approval.requestComment || approval.decisionComment) && (
                   <div className="rounded-2xl bg-slate-900/[0.035] px-3 py-2 text-xs text-[#3A3A3C] dark:bg-white/[0.045] dark:text-[#E5E5EA]">
-                    <span className="font-medium text-[#6E6E73] dark:text-[#98989D]">
+                    <span className="font-medium text-[#475569] dark:text-[#CBD5E1]">
                       {approval.status !== 'pending' && approval.decisionComment
                         ? 'Ваш комментарий: '
                         : 'Комментарий автора: '}
@@ -321,7 +321,7 @@ export function ApprovalsView({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
                   <div className="flex flex-wrap items-center gap-2">
                     {(request?.excelFileName || request?.excelStoragePath) && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/12 px-2 py-0.5 font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
@@ -370,7 +370,7 @@ export function ApprovalsView({
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center rounded-full bg-slate-900/[0.07] px-2 py-0.5 text-[11px] font-semibold text-[#6E6E73] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
+                    <span className="inline-flex items-center rounded-full bg-slate-900/[0.07] px-2 py-0.5 text-xs font-semibold text-[#475569] tabular-nums dark:bg-white/[0.12] dark:text-[#D1D1D6]">
                       {selectedItem.approval.requestId}
                     </span>
                     {(() => {
@@ -379,7 +379,7 @@ export function ApprovalsView({
                       const BadgeIcon = badge.Icon;
                       return (
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.badgeClass}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.badgeClass}`}
                         >
                           <BadgeIcon className="h-3 w-3" />
                           <span>{badge.label}</span>
@@ -430,7 +430,7 @@ export function ApprovalsView({
               {/* Сводка отправителя и суммы */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="ios-card space-y-1.5 rounded-2xl p-3.5 md:col-span-2">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] dark:text-[#CBD5E1]">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                       <Mail className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
                       От: {formatApprovalOwnerLabel(selectedItem.approval)}
@@ -451,19 +451,19 @@ export function ApprovalsView({
 
                   {selectedItem.approval.requestComment ? (
                     <div className="rounded-xl bg-slate-900/[0.04] px-3 py-2 text-xs leading-relaxed text-[#1C1C1E] dark:bg-white/[0.05] dark:text-[#F5F5F7]">
-                      <span className="font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                      <span className="font-semibold text-[#475569] dark:text-[#CBD5E1]">
                         Комментарий отправителя:{' '}
                       </span>
                       {selectedItem.approval.requestComment}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#8E8E93]">
+                    <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                       Отправитель не добавил дополнительный комментарий.
                     </p>
                   )}
 
                   {selectedItem.request?.notes && (
-                    <div className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                    <div className="text-xs leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                       <span className="font-medium">Примечание к заявке: </span>
                       {selectedItem.request.notes}
                     </div>
@@ -472,7 +472,7 @@ export function ApprovalsView({
 
                 <div className="ios-card flex flex-col justify-between gap-2 rounded-2xl p-3.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                       План по заявке
                     </span>
                     <span className="text-sm font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
@@ -480,7 +480,7 @@ export function ApprovalsView({
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                       Сумма по счёту
                     </span>
                     <span className="text-sm font-bold text-[#0062CC] tabular-nums dark:text-[#64D2FF]">
@@ -491,7 +491,7 @@ export function ApprovalsView({
                   </div>
                   {selectedItem.request?.expectedDeliveryDate && (
                     <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="text-[#6E6E73] dark:text-[#98989D]">
+                      <span className="text-[#475569] dark:text-[#CBD5E1]">
                         Ожидаемая поставка
                       </span>
                       <span className="font-medium text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
@@ -503,7 +503,7 @@ export function ApprovalsView({
               </div>
 
               {!selectedItem.request ? (
-                <div className="ios-card rounded-2xl p-6 text-center text-xs text-[#6E6E73] dark:text-[#98989D]">
+                <div className="ios-card rounded-2xl p-6 text-center text-xs text-[#475569] dark:text-[#CBD5E1]">
                   Не удалось загрузить карточку заявки (возможно, автор удалил её или ещё не
                   синхронизировал с облаком).
                 </div>
@@ -549,7 +549,7 @@ export function ApprovalsView({
 
                     {(!selectedItem.request.invoices ||
                       selectedItem.request.invoices.length === 0) ? (
-                      <div className="rounded-xl border border-dashed border-slate-900/[0.12] px-3 py-3 text-xs text-[#8E8E93] dark:border-white/[0.12]">
+                      <div className="rounded-xl border border-dashed border-slate-900/[0.12] px-3 py-3 text-xs text-[#475569] dark:text-[#CBD5E1] dark:border-white/[0.12]">
                         PDF-счета к заявке не прикреплены.
                       </div>
                     ) : (
@@ -571,7 +571,7 @@ export function ApprovalsView({
                                   </span>
                                 )}
                               </div>
-                              <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                              <div className="truncate text-xs text-[#475569] dark:text-[#CBD5E1]">
                                 {inv.supplier || 'Поставщик не указан'}
                               </div>
                             </div>
@@ -589,7 +589,7 @@ export function ApprovalsView({
                                 <ExternalLink className="h-3 w-3" />
                               </button>
                             ) : (
-                              <span className="shrink-0 text-[11px] text-[#8E8E93]">
+                              <span className="shrink-0 text-xs text-[#475569] dark:text-[#CBD5E1]">
                                 Без файла в облаке
                               </span>
                             )}
@@ -624,7 +624,7 @@ export function ApprovalsView({
                             Позиции заявки ({currentReq.items.length})
                           </h4>
                           {canEditItems && (
-                            <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                            <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                               Любые корректировки позиций сохраняются в истории для команды
                             </span>
                           )}
@@ -663,14 +663,14 @@ export function ApprovalsView({
             <footer className="safe-bottom shrink-0 border-t border-black/[0.07] bg-white/85 px-4 pt-3 backdrop-blur-md md:px-6 md:pb-4 dark:border-white/[0.09] dark:bg-zinc-900/85">
               <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
                 <div className="relative flex-1">
-                  <MessageSquare className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
+                  <MessageSquare className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#475569] dark:text-[#CBD5E1]" />
                   <input
                     type="text"
                     value={decisionComment}
                     onChange={(e) => setDecisionComment(e.target.value)}
                     disabled={isSubmittingDecision}
                     placeholder="Комментарий к решению (необязательно для согласования)…"
-                    className="w-full rounded-full border border-slate-900/[0.12] bg-white/90 py-2 pr-4 pl-9 text-[13px] text-[#1C1C1E] placeholder:text-[#8E8E93] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+                    className="w-full rounded-full border border-slate-900/[0.12] bg-white/90 py-2 pr-4 pl-9 text-[13px] text-[#1C1C1E] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
                   />
                 </div>
 

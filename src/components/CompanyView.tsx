@@ -93,7 +93,7 @@ interface CompanyViewProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]';
+  'w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]';
 
 export function CompanyView({
   isCloudAccount,
@@ -171,7 +171,7 @@ export function CompanyView({
         <h2 className="text-base font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
           Командная работа доступна в облачном аккаунте
         </h2>
-        <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+        <p className="mx-auto mt-1.5 max-w-lg text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
           Чтобы управлять компаниями, приглашать снабженцев, руководителей и сотрудников
           площадок по ссылкам-приглашениям, войдите в облачный аккаунт.
         </p>
@@ -208,19 +208,19 @@ export function CompanyView({
           <button
             type="button"
             onClick={() => setShowNewOrgForm(false)}
-            className="text-xs font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-white"
+            className="text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-white"
           >
             Отмена
           </button>
         )}
       </div>
-      <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+      <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
         Созданная компания полностью изолирована от других. Внутри неё вы сможете
         добавлять нужные площадки, выдавать роли и приглашать сотрудников.
       </p>
 
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+        <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
           Название компании
         </label>
         <input
@@ -235,7 +235,7 @@ export function CompanyView({
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+          <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
             Ваше имя (ФИО)
           </label>
           <input
@@ -247,7 +247,7 @@ export function CompanyView({
           />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+          <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
             Должность
           </label>
           <input
@@ -288,7 +288,7 @@ export function CompanyView({
                     ? 'Выбран режим «Личные заявки»'
                     : 'Пространство компании (0 ₽/мес)'}
                 </h2>
-                <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+                <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   {isPlatformAdmin
                     ? 'Создайте отдельную компанию и настройте внутри неё площадки и сотрудников, или вступите по коду приглашения.'
                     : 'Присоединитесь к компании по коду или ссылке-приглашению от администратора. Создание новых компаний доступно только владельцу приложения.'}
@@ -341,14 +341,14 @@ export function CompanyView({
                 Присоединиться по коду приглашения
               </h3>
             </div>
-            <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+            <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
               Если администратор прислал вам приглашение вида{' '}
               <code className="font-mono">PTF-XXXXXX</code>, введите код ниже — ваша роль и
               площадка подключатся автоматически.
             </p>
 
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Код приглашения
               </label>
               <input
@@ -363,7 +363,7 @@ export function CompanyView({
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                   Ваше имя (ФИО)
                 </label>
                 <input
@@ -375,7 +375,7 @@ export function CompanyView({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                   Должность
                 </label>
                 <input
@@ -426,7 +426,7 @@ export function CompanyView({
             </h2>
             {membership && (
               <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   ORG_ROLE_META[membership.role].badgeClass
                 }`}
               >
@@ -434,7 +434,7 @@ export function CompanyView({
               </span>
             )}
           </div>
-          <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+          <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
             Участников: {members.filter((m) => m.isActive).length} · Площадок:{' '}
             {activeSites.length} · Строгая изоляция данных компании
           </p>
@@ -538,7 +538,7 @@ export function CompanyView({
             className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end"
           >
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Роль сотрудника
               </label>
               <CustomSelect<OrgRole>
@@ -554,7 +554,7 @@ export function CompanyView({
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Площадка (опционально)
               </label>
               <CustomSelect<string>
@@ -567,7 +567,7 @@ export function CompanyView({
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Кому (пометка)
               </label>
               <input
@@ -591,7 +591,7 @@ export function CompanyView({
 
           {invites.length > 0 && (
             <div className="space-y-2 pt-1">
-              <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <div className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Активные приглашения ({invites.length})
               </div>
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -608,19 +608,19 @@ export function CompanyView({
                             {inv.code}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                               ORG_ROLE_META[inv.role].badgeClass
                             }`}
                           >
                             {ORG_ROLE_META[inv.role].shortLabel}
                           </span>
                           {invSite && (
-                            <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
+                            <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs text-[#475569] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
                               {invSite.name}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                           {inv.label ? `${inv.label} · ` : ''}
                           Использовано: {inv.usesCount}/{inv.maxUses} · до{' '}
                           {formatDate(inv.expiresAt)}
@@ -636,7 +636,7 @@ export function CompanyView({
                               `Ссылка-приглашение ${inv.code} скопирована`
                             )
                           }
-                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-[11px] font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
                           <Copy className="h-3 w-3" />
                           <span>Ссылка</span>
@@ -670,7 +670,7 @@ export function CompanyView({
                 Сотрудники ({members.length})
               </h3>
             </div>
-            <span className="text-[11px] text-[#475569] dark:text-[#98989D]">
+            <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
               Сотрудник площадки видит заявки своей площадки
             </span>
           </div>
@@ -704,19 +704,19 @@ export function CompanyView({
                             'Сотрудник'}
                         </span>
                         {isSelf && (
-                          <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                          <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
                             Вы
                           </span>
                         )}
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                             ORG_ROLE_META[member.role].badgeClass
                           }`}
                         >
                           {ORG_ROLE_META[member.role].label}
                         </span>
                         {!member.isActive && (
-                          <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[10px] font-semibold text-[#C41E14] dark:text-[#FF6961]">
+                          <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-xs font-semibold text-[#C41E14] dark:text-[#FF6961]">
                             Отключён
                           </span>
                         )}
@@ -731,10 +731,10 @@ export function CompanyView({
                               setEditPositionDraft(member.position.trim());
                             }}
                             title="Изменить ФИО и должность"
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition ${
                               isSelf && hasPlaceholderName
                                 ? 'bg-[#0062CC]/12 text-[#0062CC] hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
-                                : 'text-[#475569] hover:bg-slate-900/[0.08] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:bg-white/[0.12] dark:hover:text-white'
+                                : 'text-[#475569] hover:bg-slate-900/[0.08] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-white'
                             }`}
                           >
                             <Pencil className="h-2.5 w-2.5" />
@@ -744,7 +744,7 @@ export function CompanyView({
                           </button>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#475569] dark:text-[#98989D]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
                         {member.position && <span>{member.position}</span>}
                         {member.loginId && <span className="font-mono">@{member.loginId}</span>}
                         {member.email && <span className="break-all">{member.email}</span>}
@@ -828,7 +828,7 @@ export function CompanyView({
                                 setBusyMemberId(null);
                               }
                             }}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                               member.isActive
                                 ? 'border border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#C41E14] dark:text-[#FF6961]'
                                 : 'border border-[#34C759]/30 bg-[#34C759]/12 text-[#1B7A34] dark:text-[#30D158]'
@@ -845,7 +845,7 @@ export function CompanyView({
                     <div className="mt-2.5 space-y-2 border-t border-slate-900/[0.08] pt-2.5 dark:border-white/[0.09]">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-medium text-[#334155] dark:text-[#98989D]">
+                          <label className="mb-1 block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                             Фамилия, имя, отчество *
                           </label>
                           <input
@@ -857,7 +857,7 @@ export function CompanyView({
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-medium text-[#334155] dark:text-[#98989D]">
+                          <label className="mb-1 block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                             Должность
                           </label>
                           <input
@@ -892,7 +892,7 @@ export function CompanyView({
                               setIsSavingMemberProfile(false);
                             }
                           }}
-                          className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
+                          className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
                         >
                           {isSavingMemberProfile ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -905,7 +905,7 @@ export function CompanyView({
                           type="button"
                           disabled={isSavingMemberProfile}
                           onClick={() => setEditingProfileUserId(null)}
-                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-[11px] font-medium text-[#334155] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#334155] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                         >
                           <X className="h-3 w-3" />
                           <span>Отмена</span>
@@ -974,7 +974,7 @@ export function CompanyView({
           )}
 
           {sites.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[11px] leading-relaxed text-[#6E6E73] dark:border-white/[0.12] dark:text-[#98989D]">
+            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[13px] leading-relaxed text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
               Площадки ещё не добавлены. Администратор добавляет только нужные площадки
               компании и закрепляет за ними сотрудников.
             </p>
@@ -1039,7 +1039,7 @@ export function CompanyView({
                               setEditingSiteName('');
                             }}
                             title="Отмена"
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -1050,7 +1050,7 @@ export function CompanyView({
                             {site.name}
                           </div>
                           {site.code && (
-                            <div className="font-mono text-[10px] text-[#8E8E93]">
+                            <div className="font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
                               {site.code}
                             </div>
                           )}
@@ -1068,7 +1068,7 @@ export function CompanyView({
                               setEditingSiteName(site.name);
                             }}
                             title="Переименовать площадку"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -1081,7 +1081,7 @@ export function CompanyView({
                               ? 'Восстановить площадку'
                               : 'Переместить в архив'
                           }
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6E6E73] hover:bg-slate-900/[0.08] dark:text-[#98989D] dark:hover:bg-white/[0.1]"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
                         >
                           {site.isArchived ? (
                             <ArchiveRestore className="h-3.5 w-3.5" />
@@ -1109,7 +1109,7 @@ export function CompanyView({
                 Поставщики и дилеры ({suppliers.length})
               </h3>
             </div>
-            <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+            <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
               Доступны всем участникам компании при отправке писем
             </span>
           </div>
@@ -1177,7 +1177,7 @@ export function CompanyView({
           </form>
 
           {suppliers.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[11px] text-[#6E6E73] dark:border-white/[0.12] dark:text-[#98989D]">
+            <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[13px] text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
               Добавьте постоянных поставщиков и дилеров (например, Агромакс, Топикс, Триол),
               чтобы выбирать их в 1 клик при отправке заявки на почту.
             </p>
@@ -1196,13 +1196,13 @@ export function CompanyView({
                       <button
                         type="button"
                         onClick={() => onCopyText(sup.email, `E-mail ${sup.name} скопирован`)}
-                        className="block truncate font-mono text-[11px] text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                        className="block truncate font-mono text-xs text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                       >
                         {sup.email}
                       </button>
                     )}
                     {(sup.contactName || sup.phone) && (
-                      <div className="truncate text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      <div className="truncate text-xs text-[#475569] dark:text-[#CBD5E1]">
                         {[sup.contactName, sup.phone].filter(Boolean).join(' · ')}
                       </div>
                     )}
@@ -1213,7 +1213,7 @@ export function CompanyView({
                       type="button"
                       onClick={() => void onDeleteSupplier(sup.id)}
                       title="Удалить поставщика"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:text-[#FF6961]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

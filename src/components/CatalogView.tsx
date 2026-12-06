@@ -216,7 +216,7 @@ export function CatalogView({
             <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
               База закупаемых позиций ({items.length})
             </h2>
-            <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
+            <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
               Автоматически пополняется из импортируемых Excel-заявок. Отмечайте позиции для быстрой сборки новой заявки.
             </p>
           </div>
@@ -278,7 +278,7 @@ export function CatalogView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Поиск по названию, модели, артикулу..."
-              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9 text-xs text-[#0F172A] shadow-xs placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9 text-[13px] text-[#0F172A] shadow-xs placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
             {searchQuery && (
               <button
@@ -308,7 +308,7 @@ export function CatalogView({
                   className={`rounded-full px-3 py-1 text-xs transition ${
                     freqFilter === tab.id
                       ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   {tab.label}
@@ -342,7 +342,7 @@ export function CatalogView({
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               selectedCategory === 'all'
                 ? 'ios-btn-blue border-transparent'
-                : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
             }`}
           >
             Все категории ({items.length})
@@ -359,7 +359,7 @@ export function CatalogView({
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   selected
                     ? 'ios-btn-blue border-transparent'
-                    : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                    : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 {cat} ({count})
@@ -377,7 +377,7 @@ export function CatalogView({
               ? 'База позиций пока пуста'
               : 'По выбранным фильтрам ничего не найдено'}
           </p>
-          <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
+          <p className="mt-1 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
             {items.length === 0
               ? 'Импортируйте Excel-файл или нажмите «Синхронизировать из заявок», чтобы наполнить базу из уже загруженных заявок.'
               : 'Измените поисковый запрос или выберите другую категорию.'}
@@ -417,10 +417,10 @@ export function CatalogView({
                       />
 
                       <span
-                        className={`inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-medium tabular-nums ${
+                        className={`inline-flex h-7 items-center rounded-full px-2.5 text-xs font-medium tabular-nums ${
                           item.usageCount >= 2
                             ? 'bg-[#34C759]/14 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                            : 'bg-black/[0.045] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#98989D]'
+                            : 'bg-black/[0.045] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
                         }`}
                       >
                         Заказано: {item.usageCount} раз · {item.totalQuantityOrdered} {item.unit}
@@ -432,7 +432,7 @@ export function CatalogView({
                     </h3>
 
                     {(item.specs || item.model || item.manufacturer) && (
-                      <p className="mt-0.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                      <p className="mt-0.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                         {[item.model, item.manufacturer, item.specs].filter(Boolean).join(' · ')}
                       </p>
                     )}
@@ -448,7 +448,7 @@ export function CatalogView({
                       className={`rounded-full p-1.5 transition ${
                         item.favorite
                           ? 'text-[#FF9500] dark:text-[#FF9F0A]'
-                          : 'text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-[#F5F5F7]'
+                          : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#1C1C1E] dark:hover:text-[#F5F5F7]'
                       }`}
                     >
                       <Star className={`h-4 w-4 ${item.favorite ? 'fill-current' : ''}`} />
@@ -457,7 +457,7 @@ export function CatalogView({
                       type="button"
                       onClick={() => void onDeleteCatalogItem(item.id)}
                       aria-label={`Удалить ${item.name} из каталога`}
-                      className="rounded-full p-1.5 text-[#8E8E93] hover:text-[#FF3B30]"
+                      className="rounded-full p-1.5 text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF3B30]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -470,7 +470,7 @@ export function CatalogView({
                       <button
                         type="button"
                         onClick={() => onCopyText(item.article, 'Артикул')}
-                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] text-[#1C1C1E] hover:bg-black/[0.07] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7]"
+                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 font-mono text-xs text-[#1C1C1E] hover:bg-black/[0.07] dark:border-white/[0.1] dark:bg-white/[0.07] dark:text-[#F5F5F7]"
                       >
                         <span>{item.article}</span>
                         <Copy className="h-3 w-3 opacity-55" />
@@ -481,7 +481,7 @@ export function CatalogView({
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px]"
+                        className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs"
                       >
                         <ExternalLink className="h-3 w-3" />
                         <span>Магазин</span>
@@ -501,7 +501,7 @@ export function CatalogView({
                         return (
                           <span
                             title={`Предыдущая цена: ${formatCurrency(item.previousPrice)}`}
-                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                               isUp
                                 ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/18 dark:text-[#FF6961]'
                                 : 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/18 dark:text-[#30D158]'
@@ -514,7 +514,7 @@ export function CatalogView({
                           </span>
                         );
                       })()}
-                    <span className="text-[11px] text-[#8E8E93]">
+                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                       {formatDate(item.lastOrderedAt)}
                     </span>
                   </div>
@@ -537,7 +537,7 @@ export function CatalogView({
                           aria-label={`Количество для ${item.name}`}
                           className="w-16 rounded-full border border-black/[0.12] bg-white px-2.5 py-1 text-center font-mono text-xs text-[#1C1C1E] dark:border-white/[0.15] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                         />
-                        <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                           {item.unit}
                         </span>
                       </div>
@@ -574,7 +574,7 @@ export function CatalogView({
               <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Выбрано позиций: {basketEntries.length} · ~{formatCurrency(basketEstimatedSum)}
               </div>
-              <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+              <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                 Заявка создастся со всеми артикулами и ссылками
               </div>
             </div>
@@ -586,12 +586,12 @@ export function CatalogView({
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               placeholder="Название заявки (напр. Цех 2 — кабель и автоматы)"
-              className="min-w-[200px] flex-1 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              className="min-w-[200px] flex-1 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
             />
             <button
               type="button"
               onClick={() => setBasket({})}
-              className="rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1.5 text-xs font-medium text-[#6E6E73] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D]"
+              className="rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1]"
             >
               Очистить
             </button>

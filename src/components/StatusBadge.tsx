@@ -61,7 +61,7 @@ export function SlaBadge({
           <span className="leading-none">{formatDays(sla.days)}</span>
         </span>
         {showHint && sla.hint && (
-          <span className="text-[11px] font-medium text-[#D70015] dark:text-[#FF6961]">
+          <span className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
             {sla.hint}
           </span>
         )}
@@ -80,7 +80,7 @@ export function SlaBadge({
           <span className="leading-none">{formatDays(sla.days)}</span>
         </span>
         {showHint && sla.hint && (
-          <span className="text-[11px] font-medium text-[#B25000] dark:text-[#FFB340]">
+          <span className="text-xs font-medium text-[#B25000] dark:text-[#FFB340]">
             {sla.hint}
           </span>
         )}
@@ -95,7 +95,7 @@ export function SlaBadge({
         <span className="leading-none">{formatDays(sla.days)}</span>
       </span>
       {showHint && sla.hint && (
-        <span className="text-[11px] text-[#475569] dark:text-[#98989D]">
+        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
           {sla.hint}
         </span>
       )}

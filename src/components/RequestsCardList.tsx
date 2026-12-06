@@ -57,11 +57,11 @@ export function RequestsCardList({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-[11px] font-medium text-[#475569] tabular-nums dark:text-[#98989D]">
+                <span className="font-mono text-xs font-medium text-[#475569] tabular-nums dark:text-[#CBD5E1]">
                   {request.id}
                 </span>
                 {request.invoiceNumber && (
-                  <span className="truncate rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+                  <span className="truncate rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
                     {invoicesCount > 1 ? `Счета (${invoicesCount}): ` : 'Счёт № '}
                     {request.invoiceNumber}
                   </span>
@@ -85,13 +85,13 @@ export function RequestsCardList({
               (isInOrganization && nextAction.isMyTurn)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {isInOrganization && nextAction.isMyTurn && (
-                  <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-[10px] font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
+                  <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
                     Ваш ход: {nextAction.shortTag}
                   </span>
                 )}
                 {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                       URGENCY_META[request.urgency].badgeClass
                     }`}
                   >
@@ -104,12 +104,12 @@ export function RequestsCardList({
                   </span>
                 )}
                 {request.siteId && sitesMap[request.siteId] && (
-                  <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
+                  <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
                     {sitesMap[request.siteId]}
                   </span>
                 )}
                 {request.assignedBuyerName && (
-                  <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-[10px] font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
+                  <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-xs font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
                     Снабженец: {request.assignedBuyerName}
                   </span>
                 )}
@@ -117,7 +117,7 @@ export function RequestsCardList({
             )}
 
             {matchedItemsCount > 0 && (
-              <div className="ios-btn-blue mt-1 inline-block rounded-full px-2 py-0.5 text-[11px]">
+              <div className="ios-btn-blue mt-1 inline-block rounded-full px-2 py-0.5 text-xs">
                 Совпадений в позициях: {matchedItemsCount}
               </div>
             )}
@@ -132,7 +132,7 @@ export function RequestsCardList({
                 </span>
                 {delta && delta.tone !== 'equal' && (
                   <span
-                    className={`ml-1.5 font-mono text-[11px] font-medium ${
+                    className={`ml-1.5 font-mono text-xs font-medium ${
                       delta.tone === 'over'
                         ? 'text-[#D70015] dark:text-[#FF6961]'
                         : 'text-[#248A3D] dark:text-[#30D158]'
@@ -155,7 +155,7 @@ export function RequestsCardList({
                       firstPdfInvoice?.storagePath
                     )
                   }
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                 >
                   <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                   <span className="truncate">{request.invoiceFileName}</span>
@@ -165,7 +165,7 @@ export function RequestsCardList({
 
             <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-slate-900/[0.1] pt-2.5 dark:border-white/[0.08]">
               <div className="flex flex-1 items-center gap-2">
-                <span className="font-mono text-xs font-medium text-[#475569] tabular-nums dark:text-[#98989D]">
+                <span className="font-mono text-xs font-medium text-[#475569] tabular-nums dark:text-[#CBD5E1]">
                   Приход: {receivedCount}/{totalCount}
                 </span>
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/[0.12]">
@@ -187,7 +187,7 @@ export function RequestsCardList({
                     <button
                       type="button"
                       onClick={() => onQuickTakeInWork(request)}
-                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold"
+                      className="ios-btn-blue inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       <span>Взять себе</span>

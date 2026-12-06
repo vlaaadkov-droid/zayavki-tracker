@@ -138,7 +138,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       <div className="mb-5 flex flex-col items-center text-center">
         <BrandLogoOrbit size="md" />
         <BrandWordmark size="md" as="h1" className="mt-3.5" />
-        <p className="mt-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+        <p className="mt-2 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
           Личный кабинет и синхронизация между устройствами
         </p>
       </div>
@@ -160,7 +160,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                     <div className="font-semibold">
                       Приглашение в «{invitePreview.orgName}»
                     </div>
-                    <div className="text-[11px] opacity-90">
+                    <div className="text-xs opacity-90">
                       Роль:{' '}
                       {invitePreview.role
                         ? ORG_ROLE_META[invitePreview.role].label
@@ -210,7 +210,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
               mode === 'login'
                 ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
             }`}
           >
             Вход
@@ -221,7 +221,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
               mode === 'register'
                 ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                : 'text-[#6E6E73] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
+                : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
             }`}
           >
             Регистрация
@@ -230,7 +230,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
               Электронная почта
             </label>
             <input
@@ -247,11 +247,11 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Индивидуальный логин (Login ID)
               </label>
               <div className="relative">
-                <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-[#8E8E93]">
+                <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-[#475569] dark:text-[#CBD5E1]">
                   @
                 </span>
                 <input
@@ -265,7 +265,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-3.5 pl-8 font-mono text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                 />
               </div>
-              <p className="mt-1 text-[11px] leading-snug text-[#8E8E93]">
+              <p className="mt-1 text-[13px] leading-snug text-[#475569] dark:text-[#CBD5E1]">
                 3–32 символа: латиница (a–z), цифры (0–9), «.» «_» «-». По логину коллеги
                 отправляют заявки на согласование.
               </p>
@@ -275,7 +275,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           {mode === 'register' && inviteCode && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                   Имя (ФИО)
                 </label>
                 <input
@@ -283,11 +283,11 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Иванов Сергей"
-                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                   Должность
                 </label>
                 <input
@@ -295,14 +295,14 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
                   placeholder="Снабженец"
-                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-xs text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
               Пароль
             </label>
             <div className="relative">
@@ -320,7 +320,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
-                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#6E6E73] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#98989D] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -329,7 +329,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 Повторите пароль
               </label>
               <input
@@ -381,7 +381,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#6E6E73] dark:text-[#98989D]">
+        <p className="mt-4 text-center text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
           Подходит любая почта (Яндекс, Mail, Gmail) · Работает без VPN на ПК, iPhone и Android
         </p>
       </div>

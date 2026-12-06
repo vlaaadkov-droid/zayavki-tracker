@@ -89,7 +89,7 @@ export const URGENCY_META: Record<
     shortLabel: 'Плановая',
     description: 'Регламентная закупка, ЗИП или пополнение склада',
     badgeClass:
-      'border border-slate-300 bg-slate-100 text-[#334155] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#98989D]',
+      'border border-slate-300 bg-slate-100 text-[#334155] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1]',
     dotClass: 'bg-slate-500 dark:bg-zinc-500',
   },
 };

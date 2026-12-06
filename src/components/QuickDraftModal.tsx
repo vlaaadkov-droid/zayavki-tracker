@@ -181,7 +181,7 @@ export function QuickDraftModal({
 
         <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
           <div>
-            <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+            <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Название заявки / объект *
             </label>
             <input
@@ -191,13 +191,13 @@ export function QuickDraftModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Напр. Цех 2 — автоматы и клеммы"
-              className="mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+              className="mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Начальный статус
               </label>
               <CustomSelect<RequestStatus>
@@ -214,7 +214,7 @@ export function QuickDraftModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Срочность
               </label>
               <CustomSelect<RequestUrgency>
@@ -232,7 +232,7 @@ export function QuickDraftModal({
 
             {canChooseSite && sites.filter((s) => !s.isArchived).length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+                <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                   Площадка
                 </label>
                 <CustomSelect<string>
@@ -261,7 +261,7 @@ export function QuickDraftModal({
                   : 'sm:col-span-2'
               }
             >
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#98989D]">
+              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
                 Заметка (опционально)
               </label>
               <input
@@ -269,7 +269,7 @@ export function QuickDraftModal({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Что сломалось, кому нужно..."
-                className="mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+                className="mt-1 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
               />
             </div>
           </div>
@@ -286,7 +286,7 @@ export function QuickDraftModal({
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
                 placeholder="Наименование товара"
-                className="col-span-12 sm:col-span-5 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                className="col-span-12 sm:col-span-5 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
               <input
                 type="number"
@@ -294,21 +294,21 @@ export function QuickDraftModal({
                 value={itemQty}
                 onChange={(e) => setItemQty(e.target.value)}
                 placeholder="Кол-во"
-                className="col-span-4 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                className="col-span-4 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
               <input
                 type="text"
                 value={itemUnit}
                 onChange={(e) => setItemUnit(e.target.value)}
                 placeholder="Ед."
-                className="col-span-3 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                className="col-span-3 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
               <input
                 type="text"
                 value={itemExtra}
                 onChange={(e) => setItemExtra(e.target.value)}
                 placeholder="Артикул или URL"
-                className="col-span-5 sm:col-span-3 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                className="col-span-5 sm:col-span-3 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
             </div>
 
@@ -333,11 +333,11 @@ export function QuickDraftModal({
                       <span className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {r.name}
                       </span>
-                      <span className="ml-2 font-mono text-[#6E6E73] dark:text-[#98989D]">
+                      <span className="ml-2 font-mono text-[#475569] dark:text-[#CBD5E1]">
                         {r.quantity} {r.unit}
                       </span>
                       {r.noteOrLink && (
-                        <span className="ml-2 truncate text-[11px] text-[#007AFF] dark:text-[#0A84FF]">
+                        <span className="ml-2 truncate text-xs text-[#007AFF] dark:text-[#0A84FF]">
                           {r.noteOrLink}
                         </span>
                       )}
@@ -347,7 +347,7 @@ export function QuickDraftModal({
                       onClick={() =>
                         setRows((prev) => prev.filter((item) => item.tempId !== r.tempId))
                       }
-                      className="p-1 text-[#8E8E93] hover:text-[#FF3B30]"
+                      className="p-1 text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF3B30]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
