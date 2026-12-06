@@ -10,10 +10,13 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:4175',
 ]);
 
-const MAX_TOTAL_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 МБ
+// Ограничение JSON-тела Yandex Cloud Functions — 3.5 MB; с учётом Base64 (+33%) потолок вложений ~2,5 МБ
+const MAX_TOTAL_ATTACHMENT_BYTES = 2_500_000;
 
 function isAllowedOrigin(origin) {
-  if (!origin) return true;
+  if (!origin) {
+    return process.env.ALLOW_EMPTY_ORIGIN === 'true';
+  }
   const normalized = origin.trim().replace(/\/$/, '');
   if (DEFAULT_ALLOWED_ORIGINS.has(normalized)) return true;
 
@@ -73,17 +76,23 @@ function respond(statusCode, data, corsHeaders) {
   };
 }
 
-async function verifyOptionalSupabaseJwt(headers) {
+async function verifyRequiredSupabaseJwt(headers) {
   const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
   const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
   if (!supabaseUrl || !supabaseAnonKey) {
-    return true;
+    return {
+      ok: false,
+      status: 503,
+      error: 'Сервер отправки не настроен: задайте SUPABASE_URL и SUPABASE_ANON_KEY',
+    };
   }
 
   const rawToken =
     getHeader(headers, 'x-supabase-auth') || getHeader(headers, 'authorization');
   const token = rawToken.replace(/^Bearer\s+/i, '').trim();
-  if (!token) return false;
+  if (!token) {
+    return { ok: false, status: 401, error: 'Требуется действующая авторизация в приложении' };
+  }
 
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -94,9 +103,12 @@ async function verifyOptionalSupabaseJwt(headers) {
       },
       signal: AbortSignal.timeout(8000),
     });
-    return res.ok;
+    if (!res.ok) {
+      return { ok: false, status: 401, error: 'Требуется действующая авторизация в приложении' };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, status: 401, error: 'Не удалось проверить авторизацию пользователя' };
   }
 }
 
@@ -119,9 +131,9 @@ export async function handler(event) {
     return respond(405, { error: 'Method not allowed' }, corsHeaders);
   }
 
-  const jwtOk = await verifyOptionalSupabaseJwt(rawHeaders);
-  if (!jwtOk) {
-    return respond(401, { error: 'Требуется действующая авторизация в приложении' }, corsHeaders);
+  const jwtCheck = await verifyRequiredSupabaseJwt(rawHeaders);
+  if (!jwtCheck.ok) {
+    return respond(jwtCheck.status, { error: jwtCheck.error }, corsHeaders);
   }
 
   let payload;
@@ -206,7 +218,7 @@ export async function handler(event) {
     if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
       return respond(
         400,
-        { error: 'Суммарный размер вложений превышает 10 МБ — снимите лишние файлы' },
+        { error: 'Суммарный размер вложений превышает 2,4 МБ — снимите лишние файлы' },
         corsHeaders
       );
     }

@@ -19,6 +19,14 @@ export const EMAIL_DRAFTS_KEY = 'procurement_email_drafts_v1';
 export const KNOWN_EMAILS_KEY = 'procurement_known_emails_v1';
 export const DEFAULT_YANDEX_MAIL_FUNCTION_URL =
   'https://functions.yandexcloud.net/d4en24eh5fshvhttlvdg';
+export const MAX_EMAIL_ATTACHMENTS_BYTES = 2_500_000;
+
+function estimateBase64Bytes(base64: string): number {
+  const clean = base64.replace(/\s+/g, '');
+  if (!clean) return 0;
+  const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
+}
 
 function getStorage(): Storage | null {
   try {
@@ -383,6 +391,17 @@ export async function sendYandexSmtpEmail(params: {
   if (!hasYandexMailAutoConfig(cfg)) {
     throw new Error(
       'Сначала настройте адрес @yandex.ru, пароль приложения и URL Yandex Cloud Function в Настройках → Почта'
+    );
+  }
+
+  const attachments = params.attachments ?? [];
+  const totalAttachmentBytes = attachments.reduce(
+    (sum, att) => sum + estimateBase64Bytes(att.contentBase64 || ''),
+    0
+  );
+  if (totalAttachmentBytes > MAX_EMAIL_ATTACHMENTS_BYTES) {
+    throw new Error(
+      'Суммарный размер вложений превышает 2,4 МБ (лимит функции отправки) — снимите часть файлов'
     );
   }
 

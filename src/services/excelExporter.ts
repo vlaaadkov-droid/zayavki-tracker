@@ -52,8 +52,11 @@ const STYLE = {
   TOTAL_VALUE: 12,
 } as const;
 
+const XML_INVALID_CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 function escapeXml(value: string): string {
   return value
+    .replace(XML_INVALID_CONTROL_CHARS_RE, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

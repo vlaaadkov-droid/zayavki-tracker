@@ -30,17 +30,32 @@ function escapeHtml(text) {
     .replace(/>/g, '&gt;');
 }
 
-async function supabaseGet(path) {
+async function supabaseGet(path, extraHeaders = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_SERVICE_ROLE_KEY,
       Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      ...extraHeaders,
     },
   });
   if (!res.ok) {
     throw new Error(`Supabase REST ${path} failed (${res.status}): ${await res.text()}`);
   }
   return res.json();
+}
+
+async function supabaseGetAll(path, pageSize = 1000) {
+  const rows = [];
+  for (let page = 0; page < 100; page += 1) {
+    const offset = page * pageSize;
+    const chunk = await supabaseGet(path, {
+      Range: `${offset}-${offset + pageSize - 1}`,
+    });
+    if (!Array.isArray(chunk) || chunk.length === 0) break;
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return rows;
 }
 
 function getLocalDateStartMs(ms) {
@@ -130,11 +145,27 @@ async function sendTelegram(chatId, htmlText) {
   }
 }
 
+const USER_SETTINGS_SELECT = [
+  'user_id',
+  'telegram_chat_id',
+  'telegram_digest_enabled',
+  'supply_name',
+  'director_name',
+  'sla_waiting_invoice_warn',
+  'sla_waiting_invoice_danger',
+  'sla_waiting_approval_warn',
+  'sla_waiting_approval_danger',
+  'sla_in_delivery_warn',
+  'sla_in_delivery_danger',
+].join(',');
+
+const SLA_ACTIVE_STATUS_FILTER = 'status=in.(waiting_invoice,waiting_approval,in_delivery,partial)';
+
 async function main() {
   const nowMs = Date.now();
-  const settingsList = await supabaseGet('user_settings?select=*');
-  const requests = await supabaseGet(
-    'requests?select=id,user_id,title,status,status_updated_at,invoice_number,expected_delivery_date&order=created_at.desc'
+  const settingsList = await supabaseGetAll(`user_settings?select=${USER_SETTINGS_SELECT}`);
+  const requests = await supabaseGetAll(
+    `requests?select=id,user_id,title,status,status_updated_at,invoice_number,expected_delivery_date&${SLA_ACTIVE_STATUS_FILTER}&order=created_at.desc`
   );
 
   const byUser = new Map();

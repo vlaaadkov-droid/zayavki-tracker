@@ -12,9 +12,13 @@ import {
   testAliceApiKey,
 } from '../services/aiEmailService';
 
+const { mockGetCurrentAccessToken } = vi.hoisted(() => ({
+  mockGetCurrentAccessToken: vi.fn<() => Promise<string | null>>().mockResolvedValue('mock-jwt-token'),
+}));
+
 vi.mock('../services/supabaseClient', () => ({
-  getCurrentAccessToken: vi.fn().mockResolvedValue(null),
-  getCurrentUserId: vi.fn().mockResolvedValue(null),
+  getCurrentAccessToken: mockGetCurrentAccessToken,
+  getCurrentUserId: vi.fn().mockResolvedValue('mock-user-id'),
   supabaseClient: null,
   isSupabaseConfigured: false,
 }));
@@ -35,6 +39,7 @@ function installMemoryLocalStorage() {
 describe('aiEmailService (Alice AI only)', () => {
   beforeEach(() => {
     installMemoryLocalStorage();
+    mockGetCurrentAccessToken.mockResolvedValue('mock-jwt-token');
   });
 
   afterEach(() => {
@@ -220,5 +225,23 @@ describe('aiEmailService (Alice AI only)', () => {
 
     expect(prompt).toContain('НЕ пиши от лица автора «можем ли запускать в оплату»');
     expect(prompt).toContain('удалось ли согласовать счёт?');
+  });
+
+  it('не отправляет запрос в облачный прокси Алисы AI в локальном режиме без сессии', async () => {
+    mockGetCurrentAccessToken.mockResolvedValueOnce(null);
+    const aliceFetch = vi.fn();
+    vi.stubGlobal('fetch', aliceFetch);
+
+    await expect(
+      improveEmailDraft({
+        aliceConfig: { folderId: 'b1gLocal', apiKey: 'AQVNLocal' },
+        aliceProxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy',
+        recipientType: 'director',
+        subject: 'Тест',
+        body: 'Текст',
+      })
+    ).rejects.toThrow(/войдите в облачный аккаунт/i);
+
+    expect(aliceFetch).not.toHaveBeenCalled();
   });
 });

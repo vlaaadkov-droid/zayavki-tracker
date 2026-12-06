@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../services/supabaseClient', () => ({
+  supabaseClient: null,
+  isSupabaseConfigured: false,
+  getCurrentUserId: vi.fn(async () => 'user-1'),
+  getCurrentAccessToken: vi.fn(async () => 'jwt-token'),
+  getEffectiveSupabaseUrl: vi.fn(() => 'https://example.supabase.co'),
+  isUsingYandexProxy: () => false,
+}));
+
+import { buildRequestExcelBase64 } from '../services/excelExporter';
+import {
+  buildUserInvoiceStoragePath,
+  extractAllowedInvoiceExtension,
+} from '../services/invoiceFileStore';
+import {
+  MAX_EMAIL_ATTACHMENTS_BYTES,
+  sendYandexSmtpEmail,
+} from '../services/mailService';
+
+function decodeBase64Utf8(b64: string): string {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+describe('Security & parser hardening audit fixes (client services)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('preserves real image/excel/pdf extensions in Storage paths while keeping backwards compatibility', () => {
+    expect(buildUserInvoiceStoragePath('u1', 'REQ-1', 'inv-1')).toBe('u1/REQ-1/inv-1.pdf');
+    expect(buildUserInvoiceStoragePath('u1', 'REQ-1', 'inv-2', 'scan.PNG', 'image/png')).toBe(
+      'u1/REQ-1/inv-2.png'
+    );
+    expect(buildUserInvoiceStoragePath('u1', 'REQ-1', 'inv-3', 'photo', 'image/jpeg')).toBe(
+      'u1/REQ-1/inv-3.jpg'
+    );
+    expect(extractAllowedInvoiceExtension('bill.xlsx')).toBe('xlsx');
+    expect(extractAllowedInvoiceExtension('unknown.exe')).toBe('pdf');
+  });
+
+  it('strips XML 1.0 invalid control chars when exporting request Excel', () => {
+    const res = buildRequestExcelBase64({
+      id: 'REQ-99',
+      title: 'Тест\u0000XML\u000Bочистки\u001F',
+      status: 'draft',
+      statusUpdatedAt: '2026-12-06T10:00:00Z',
+      createdAt: '2026-12-06T10:00:00Z',
+      totalAmount: 100,
+      notes: 'Заметка\u0007',
+      statusHistory: [],
+      items: [
+        {
+          id: '1',
+          section: '',
+          name: 'Датчик\u0000A\u000CB',
+          specs: 'Хар\u0007-ки\u001Fтест\u000B',
+          model: '',
+          manufacturer: '',
+          unit: 'шт',
+          quantity: 1,
+          article: '',
+          link: '',
+          price: 100,
+          sum: 100,
+          priority: 'Обычный',
+          received: false,
+        },
+      ],
+    });
+
+    const rawZipText = decodeBase64Utf8(res.contentBase64);
+    const sstStart = rawZipText.indexOf('<sst');
+    const sstEnd = rawZipText.indexOf('</sst>');
+    expect(sstStart).toBeGreaterThan(-1);
+    expect(sstEnd).toBeGreaterThan(sstStart);
+    const sharedStringsXml = rawZipText.slice(sstStart, sstEnd + '</sst>'.length);
+
+    expect(sharedStringsXml).toContain('ДатчикAB');
+    expect(sharedStringsXml).toContain('Хар-китест');
+    expect(sharedStringsXml).not.toContain('\u0000');
+    expect(sharedStringsXml).not.toContain('\u0007');
+    expect(sharedStringsXml).not.toContain('\u000B');
+    expect(sharedStringsXml).not.toContain('\u001F');
+  });
+
+  it('blocks oversized email attachments on client before calling Yandex Cloud Function', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const oversizedBase64 = 'A'.repeat(Math.ceil(((MAX_EMAIL_ATTACHMENTS_BYTES + 4096) * 4) / 3));
+
+    await expect(
+      sendYandexSmtpEmail({
+        to: ['supplier@example.com'],
+        subject: 'Счёт',
+        text: 'Во вложении',
+        config: {
+          address: 'me@yandex.ru',
+          appPassword: 'abcdefghijklmnop',
+          functionUrl: 'https://functions.yandexcloud.net/demo',
+        },
+        attachments: [
+          {
+            filename: 'big.pdf',
+            contentBase64: oversizedBase64,
+            contentType: 'application/pdf',
+          },
+        ],
+      })
+    ).rejects.toThrow(/2,4 МБ/);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -150,18 +150,50 @@ function normalizeUrl(url: string): string {
   return decoded;
 }
 
+export function parseExcelNumberString(raw: string): number | null {
+  const cleaned = raw
+    .replace(/\u00a0/g, ' ')
+    .replace(/(?:руб\.?|р\.?|₽)/gi, '')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleaned) return null;
+
+  let normalized = cleaned;
+  const hasComma = normalized.includes(',');
+  const hasDot = normalized.includes('.');
+
+  if (hasComma && hasDot) {
+    // 1,250.00 -> 1250.00 | 12.500,00 -> 12500.00
+    if (normalized.lastIndexOf('.') > normalized.lastIndexOf(',')) {
+      normalized = normalized.replace(/,/g, '');
+    } else {
+      normalized = normalized.replace(/\./g, '').replace(',', '.');
+    }
+  } else if (hasComma) {
+    if (/^-?\d{1,3}(?:,\d{3})+$/.test(normalized)) {
+      normalized = normalized.replace(/,/g, '');
+    } else {
+      normalized = normalized.replace(',', '.');
+    }
+  } else if (hasDot) {
+    if (/^-?\d{1,3}(?:\.\d{3})+$/.test(normalized)) {
+      normalized = normalized.replace(/\./g, '');
+    }
+  }
+
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) {
+    return null;
+  }
+  const parsed = Number.parseFloat(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function parseRussianNumber(cell: XLSX.CellObject | undefined): number | null {
   if (!cell) return null;
   if (typeof cell.v === 'number' && Number.isFinite(cell.v)) {
     return cell.v;
   }
-  const text = getCellText(cell)
-    .replace(/\u00a0/g, ' ')
-    .replace(/[₽руб.\s]/gi, '')
-    .replace(',', '.');
-  if (!text) return null;
-  const parsed = Number.parseFloat(text);
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseExcelNumberString(getCellText(cell));
 }
 
 function detectHeaderRow(
@@ -271,6 +303,26 @@ export function parseExcelSheet(
   let currentSection = '';
   let fallbackTotalFromSummaryRow = 0;
 
+  interface ExtractedRowData {
+    rowIndex: number;
+    firstColText: string;
+    nameText: string;
+    specs: string;
+    model: string;
+    manufacturer: string;
+    unitRaw: string;
+    qtyVal: number | null;
+    article: string;
+    link: string;
+    priceVal: number | null;
+    sumVal: number | null;
+    priorityRaw: string;
+    isHorizontalMerge: boolean;
+    hasItemFields: boolean;
+  }
+
+  const parsedRows: ExtractedRowData[] = [];
+
   for (let r = headerRowIndex + 1; r <= range.e.r; r++) {
     const firstColText = getCellText(getCell(sheet, r, range.s.c));
     const nameCell = getCell(sheet, r, colMap.name);
@@ -335,8 +387,6 @@ export function parseExcelSheet(
     const priorityRaw =
       colMap.priority !== undefined ? getCellText(getCell(sheet, r, colMap.priority)) : '';
 
-    // Определение строки-раздела (например «Электрика», «Крепёж» или горизонтально объединённая шапка группы)
-    const nameOrFirst = nameText || firstColText;
     const rowMerge = getMergeSpanAt(merges, r, range.s.c) || getMergeSpanAt(merges, r, colMap.name);
     const isHorizontalMerge = Boolean(rowMerge && rowMerge.e.c - rowMerge.s.c >= 2);
     const hasItemFields =
@@ -345,34 +395,64 @@ export function parseExcelSheet(
       sumVal !== null ||
       Boolean(specs || model || manufacturer || unitRaw || article || link);
 
-    if ((isHorizontalMerge && !hasItemFields) || (nameOrFirst && !hasItemFields)) {
+    parsedRows.push({
+      rowIndex: r,
+      firstColText,
+      nameText,
+      specs,
+      model,
+      manufacturer,
+      unitRaw,
+      qtyVal,
+      article,
+      link,
+      priceVal,
+      sumVal,
+      priorityRaw,
+      isHorizontalMerge,
+      hasItemFields,
+    });
+  }
+
+  for (let i = 0; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i];
+    const nameOrFirst = row.nameText || row.firstColText;
+    const isNumberedItemRow =
+      colMap.name > range.s.c && /^\d+\.?$/.test(row.firstColText.trim());
+    const hasItemFieldsBelow = parsedRows.slice(i + 1).some((next) => next.hasItemFields);
+
+    // Определение строки-раздела: объединённая шапка либо ненумерованная подпись перед строками с полями
+    if (
+      (row.isHorizontalMerge && !row.hasItemFields) ||
+      (nameOrFirst && !row.hasItemFields && !isNumberedItemRow && hasItemFieldsBelow)
+    ) {
       currentSection = nameOrFirst;
       continue;
     }
 
-    if (!nameText) continue;
+    if (!row.nameText) continue;
 
-    const quantity = qtyVal !== null && qtyVal >= 0 ? qtyVal : 1;
-    const price = priceVal !== null && priceVal >= 0 ? roundMoney(priceVal) : 0;
+    const quantity = row.qtyVal !== null && row.qtyVal >= 0 ? row.qtyVal : 1;
+    const price = row.priceVal !== null && row.priceVal >= 0 ? roundMoney(row.priceVal) : 0;
     const sum =
-      sumVal !== null && sumVal >= 0
-        ? roundMoney(sumVal)
+      row.sumVal !== null && row.sumVal >= 0
+        ? roundMoney(row.sumVal)
         : roundMoney(quantity * price);
 
     items.push({
       id: createUuid(),
       section: currentSection,
-      name: nameText,
-      specs,
-      model,
-      manufacturer,
-      unit: unitRaw || 'шт',
+      name: row.nameText,
+      specs: row.specs,
+      model: row.model,
+      manufacturer: row.manufacturer,
+      unit: row.unitRaw || 'шт',
       quantity,
-      article,
-      link,
+      article: row.article,
+      link: row.link,
       price,
       sum,
-      priority: priorityRaw || 'Обычный',
+      priority: row.priorityRaw || 'Обычный',
       received: false,
     });
   }

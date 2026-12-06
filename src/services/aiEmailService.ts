@@ -224,13 +224,15 @@ async function requestAliceContent(params: {
 
   const anonKey = getEnv('VITE_SUPABASE_ANON_KEY');
   const accessToken = await getCurrentAccessToken();
-  const authToken = accessToken || anonKey;
+  if (!accessToken) {
+    throw new Error(
+      'Для работы с Алисой AI войдите в облачный аккаунт — в локальном режиме запросы в облако не отправляются'
+    );
+  }
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    Authorization: `Bearer ${accessToken}`,
   };
-  if (authToken) {
-    headers.Authorization = `Bearer ${authToken}`;
-  }
   if (anonKey) {
     headers.apikey = anonKey;
   }

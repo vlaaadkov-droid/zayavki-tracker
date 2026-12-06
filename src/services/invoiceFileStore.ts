@@ -31,13 +31,64 @@ function getIndexedDbKey(
   return `${scope}:${baseKey}`;
 }
 
+const ALLOWED_INVOICE_EXTENSIONS = new Set([
+  'pdf',
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'xlsx',
+  'xls',
+]);
+
+const MIME_TO_INVOICE_EXT: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-excel': 'xls',
+};
+
+const INVOICE_EXT_TO_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+};
+
+export function extractAllowedInvoiceExtension(
+  fileName?: string,
+  mimeType?: string
+): string {
+  const extFromName = fileName?.trim().match(/\.([A-Za-z0-9]{2,5})$/)?.[1]?.toLowerCase();
+  if (extFromName && ALLOWED_INVOICE_EXTENSIONS.has(extFromName)) {
+    return extFromName;
+  }
+  const normalizedMime = mimeType?.trim().toLowerCase().split(';')[0]?.trim() ?? '';
+  if (normalizedMime && MIME_TO_INVOICE_EXT[normalizedMime]) {
+    return MIME_TO_INVOICE_EXT[normalizedMime];
+  }
+  return 'pdf';
+}
+
 export function buildUserInvoiceStoragePath(
   userId: string,
   requestId: string,
-  invoiceId?: string
+  invoiceId?: string,
+  fileName?: string,
+  mimeType?: string
 ): string {
   const filePart = invoiceId ? sanitizeSegment(invoiceId) : 'invoice';
-  return `${userId}/${sanitizeSegment(requestId)}/${filePart}.pdf`;
+  const ext =
+    fileName !== undefined || mimeType !== undefined
+      ? extractAllowedInvoiceExtension(fileName, mimeType)
+      : 'pdf';
+  return `${userId}/${sanitizeSegment(requestId)}/${filePart}.${ext}`;
 }
 
 export function buildUserExcelStoragePath(
@@ -220,12 +271,19 @@ export async function saveInvoiceFile(
 
     await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId, userId), file);
 
-    const objectPath = buildUserInvoiceStoragePath(targetOwnerId, requestId, invoiceId);
+    const objectPath = buildUserInvoiceStoragePath(
+      targetOwnerId,
+      requestId,
+      invoiceId,
+      file.name,
+      file.type
+    );
+    const ext = extractAllowedInvoiceExtension(file.name, file.type);
     const { error } = await supabaseClient.storage
       .from(SUPABASE_BUCKET)
       .upload(objectPath, file, {
         upsert: true,
-        contentType: file.type || 'application/pdf',
+        contentType: file.type || INVOICE_EXT_TO_MIME[ext] || 'application/octet-stream',
       });
 
     if (error) {

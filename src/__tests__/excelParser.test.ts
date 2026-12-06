@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTitleFromFileName,
   inspectExcelWorkbook,
+  parseExcelNumberString,
   parseExcelSheet,
 } from '../services/excelParser';
 
@@ -128,5 +129,33 @@ describe('excelParser', () => {
     expect(inspected.sheets[1].name).toBe('Спецификация');
     expect(inspected.sheets[1].matchedColumns).toBe(4);
     expect(inspected.sheets[1].estimatedRows).toBe(1);
+  });
+
+  it('корректно разбирает западный, российский и рублёвый форматы чисел', () => {
+    expect(parseExcelNumberString('1,250.00')).toBe(1250);
+    expect(parseExcelNumberString('12.500,00')).toBe(12500);
+    expect(parseExcelNumberString('1 250,50 руб.')).toBe(1250.5);
+    expect(parseExcelNumberString('2 400.75 ₽')).toBe(2400.75);
+  });
+
+  it('не превращает нумерованные позиции и строки-черновики без цены/кол-ва в заголовки разделов', () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['№', 'Наименование оборудования и материалов', 'Кол-во', 'Цена за ед.', 'Сумма'],
+      [1, 'Датчик давления ПД100', '', '', ''],
+      [2, 'Клапан соленоидный EV220B', '', '', ''],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Черновик');
+
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const parsed = parseExcelSheet(
+      inspectExcelWorkbook(buf, 'Черновик_заявки.xlsx').workbook,
+      'Черновик',
+      'Черновик_заявки.xlsx'
+    );
+
+    expect(parsed.items).toHaveLength(2);
+    expect(parsed.items[0]).toMatchObject({ name: 'Датчик давления ПД100', section: '', quantity: 1 });
+    expect(parsed.items[1]).toMatchObject({ name: 'Клапан соленоидный EV220B', section: '', quantity: 1 });
   });
 });
