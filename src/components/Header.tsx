@@ -1,5 +1,5 @@
 import { FileSpreadsheet, HelpCircle, Moon, Plus, Settings, Sun } from 'lucide-react';
-import { ORG_ROLE_META } from '../constants/organization';
+import { getPublicAdminRoleLabel, ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -14,6 +14,7 @@ interface HeaderProps {
   pendingApprovalsCount: number;
   organizationName?: string | null;
   orgRole?: OrgRole | null;
+  orgPosition?: string | null;
   storageMode: StorageMode;
   localBackupPendingCount: number;
   notifications: AppNotification[];
@@ -41,6 +42,7 @@ export function Header({
   pendingApprovalsCount,
   organizationName,
   orgRole,
+  orgPosition,
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -64,7 +66,11 @@ export function Header({
     orgRole === 'admin' ||
     pendingApprovalsCount > 0;
   const hideCreateButtons = Boolean(organizationName && orgRole === 'director');
-  const roleLabel = orgRole ? ORG_ROLE_META[orgRole]?.label : null;
+  const roleLabel = orgRole
+    ? orgRole === 'admin'
+      ? `${getPublicAdminRoleLabel(orgPosition)} · ${ORG_ROLE_META.admin.label}`
+      : ORG_ROLE_META[orgRole]?.label
+    : null;
 
   const viewSwitcher = (
     <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">

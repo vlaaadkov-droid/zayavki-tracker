@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ORG_ROLE_META } from '../constants/organization';
+import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import type {
   EmailContact,
   EmailDeliveryMode,
@@ -768,7 +768,7 @@ export function searchEmailSuggestions(params: {
     if (!EMAIL_ADDRESS_RE.test(email) || excluded.has(email) || pool.has(email)) continue;
 
     const label = m.fullName.trim() || (m.loginId ? `@${m.loginId}` : email);
-    const roleLabel = ORG_ROLE_META[m.role]?.shortLabel;
+    const roleLabel = getPublicMemberRoleShortLabel(m.role, m.position);
     const subParts = [m.position.trim() || roleLabel, m.loginId ? `@${m.loginId}` : ''].filter(
       Boolean
     );

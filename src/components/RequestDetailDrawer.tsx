@@ -2322,6 +2322,7 @@ export function RequestDetailDrawer({
             requestId={request.id}
             requestOwnerId={request.ownerId}
             currentUserId={currentUserId}
+            orgMembers={orgMembers}
             isCloudAccount={isCloudAccount}
             legacyNotes={notesDraft}
             onChangeLegacyNotes={(val) => {

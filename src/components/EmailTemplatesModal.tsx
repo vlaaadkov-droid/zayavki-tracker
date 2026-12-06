@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ORG_ROLE_META } from '../constants/organization';
+import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import { CustomSelect } from './CustomSelect';
 import {
   hasAliceConfig,
@@ -1555,7 +1555,7 @@ export function EmailTemplatesModal({
                       const inTo = toEmails.includes(mail);
                       const inCc = ccEmails.includes(mail);
                       const label = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
-                      const roleShort = ORG_ROLE_META[m.role]?.shortLabel;
+                      const roleShort = getPublicMemberRoleShortLabel(m.role, m.position);
                       return (
                         <div
                           key={m.userId}

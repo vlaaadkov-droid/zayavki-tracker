@@ -46,6 +46,50 @@ export const ORG_ROLE_META: Record<
   },
 };
 
+export const PUBLIC_ADMIN_ROLE_BADGE_CLASS =
+  'bg-[#0062CC]/10 text-[#0058B8] dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]';
+
+export const DEFAULT_ADMIN_PUBLIC_ROLE_LABEL = 'Инженер КИПиА';
+
+/**
+ * Публичное название роли администратора, видимое остальным сотрудникам компании.
+ * По умолчанию используется должность «Инженер КИПиА» (либо вручную указанная должность),
+ * чтобы не раскрывать административные права другим участникам.
+ */
+export function getPublicAdminRoleLabel(position?: string | null): string {
+  const clean = (position ?? '').trim();
+  const lower = clean.toLowerCase();
+  if (
+    !clean ||
+    lower === 'администратор' ||
+    lower === 'админ' ||
+    lower === 'руководитель / администратор'
+  ) {
+    return DEFAULT_ADMIN_PUBLIC_ROLE_LABEL;
+  }
+  return clean;
+}
+
+export function getPublicMemberRoleLabel(
+  role: OrgRole,
+  position?: string | null
+): string {
+  if (role === 'admin') {
+    return getPublicAdminRoleLabel(position);
+  }
+  return ORG_ROLE_META[role]?.label ?? role;
+}
+
+export function getPublicMemberRoleShortLabel(
+  role: OrgRole,
+  position?: string | null
+): string {
+  if (role === 'admin') {
+    return getPublicAdminRoleLabel(position);
+  }
+  return ORG_ROLE_META[role]?.shortLabel ?? role;
+}
+
 export const REQUEST_URGENCY_ORDER: readonly RequestUrgency[] = [
   'emergency',
   'urgent',

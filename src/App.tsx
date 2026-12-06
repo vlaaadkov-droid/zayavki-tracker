@@ -20,7 +20,12 @@ import { RoleActionBanner } from './components/RoleActionBanner';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
 import { WelcomeModal } from './components/WelcomeModal';
-import { ORG_ROLE_META, URGENCY_WEIGHT } from './constants/organization';
+import {
+  getPublicAdminRoleLabel,
+  ORG_ROLE_META,
+  PUBLIC_ADMIN_ROLE_BADGE_CLASS,
+  URGENCY_WEIGHT,
+} from './constants/organization';
 import { ACTIVE_STATUSES, ARCHIVE_STATUSES } from './constants/statuses';
 import { WorkspacePrefsProvider } from './contexts/WorkspacePrefsContext';
 import { useApprovalsAndNotifications } from './hooks/useApprovalsAndNotifications';
@@ -841,6 +846,7 @@ export function App() {
           pendingApprovalsCount={effectivePendingApprovalsCount}
           organizationName={organization?.name ?? null}
           orgRole={membership?.role ?? null}
+          orgPosition={membership?.position ?? null}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
@@ -897,13 +903,28 @@ export function App() {
                   </span>
                 )}
                 {membership && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      ORG_ROLE_META[membership.role].badgeClass
-                    }`}
-                  >
-                    {ORG_ROLE_META[membership.role].label}
-                  </span>
+                  membership.role === 'admin' ? (
+                    <div className="inline-flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
+                      >
+                        {getPublicAdminRoleLabel(membership.position)}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ORG_ROLE_META.admin.badgeClass}`}
+                      >
+                        {ORG_ROLE_META.admin.label}
+                      </span>
+                    </div>
+                  ) : (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        ORG_ROLE_META[membership.role].badgeClass
+                      }`}
+                    >
+                      {ORG_ROLE_META[membership.role].label}
+                    </span>
+                  )
                 )}
               </div>
 
@@ -1406,6 +1427,7 @@ export function App() {
           catalogCount={catalogItems.length}
           userEmail={authUser?.email ?? null}
           orgRole={membership?.role ?? null}
+          orgPosition={membership?.position ?? null}
           organizationName={organization?.name ?? null}
           pendingApprovalsCount={effectivePendingApprovalsCount}
           hasYandexMailConfigured={hasYandexMailAutoConfig()}

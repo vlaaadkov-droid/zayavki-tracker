@@ -13,7 +13,14 @@ vi.mock('../services/supabaseClient', () => ({
   getCurrentAccessToken: vi.fn(async () => 'jwt-token'),
 }));
 
-import { ORG_ROLE_META, URGENCY_META, URGENCY_WEIGHT } from '../constants/organization';
+import {
+  getPublicAdminRoleLabel,
+  getPublicMemberRoleLabel,
+  getPublicMemberRoleShortLabel,
+  ORG_ROLE_META,
+  URGENCY_META,
+  URGENCY_WEIGHT,
+} from '../constants/organization';
 import {
   buildInviteUrl,
   clearPendingInviteCode,
@@ -205,5 +212,17 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
 
     const fallbackCtx = await fetchMyOrganizationContext(null, null);
     expect(fallbackCtx.personalRequestsCount).toBe(0);
+  });
+
+  it('masks admin role label publicly as Инженер КИПиА (or custom position) while preserving role metadata', () => {
+    expect(getPublicAdminRoleLabel('')).toBe('Инженер КИПиА');
+    expect(getPublicAdminRoleLabel('Администратор')).toBe('Инженер КИПиА');
+    expect(getPublicAdminRoleLabel('Руководитель / Администратор')).toBe('Инженер КИПиА');
+    expect(getPublicAdminRoleLabel('Инженер АСУ ТП')).toBe('Инженер АСУ ТП');
+
+    expect(getPublicMemberRoleLabel('admin', '')).toBe('Инженер КИПиА');
+    expect(getPublicMemberRoleShortLabel('admin', 'Администратор')).toBe('Инженер КИПиА');
+    expect(getPublicMemberRoleLabel('buyer', 'Старший снабженец')).toBe('Снабженец');
+    expect(getPublicMemberRoleShortLabel('director', '')).toBe('Руководитель');
   });
 });

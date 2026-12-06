@@ -21,7 +21,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ORG_ROLE_META, ORG_ROLE_ORDER } from '../constants/organization';
+import {
+  getPublicAdminRoleLabel,
+  getPublicMemberRoleLabel,
+  ORG_ROLE_META,
+  ORG_ROLE_ORDER,
+  PUBLIC_ADMIN_ROLE_BADGE_CLASS,
+} from '../constants/organization';
 import { buildInviteUrl } from '../services/organizationService';
 import type {
   Organization,
@@ -127,7 +133,7 @@ export function CompanyView({
 }: CompanyViewProps) {
   const [orgName, setOrgName] = useState('');
   const [adminFullName, setAdminFullName] = useState('');
-  const [adminPosition, setAdminPosition] = useState('Руководитель / Администратор');
+  const [adminPosition, setAdminPosition] = useState('Инженер КИПиА');
   const [isCreatingOrg, setIsCreatingOrg] = useState(false);
   const [showNewOrgForm, setShowNewOrgForm] = useState(false);
 
@@ -254,7 +260,7 @@ export function CompanyView({
             type="text"
             value={adminPosition}
             onChange={(e) => setAdminPosition(e.target.value)}
-            placeholder="Администратор"
+            placeholder="Инженер КИПиА"
             className={INPUT_CLASS}
           />
         </div>
@@ -425,13 +431,28 @@ export function CompanyView({
               {organization.name}
             </h2>
             {membership && (
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  ORG_ROLE_META[membership.role].badgeClass
-                }`}
-              >
-                Ваша роль: {ORG_ROLE_META[membership.role].label}
-              </span>
+              membership.role === 'admin' ? (
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
+                  >
+                    Ваша роль: {getPublicAdminRoleLabel(membership.position)}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${ORG_ROLE_META.admin.badgeClass}`}
+                  >
+                    {ORG_ROLE_META.admin.label}
+                  </span>
+                </div>
+              ) : (
+                <span
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    ORG_ROLE_META[membership.role].badgeClass
+                  }`}
+                >
+                  Ваша роль: {ORG_ROLE_META[membership.role].label}
+                </span>
+              )
             )}
           </div>
           <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
@@ -686,6 +707,15 @@ export function CompanyView({
                 !member.fullName.trim() ||
                 (Boolean(member.loginId) && member.fullName.trim() === member.loginId);
 
+              const isAdminMember = member.role === 'admin';
+              const publicRoleLabel = getPublicMemberRoleLabel(
+                member.role,
+                member.position
+              );
+              const showSeparatePosition =
+                Boolean(member.position.trim()) &&
+                member.position.trim().toLowerCase() !== publicRoleLabel.toLowerCase();
+
               return (
                 <div
                   key={member.userId}
@@ -710,11 +740,20 @@ export function CompanyView({
                         )}
                         <span
                           className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            ORG_ROLE_META[member.role].badgeClass
+                            isAdminMember
+                              ? PUBLIC_ADMIN_ROLE_BADGE_CLASS
+                              : ORG_ROLE_META[member.role].badgeClass
                           }`}
                         >
-                          {ORG_ROLE_META[member.role].label}
+                          {publicRoleLabel}
                         </span>
+                        {isAdminMember && isSelf && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ORG_ROLE_META.admin.badgeClass}`}
+                          >
+                            {ORG_ROLE_META.admin.label}
+                          </span>
+                        )}
                         {!member.isActive && (
                           <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-xs font-semibold text-[#C41E14] dark:text-[#FF6961]">
                             Отключён
@@ -745,7 +784,7 @@ export function CompanyView({
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
-                        {member.position && <span>{member.position}</span>}
+                        {showSeparatePosition && <span>{member.position}</span>}
                         {member.loginId && <span className="font-mono">@{member.loginId}</span>}
                         {member.email && <span className="break-all">{member.email}</span>}
                         {memberSite && (

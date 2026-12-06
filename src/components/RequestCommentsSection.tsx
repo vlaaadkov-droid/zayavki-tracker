@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, MessageSquare, RefreshCw, Send } from 'lucide-react';
-import { ORG_ROLE_META } from '../constants/organization';
+import { getPublicAdminRoleLabel, ORG_ROLE_META } from '../constants/organization';
 import {
   addRequestComment,
   fetchRequestComments,
 } from '../services/commentService';
-import type { OrgRole, RequestComment } from '../types/procurement';
+import type { OrganizationMember, OrgRole, RequestComment } from '../types/procurement';
 import { formatDateTime } from '../utils/formatters';
 
 interface RequestCommentsSectionProps {
   requestId: string;
   requestOwnerId?: string;
   currentUserId?: string | null;
+  orgMembers?: OrganizationMember[];
   isCloudAccount: boolean;
   legacyNotes: string;
   onChangeLegacyNotes: (val: string) => void;
@@ -23,8 +24,11 @@ interface RequestCommentsSectionProps {
 const INPUT_CLASS =
   'w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-[13px] text-[#1C1C1E] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] transition focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]';
 
-function getRoleLabel(role?: string): string | null {
+function getRoleLabel(role?: string, authorPosition?: string | null): string | null {
   if (!role) return null;
+  if (role === 'admin') {
+    return getPublicAdminRoleLabel(authorPosition);
+  }
   if (role in ORG_ROLE_META) {
     return ORG_ROLE_META[role as OrgRole].label;
   }
@@ -35,6 +39,7 @@ export function RequestCommentsSection({
   requestId,
   requestOwnerId,
   currentUserId,
+  orgMembers = [],
   isCloudAccount,
   legacyNotes,
   onChangeLegacyNotes,
@@ -200,7 +205,8 @@ export function RequestCommentsSection({
                 }
 
                 const isOwn = Boolean(currentUserId && entry.authorId === currentUserId);
-                const roleLabel = getRoleLabel(entry.authorRole);
+                const authorMember = orgMembers.find((m) => m.userId === entry.authorId);
+                const roleLabel = getRoleLabel(entry.authorRole, authorMember?.position);
                 return (
                   <div
                     key={entry.id}

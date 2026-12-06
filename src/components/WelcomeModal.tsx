@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Mail, ShieldCheck, X } from 'lucide-react';
-import { ORG_ROLE_META } from '../constants/organization';
+import {
+  getPublicAdminRoleLabel,
+  ORG_ROLE_META,
+  PUBLIC_ADMIN_ROLE_BADGE_CLASS,
+} from '../constants/organization';
 import type { OrgRole } from '../types/procurement';
 import { getRoleOnboardingConfig, ROLE_CHAIN_STEPS } from '../utils/roleGuides';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
@@ -12,6 +16,7 @@ interface WelcomeModalProps {
   catalogCount: number;
   userEmail?: string | null;
   orgRole?: OrgRole | null;
+  orgPosition?: string | null;
   organizationName?: string | null;
   pendingApprovalsCount?: number;
   hasYandexMailConfigured?: boolean;
@@ -26,6 +31,7 @@ export function WelcomeModal({
   catalogCount,
   userEmail,
   orgRole = null,
+  orgPosition = null,
   organizationName = null,
   pendingApprovalsCount = 0,
   hasYandexMailConfigured = false,
@@ -114,11 +120,26 @@ export function WelcomeModal({
                   </span>
                 )}
                 {roleMeta && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${roleMeta.badgeClass}`}
-                  >
-                    Ваша роль: {roleMeta.label}
-                  </span>
+                  orgRole === 'admin' ? (
+                    <>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
+                      >
+                        Ваша роль: {getPublicAdminRoleLabel(orgPosition)}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${roleMeta.badgeClass}`}
+                      >
+                        {roleMeta.label}
+                      </span>
+                    </>
+                  ) : (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${roleMeta.badgeClass}`}
+                    >
+                      Ваша роль: {roleMeta.label}
+                    </span>
+                  )
                 )}
               </div>
             )}
