@@ -139,6 +139,8 @@ export function summarizeRequestInvoices(invoices?: RequestInvoice[]): {
   };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function normalizeItem(raw: Partial<RequestItem>): RequestItem {
   const quantity = Number.isFinite(Number(raw.quantity)) ? Math.max(0, Number(raw.quantity)) : 1;
   const price = Number.isFinite(Number(raw.price)) ? Number(raw.price) : 0;
@@ -624,7 +626,13 @@ export class SupabaseAdapter implements StorageAdapter {
     const nowIso = new Date().toISOString();
     const createdAt = input.createdAt || nowIso;
     const statusUpdatedAt = input.statusUpdatedAt || createdAt;
-    const items = input.items.map(normalizeItem);
+    const items = input.items.map((raw) => {
+      const normalizedItem = normalizeItem(raw);
+      return {
+        ...normalizedItem,
+        id: UUID_RE.test(normalizedItem.id.trim()) ? normalizedItem.id.trim() : createUuid(),
+      };
+    });
     const totalAmount =
       input.totalAmount !== undefined && input.totalAmount > 0
         ? input.totalAmount
@@ -978,7 +986,20 @@ export function parseRequestsJson(jsonText: string): ProcurementRequest[] {
     throw new Error('Некорректный формат JSON-бэкапа');
   }
 
-  return list.map((item) => normalizeRequest(item as Partial<ProcurementRequest>));
+  return list.map((raw) => {
+    const req = normalizeRequest(raw as Partial<ProcurementRequest>);
+    return {
+      ...req,
+      items: req.items.map((item) => ({
+        ...item,
+        id: UUID_RE.test(item.id.trim()) ? item.id.trim() : createUuid(),
+      })),
+      invoices: (req.invoices ?? []).map((inv) => ({
+        ...inv,
+        id: UUID_RE.test(inv.id.trim()) ? inv.id.trim() : createUuid(),
+      })),
+    };
+  });
 }
 
 export function getLocalStorageRequestsCount(): number {

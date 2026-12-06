@@ -44,7 +44,10 @@ import {
 } from './services/supplierService';
 import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
 import { storageService } from './services/storageService';
-import { resolveAutoStatusAfterEmailSend } from './utils/roleGuides';
+import {
+  isRequestVisibleForOrgMember,
+  resolveAutoStatusAfterEmailSend,
+} from './utils/roleGuides';
 import type { EmailRecipient } from './utils/templates';
 import type {
   AppView,
@@ -348,16 +351,38 @@ export function App() {
     return map;
   }, [sites]);
 
-  const latestSelectedApproval = useMemo(() => {
+  const visibilityContext = useMemo(
+    () => ({
+      isInOrganization: Boolean(organization),
+      role: membership?.role ?? null,
+      currentUserId: authUser?.id ?? null,
+      memberSiteId: membership?.siteId ?? null,
+    }),
+    [authUser?.id, membership?.role, membership?.siteId, organization]
+  );
+
+  const visibleRequests = useMemo(
+    () => requests.filter((req) => isRequestVisibleForOrgMember(req, visibilityContext)),
+    [requests, visibilityContext]
+  );
+
+  const visibleSelectedRequest = useMemo(() => {
     if (!selectedRequest) return null;
+    return isRequestVisibleForOrgMember(selectedRequest, visibilityContext)
+      ? selectedRequest
+      : null;
+  }, [selectedRequest, visibilityContext]);
+
+  const latestSelectedApproval = useMemo(() => {
+    if (!visibleSelectedRequest) return null;
     return (
       outgoingApprovals.find(
         (item) =>
-          item.requestId === selectedRequest.id &&
-          (!selectedRequest.ownerId || item.ownerId === selectedRequest.ownerId)
+          item.requestId === visibleSelectedRequest.id &&
+          (!visibleSelectedRequest.ownerId || item.ownerId === visibleSelectedRequest.ownerId)
       ) ?? null
     );
-  }, [outgoingApprovals, selectedRequest]);
+  }, [outgoingApprovals, visibleSelectedRequest]);
 
   useEffect(() => {
     if (!authUser?.id || !organization?.id || !isSupabaseConfigured) {
@@ -422,7 +447,7 @@ export function App() {
         .map((item) => `${item.approval.ownerId}:${item.approval.requestId}`)
     );
     const fallbackItems: IncomingApprovalItem[] = [];
-    for (const req of requests) {
+    for (const req of visibleRequests) {
       if (req.orgId !== organization.id || req.status !== 'waiting_approval') continue;
       const ownerId = req.ownerId || authUser?.id || '';
       const key = `${ownerId}:${req.id}`;
@@ -444,7 +469,7 @@ export function App() {
       });
     }
     return [...incomingApprovals, ...fallbackItems];
-  }, [authUser?.email, authUser?.id, incomingApprovals, organization, requests]);
+  }, [authUser?.email, authUser?.id, incomingApprovals, organization, visibleRequests]);
 
   const effectivePendingApprovals = useMemo(
     () => mergedApprovals.filter((item) => item.approval.status === 'pending'),
@@ -619,18 +644,18 @@ export function App() {
   );
 
   const activeCount = useMemo(
-    () => requests.filter((r) => ACTIVE_STATUSES.includes(r.status)).length,
-    [requests]
+    () => visibleRequests.filter((r) => ACTIVE_STATUSES.includes(r.status)).length,
+    [visibleRequests]
   );
 
   const archiveCount = useMemo(
-    () => requests.filter((r) => ARCHIVE_STATUSES.includes(r.status)).length,
-    [requests]
+    () => visibleRequests.filter((r) => ARCHIVE_STATUSES.includes(r.status)).length,
+    [visibleRequests]
   );
 
   const filteredMatches = useMemo(() => {
     const trimmed = searchQuery.trim();
-    const matches = searchRequests(requests, trimmed);
+    const matches = searchRequests(visibleRequests, trimmed);
     const nowMs = Date.now();
 
     const filtered = trimmed
@@ -692,11 +717,11 @@ export function App() {
     authUser?.id,
     buyerFilter,
     dashboardFilter,
-    requests,
     searchQuery,
     siteFilter,
     statusFilter,
     urgencyFilter,
+    visibleRequests,
     workspacePrefs,
   ]);
 
@@ -967,7 +992,7 @@ export function App() {
               {organization && (
                 <RoleActionBanner
                   role={membership?.role ?? null}
-                  requests={requests}
+                  requests={visibleRequests}
                   currentUserId={authUser?.id ?? null}
                   pendingApprovalsCount={effectivePendingApprovalsCount}
                   pendingApprovalsAmount={effectivePendingApprovalsAmount}
@@ -991,7 +1016,7 @@ export function App() {
               )}
 
               <DashboardCards
-                requests={requests}
+                requests={visibleRequests}
                 activeFilter={dashboardFilter}
                 isInOrganization={Boolean(organization)}
                 onSelectFilter={(filter) => {
@@ -1023,7 +1048,7 @@ export function App() {
                 onTabChange={setActiveTab}
                 activeCount={activeCount}
                 archiveCount={archiveCount}
-                allCount={requests.length}
+                allCount={visibleRequests.length}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 statusFilter={statusFilter}
@@ -1042,7 +1067,7 @@ export function App() {
                 isInOrganization={Boolean(organization)}
               />
 
-              {isLoadingRequests && requests.length === 0 ? (
+              {isLoadingRequests && visibleRequests.length === 0 ? (
                 <div className="ios-card flex items-center justify-center gap-3 rounded-2xl p-10 text-sm text-[#475569] dark:text-[#CBD5E1]">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#0062CC] border-t-transparent dark:border-[#0A84FF]" />
                   <span>Загружаем заявки…</span>
@@ -1052,17 +1077,17 @@ export function App() {
                   <Database className="h-9 w-9 text-[#475569] dark:text-[#CBD5E1]" />
                   <div className="space-y-1">
                     <div className="text-[15px] font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      {requests.length === 0
+                      {visibleRequests.length === 0
                         ? 'Пока нет ни одной заявки'
                         : 'По текущим фильтрам заявки не найдены'}
                     </div>
                     <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-                      {requests.length === 0
+                      {visibleRequests.length === 0
                         ? 'Перетащите Excel-файл заявки выше, создайте новую вручную или загрузите 4 демо-заявки для проверки.'
                         : 'Попробуйте сбросить поиск или фильтр статуса.'}
                     </p>
                   </div>
-                  {requests.length === 0 ? (
+                  {visibleRequests.length === 0 ? (
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <button
                         type="button"
@@ -1214,8 +1239,8 @@ export function App() {
           ) : (
             <CatalogView
               items={catalogItems}
-              requestsCount={requests.length}
-              onSyncFromRequests={() => handleSyncCatalogFromRequests(requests)}
+              requestsCount={visibleRequests.length}
+              onSyncFromRequests={() => handleSyncCatalogFromRequests(visibleRequests)}
               onAutoCategorize={handleAutoCategorizeCatalog}
               onMergeDuplicates={handleMergeCatalogDuplicates}
               onUpdateCatalogItem={handleUpdateCatalogItem}
@@ -1227,13 +1252,13 @@ export function App() {
         </main>
 
         <RequestDetailDrawer
-          request={selectedRequest}
+          request={visibleSelectedRequest}
           isParsingInvoice={isParsingInvoice}
           showApprovalPrompt={
-            selectedRequest !== null && invoicePromptRequestId === selectedRequest.id
+            visibleSelectedRequest !== null && invoicePromptRequestId === visibleSelectedRequest.id
           }
           invoiceParseWarning={
-            selectedRequest && invoiceParseWarning?.requestId === selectedRequest.id
+            visibleSelectedRequest && invoiceParseWarning?.requestId === visibleSelectedRequest.id
               ? invoiceParseWarning.text
               : null
           }
@@ -1380,7 +1405,7 @@ export function App() {
           initialTab={settingsTab}
           onClose={() => setIsSettingsOpen(false)}
           storageMode={storageService.mode}
-          requestsCount={requests.length}
+          requestsCount={visibleRequests.length}
           localBackupCount={localBackupCount}
           userEmail={authUser?.email ?? null}
           userLoginId={userLoginId}
@@ -1412,7 +1437,7 @@ export function App() {
           }}
           onCopyText={(text, label) => void handleCopyText(text, label)}
           onCloudSettingsChange={handleCloudSettingsChange}
-          onExportJson={handleExportJson}
+          onExportJson={() => handleExportJson(visibleRequests)}
           onImportJson={handleImportJson}
           onMigrateLocalToSupabase={handleMigrateLocalToSupabase}
           onLoadDemoData={handleLoadDemoData}

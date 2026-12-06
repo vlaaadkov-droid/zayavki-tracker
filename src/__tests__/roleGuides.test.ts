@@ -17,6 +17,7 @@ import {
   getBuyerAssignmentPermissions,
   getNextActionForRequest,
   getRoleOnboardingConfig,
+  isRequestVisibleForOrgMember,
   resolveAutoStatusAfterEmailSend,
 } from '../utils/roleGuides';
 import { EMAIL_TEMPLATES } from '../utils/templates';
@@ -497,5 +498,148 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
     expect(
       canManageRequestInvoices({ isInOrganization: true, role: 'buyer' })
     ).toBe(true);
+  });
+});
+
+describe('isRequestVisibleForOrgMember', () => {
+  const allStatuses: RequestStatus[] = [
+    'draft',
+    'waiting_invoice',
+    'waiting_approval',
+    'in_delivery',
+    'partial',
+    'completed',
+    'rejected',
+  ];
+
+  it('always shows all requests outside organization mode or before role loads', () => {
+    for (const status of allStatuses) {
+      const req = makeRequest({ status, ownerId: 'other-user', siteId: 'site-2' });
+      expect(
+        isRequestVisibleForOrgMember(req, {
+          isInOrganization: false,
+          role: null,
+          currentUserId: 'viewer-1',
+        })
+      ).toBe(true);
+      expect(
+        isRequestVisibleForOrgMember(req, {
+          isInOrganization: true,
+          role: null,
+          currentUserId: 'viewer-1',
+        })
+      ).toBe(true);
+    }
+  });
+
+  it('always shows own requests at every stage for any role', () => {
+    const roles = ['initiator', 'buyer', 'director', 'admin'] as const;
+    for (const role of roles) {
+      for (const status of allStatuses) {
+        const ownReq = makeRequest({
+          status,
+          ownerId: 'user-self',
+          siteId: 'site-other',
+        });
+        expect(
+          isRequestVisibleForOrgMember(ownReq, {
+            isInOrganization: true,
+            role,
+            currentUserId: 'user-self',
+            memberSiteId: 'site-1',
+          })
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('hides someone else draft from buyer, director, initiator, and other admin', () => {
+    const colleagueDraft = makeRequest({
+      status: 'draft',
+      ownerId: 'user-engineer',
+      siteId: 'site-1',
+    });
+    const roles = ['buyer', 'director', 'initiator', 'admin'] as const;
+    for (const role of roles) {
+      expect(
+        isRequestVisibleForOrgMember(colleagueDraft, {
+          isInOrganization: true,
+          role,
+          currentUserId: `viewer-${role}`,
+          memberSiteId: 'site-1',
+        })
+      ).toBe(false);
+    }
+  });
+
+  it('shows waiting_invoice to buyer and admin, hides from director, and scopes initiator by site', () => {
+    const sentToSupply = makeRequest({
+      status: 'waiting_invoice',
+      ownerId: 'user-engineer',
+      siteId: 'site-1',
+    });
+    expect(
+      isRequestVisibleForOrgMember(sentToSupply, {
+        isInOrganization: true,
+        role: 'buyer',
+        currentUserId: 'user-buyer',
+      })
+    ).toBe(true);
+    expect(
+      isRequestVisibleForOrgMember(sentToSupply, {
+        isInOrganization: true,
+        role: 'admin',
+        currentUserId: 'user-admin',
+      })
+    ).toBe(true);
+    expect(
+      isRequestVisibleForOrgMember(sentToSupply, {
+        isInOrganization: true,
+        role: 'director',
+        currentUserId: 'user-director',
+      })
+    ).toBe(false);
+    expect(
+      isRequestVisibleForOrgMember(sentToSupply, {
+        isInOrganization: true,
+        role: 'initiator',
+        currentUserId: 'user-colleague',
+        memberSiteId: 'site-1',
+      })
+    ).toBe(true);
+    expect(
+      isRequestVisibleForOrgMember(sentToSupply, {
+        isInOrganization: true,
+        role: 'initiator',
+        currentUserId: 'user-colleague-other-site',
+        memberSiteId: 'site-2',
+      })
+    ).toBe(false);
+  });
+
+  it('shows waiting_approval and downstream stages to director, buyer, and admin', () => {
+    const downstreamStatuses: RequestStatus[] = [
+      'waiting_approval',
+      'in_delivery',
+      'partial',
+      'completed',
+      'rejected',
+    ];
+    for (const status of downstreamStatuses) {
+      const req = makeRequest({
+        status,
+        ownerId: 'user-engineer',
+        siteId: 'site-1',
+      });
+      for (const role of ['director', 'buyer', 'admin'] as const) {
+        expect(
+          isRequestVisibleForOrgMember(req, {
+            isInOrganization: true,
+            role,
+            currentUserId: `viewer-${role}`,
+          })
+        ).toBe(true);
+      }
+    }
   });
 });

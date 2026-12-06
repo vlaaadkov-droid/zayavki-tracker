@@ -287,7 +287,7 @@ export function useRequests({
           setInvoicePromptRequestId(request.id);
         }
 
-        if (request.orgId) {
+        if (request.orgId && request.status !== 'draft') {
           const ownerId = request.ownerId ?? (await getCurrentUserId()) ?? '';
           const invParts: string[] = [];
           if (nextInvoice.number) invParts.push(`№ ${nextInvoice.number}`);
@@ -582,7 +582,7 @@ export function useRequests({
         setPendingExcelImport(null);
         onAfterExcelImport?.();
 
-        if (finalCreated.orgId && finalCreated.ownerId) {
+        if (finalCreated.orgId && finalCreated.ownerId && finalCreated.status !== 'draft') {
           const details = `${finalCreated.items.length} поз. · ${formatCurrency(finalCreated.totalAmount)}`;
           void notifyOrgRequestEvent(
             finalCreated.ownerId,
@@ -797,17 +797,20 @@ export function useRequests({
     [onShowToast]
   );
 
-  const handleExportJson = useCallback(() => {
-    const json = exportRequestsJson(requests);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `procurement-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onShowToast('JSON-бэкап скачан');
-  }, [onShowToast, requests]);
+  const handleExportJson = useCallback(
+    (sourceRequests?: ProcurementRequest[]) => {
+      const json = exportRequestsJson(sourceRequests ?? requests);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `procurement-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      onShowToast('JSON-бэкап скачан');
+    },
+    [onShowToast, requests]
+  );
 
   const handleImportJson = useCallback(
     async (file: File) => {
@@ -815,7 +818,11 @@ export function useRequests({
         const text = await file.text();
         const imported = parseRequestsJson(text);
         for (const req of imported) {
-          await storageService.create(req);
+          await storageService.create({
+            ...req,
+            orgId: undefined,
+            siteId: undefined,
+          });
         }
         await onReloadAll();
         onShowToast(`Импортировано заявок из JSON: ${imported.length}`);

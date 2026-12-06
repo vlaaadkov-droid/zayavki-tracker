@@ -18,6 +18,7 @@ import {
   MAX_EMAIL_ATTACHMENTS_BYTES,
   sendYandexSmtpEmail,
 } from '../services/mailService';
+import { parseRequestsJson } from '../services/storageService';
 
 function decodeBase64Utf8(b64: string): string {
   const binary = atob(b64);
@@ -120,5 +121,34 @@ describe('Security & parser hardening audit fixes (client services)', () => {
     ).rejects.toThrow(/2,4 МБ/);
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('replaces non-UUID item ids with valid UUIDs during JSON backup import', () => {
+    const parsed = parseRequestsJson(
+      JSON.stringify({
+        version: 2,
+        requests: [
+          {
+            id: 'DEMO-1',
+            title: 'Импорт с не-UUID id',
+            status: 'draft',
+            items: [
+              { id: 'demo-item-101', name: 'Датчик', quantity: 2, price: 500 },
+              {
+                id: '11111111-1111-4111-8111-000000000101',
+                name: 'Кабель',
+                quantity: 1,
+                price: 1000,
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    expect(parsed[0].items[0].id).not.toBe('demo-item-101');
+    expect(parsed[0].items[0].id).toMatch(uuidRe);
+    expect(parsed[0].items[1].id).toBe('11111111-1111-4111-8111-000000000101');
   });
 });

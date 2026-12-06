@@ -70,6 +70,46 @@ export function canQuickAttachInvoiceInList(params: {
   return false;
 }
 
+export interface RequestVisibilityContext {
+  isInOrganization: boolean;
+  role: OrgRole | null;
+  currentUserId: string | null;
+  memberSiteId?: string | null;
+}
+
+export function isRequestVisibleForOrgMember(
+  request: Pick<ProcurementRequest, 'status' | 'ownerId' | 'siteId' | 'orgId'>,
+  ctx: RequestVisibilityContext
+): boolean {
+  if (!ctx.isInOrganization || !ctx.role) {
+    return true;
+  }
+
+  const isOwner = Boolean(
+    ctx.currentUserId && request.ownerId && request.ownerId === ctx.currentUserId
+  );
+  if (isOwner) {
+    return true;
+  }
+
+  if (request.status === 'draft') {
+    return false;
+  }
+
+  if (ctx.role === 'director' && request.status === 'waiting_invoice') {
+    return false;
+  }
+
+  if (ctx.role === 'initiator') {
+    if (ctx.memberSiteId && request.siteId && request.siteId !== ctx.memberSiteId) {
+      return false;
+    }
+    return true;
+  }
+
+  return true;
+}
+
 export function canManageRequestInvoices(params: {
   isInOrganization: boolean;
   role: OrgRole | null;
