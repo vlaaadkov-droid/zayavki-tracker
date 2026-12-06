@@ -30,6 +30,10 @@ function getStorage(): Storage | null {
   }
 }
 
+export function normalizeYandexAppPassword(raw: string): string {
+  return raw.replace(/\s+/g, '');
+}
+
 export function getYandexMailConfig(): YandexMailConfig {
   const storage = getStorage();
   try {
@@ -38,7 +42,7 @@ export function getYandexMailConfig(): YandexMailConfig {
       .replace(/\/$/, '');
     return {
       address: (storage?.getItem(YANDEX_MAIL_ADDRESS_KEY) ?? '').trim().toLowerCase(),
-      appPassword: (storage?.getItem(YANDEX_MAIL_PASSWORD_KEY) ?? '').trim(),
+      appPassword: normalizeYandexAppPassword(storage?.getItem(YANDEX_MAIL_PASSWORD_KEY) ?? ''),
       functionUrl: storedUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL,
     };
   } catch {
@@ -60,7 +64,7 @@ export function saveYandexMailConfig(config: Partial<YandexMailConfig>): void {
       else storage.removeItem(YANDEX_MAIL_ADDRESS_KEY);
     }
     if (config.appPassword !== undefined) {
-      const clean = config.appPassword.trim();
+      const clean = normalizeYandexAppPassword(config.appPassword);
       if (clean) storage.setItem(YANDEX_MAIL_PASSWORD_KEY, clean);
       else storage.removeItem(YANDEX_MAIL_PASSWORD_KEY);
     }
@@ -286,7 +290,7 @@ export function hasYandexMailAutoConfig(config: YandexMailConfig = getYandexMail
   return Boolean(
     config.address.trim() &&
       config.address.includes('@') &&
-      config.appPassword.trim() &&
+      normalizeYandexAppPassword(config.appPassword) &&
       config.functionUrl.trim()
   );
 }
@@ -327,13 +331,14 @@ export interface EmailAttachmentPayload {
 export async function testYandexMailConnection(
   config: YandexMailConfig = getYandexMailConfig()
 ): Promise<string> {
+  const normalizedPassword = normalizeYandexAppPassword(config.appPassword);
   if (!config.functionUrl.trim()) {
     throw new Error('Укажите URL функции Yandex Cloud (инструкция доступна по кнопке выше)');
   }
   if (!config.address.trim() || !config.address.includes('@')) {
     throw new Error('Укажите корректный адрес Яндекс.Почты');
   }
-  if (!config.appPassword.trim()) {
+  if (!normalizedPassword) {
     throw new Error('Укажите пароль приложения Яндекс.Почты');
   }
 
@@ -347,7 +352,7 @@ export async function testYandexMailConnection(
     body: JSON.stringify({
       action: 'test',
       fromEmail: config.address.trim().toLowerCase(),
-      appPassword: config.appPassword.trim(),
+      appPassword: normalizedPassword,
     }),
   });
 
@@ -391,7 +396,7 @@ export async function sendYandexSmtpEmail(params: {
     body: JSON.stringify({
       action: 'send',
       fromEmail: cfg.address.trim().toLowerCase(),
-      appPassword: cfg.appPassword.trim(),
+      appPassword: normalizeYandexAppPassword(cfg.appPassword),
       senderName: params.senderName?.trim() || '',
       to: params.to,
       cc: params.cc ?? [],

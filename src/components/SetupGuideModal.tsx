@@ -1,13 +1,19 @@
 import {
   AlertTriangle,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   KeyRound,
   Mail,
+  RotateCcw,
   Sparkles,
   X,
+  ZoomIn,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export type SetupGuideMode = 'alice' | 'yandex_mail';
 
@@ -17,15 +23,46 @@ interface SetupGuideModalProps {
   onClose: () => void;
 }
 
-interface GuideStep {
+export interface GuideStep {
   title: string;
   body: string;
   tip?: string;
   linkLabel?: string;
   linkUrl?: string;
+  imageSrc?: string;
+  imageAlt?: string;
+  imageCaption?: string;
 }
 
-const ALICE_STEPS: GuideStep[] = [
+const GUIDE_PROGRESS_STORAGE_KEY = 'procurement_ymail_guide_done_v1';
+
+function readSavedDoneSteps(): number[] {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return [];
+    const raw = window.sessionStorage.getItem(GUIDE_PROGRESS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((n): n is number => typeof n === 'number' && Number.isInteger(n));
+  } catch {
+    return [];
+  }
+}
+
+function saveDoneSteps(indices: number[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (indices.length === 0) {
+      window.sessionStorage.removeItem(GUIDE_PROGRESS_STORAGE_KEY);
+    } else {
+      window.sessionStorage.setItem(GUIDE_PROGRESS_STORAGE_KEY, JSON.stringify(indices));
+    }
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
+export const ALICE_STEPS: GuideStep[] = [
   {
     title: 'Войдите в консоль Yandex Cloud',
     body: 'Откройте console.yandex.cloud под своим Яндекс-аккаунтом. Если вы заходите впервые, сервис предложит создать облако, каталог (по умолчанию «default») и привязать платёжный аккаунт (обычно выдаётся стартовый грант — с него списываются копейки только за ваши личные запросы).',
@@ -53,172 +90,425 @@ const ALICE_STEPS: GuideStep[] = [
   },
 ];
 
-const YANDEX_MAIL_STEPS: GuideStep[] = [
+export const YANDEX_MAIL_STEPS: GuideStep[] = [
   {
-    title: 'Включите почтовые программы в самой Яндекс.Почте',
-    body: 'Откройте Яндекс.Почту на компьютере → нажмите значок шестерёнки (Настройки) → «Все настройки» → раздел «Почтовые программы». Поставьте галочку «С сервера imap.yandex.ru по протоколу IMAP» и нажмите «Сохранить изменения».',
-    tip: 'Даже для отправки писем по SMTP Яндекс требует включить этот переключатель один раз.',
+    title: 'Откройте настройки Яндекс.Почты',
+    body: 'Откройте Яндекс.Почту на компьютере (Яндекс 360) → нажмите значок шестерёнки в самом низу левой панели → в открывшемся окне нажмите справа сверху «Все настройки →».',
     linkLabel: 'Настройки Яндекс.Почты',
     linkUrl: 'https://mail.yandex.ru/#setup/client',
+    imageSrc: './guides/yandex-mail/step-1-yandex-settings.png',
+    imageAlt: 'Шаг 1: шестерёнка настроек слева внизу и кнопка «Все настройки» в Яндекс 360',
+    imageCaption: 'Шестерёнка ⚙ слева внизу → «Все настройки →»',
   },
   {
-    title: 'Создайте 16-значный Пароль приложения (не основной пароль!)',
-    body: 'Перейдите в Яндекс ID → раздел «Безопасность» → «Пароли приложений». Выберите тип «Почта», введите название «Заявки_Статус» и нажмите «Создать». Скопируйте выданный одноразовый код из 16 букв/цифр.',
-    tip: 'Основной пароль от Яндекса не сработает — нужен именно пароль приложения для Почты.',
-    linkLabel: 'Создать пароль приложения',
+    title: 'Перейдите в раздел «Почтовые программы»',
+    body: 'На странице «Все настройки» выберите плитку или пункт левого меню «Почтовые программы» (с пометкой «Доступ к ящику с помощью почтовых программ по протоколу IMAP»).',
+    imageSrc: './guides/yandex-mail/step-2-yandex-all-settings.png',
+    imageAlt: 'Шаг 2: раздел «Почтовые программы» в разделе «Все настройки» Яндекс.Почты',
+    imageCaption: 'Раздел «Почтовые программы» в меню «Все настройки»',
+  },
+  {
+    title: 'Включите протокол IMAP и откройте «Пароли приложений»',
+    body: 'Поставьте галочку «С сервера imap.yandex.ru по протоколу IMAP» и убедитесь, что отмечено «Пароли приложений и OAuth-токены» (галочка сохраняется сама сразу после клика). Затем нажмите синюю ссылку «Пароли приложений».',
+    tip: 'Даже для отправки писем из нашего приложения Яндекс требует, чтобы переключатель IMAP был включён.',
+    linkLabel: 'Открыть раздел IMAP сразу',
+    linkUrl: 'https://mail.yandex.ru/#setup/client',
+    imageSrc: './guides/yandex-mail/step-3-yandex-imap.png',
+    imageAlt: 'Шаг 3: галочка IMAP и синяя ссылка «Пароли приложений» в Яндекс.Почте',
+    imageCaption: 'Галочка IMAP + синяя ссылка «Пароли приложений»',
+  },
+  {
+    title: 'Откройте «Безопасность → Пароли приложений» в Яндекс ID',
+    body: 'Если вы открывали ссылку из шага 3 — сразу попадёте в нужный раздел. Если открыли id.yandex.ru самостоятельно, выберите слева «Безопасность», пролистайте страницу вниз до блока «Доступ к вашим данным» и нажмите «Пароли приложений».',
+    linkLabel: 'Открыть Пароли приложений',
     linkUrl: 'https://id.yandex.ru/security/app-passwords',
+    imageSrc: './guides/yandex-mail/step-4-yandex-id-security.png',
+    imageAlt: 'Шаг 4: раздел «Безопасность» и ссылка «Пароли приложений» в Яндекс ID',
+    imageCaption: 'Яндекс ID → «Безопасность» → «Пароли приложений»',
   },
   {
-    title: 'URL функции Yandex Cloud уже подключён автоматически',
-    body: 'Сервер отправки (бесплатная функция send-yandex-mail в Yandex Cloud на 1 млн вызовов/мес) уже развёрнут и подставляется автоматически для всей компании — вручную искать или менять ссылку не требуется.',
-    tip: 'Даже без пароля приложения вы можете отправлять письма через кнопку «Открыть в Яндекс.Почте» — откроется черновик с заполненными Кому, Копией и текстом.',
+    title: 'Выберите «Почта (IMAP, POP3, SMTP) +»',
+    body: 'В разделе «Создать пароль приложения» найдите первую строку «Почта (IMAP, POP3, SMTP)» и нажмите значок «+» справа от неё.',
+    imageSrc: './guides/yandex-mail/step-5-yandex-id-mail-plus.png',
+    imageAlt: 'Шаг 5: выбор строки «Почта (IMAP, POP3, SMTP) +» в Яндекс ID',
+    imageCaption: 'Выбор «Почта (IMAP, POP3, SMTP) +» в Яндекс ID',
   },
   {
-    title: 'Сохраните и проверьте подключение',
-    body: 'Введите свой полный адрес (например name@yandex.ru) и 16-значный пароль приложения, затем нажмите «Сохранить» → «Проверить подключение».',
+    title: 'Придумайте имя и скопируйте одноразовый 16-значный код',
+    body: 'В окне «1 из 2» введите любое понятное название (например, «Трекер заявок») и нажмите «Далее». В окне «2 из 2» нажмите значок копирования справа от 16-значного кода.',
+    tip: 'Пароль показывается только один раз! Не нажимайте «Закрыть», пока не вставите скопированный код на следующем шаге. Обычный пароль от Яндекса здесь не подойдёт.',
+    imageSrc: './guides/yandex-mail/step-6-yandex-id-modal.png',
+    imageAlt: 'Шаг 6: окна создания и копирования 16-значного пароля приложения в Яндекс ID',
+    imageCaption: 'Окно «1 из 2» (название) → окно «2 из 2» (копирование пароля)',
+  },
+  {
+    title: 'Вставьте адрес и пароль в «Настройки → Почта» и проверьте',
+    body: 'Вернитесь в это окно настроек: введите свой полный адрес почты и вставьте скопированный 16-значный код в поле пароля. Нажмите «Сохранить», затем «Проверить подключение».',
+    tip: 'Сервер отправки Yandex Cloud уже подключён автоматически — вручную искать ссылки не нужно. Если код скопировался с пробелами, сайт удалит лишние пробелы сам.',
+    imageSrc: './guides/yandex-mail/step-7-app-settings.png',
+    imageAlt: 'Шаг 7: заполнение полей адреса и пароля в окне «Настройки → Почта» приложения',
+    imageCaption: 'Поля «Адрес» и «Пароль приложения» + кнопки «Сохранить» и «Проверить подключение»',
   },
 ];
 
 export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps) {
-  if (!isOpen) return null;
-
   const isAlice = mode === 'alice';
   const steps = isAlice ? ALICE_STEPS : YANDEX_MAIL_STEPS;
 
+  const [doneSteps, setDoneSteps] = useState<number[]>(() => readSavedDoneSteps());
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setLightboxIndex(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => {
+          if (prev === null) return null;
+          return prev + 1 < steps.length ? prev + 1 : prev;
+        });
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) => {
+          if (prev === null) return null;
+          return prev > 0 ? prev - 1 : prev;
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, steps.length]);
+
+  if (!isOpen) return null;
+
+  const doneCount = isAlice ? 0 : doneSteps.filter((idx) => idx >= 0 && idx < steps.length).length;
+  const progressPercent = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
+
+  const toggleStepDone = (index: number) => {
+    setDoneSteps((prev) => {
+      const next = prev.includes(index)
+        ? prev.filter((item) => item !== index)
+        : [...prev, index].sort((a, b) => a - b);
+      saveDoneSteps(next);
+      return next;
+    });
+  };
+
+  const resetDoneSteps = () => {
+    setDoneSteps([]);
+    saveDoneSteps([]);
+  };
+
+  const activeLightboxStep = lightboxIndex !== null ? steps[lightboxIndex] : undefined;
+
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
-    >
-      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {isAlice ? (
-              <Sparkles className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-            ) : (
-              <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-            )}
-            <h2 className="min-w-0 text-[13px] font-semibold leading-snug text-[#0F172A] sm:text-sm dark:text-[#F5F5F7]">
-              {isAlice
-                ? 'Пошаговая инструкция: как подключить Алису AI'
-                : 'Пошаговая инструкция: подключение Яндекс.Почты'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть инструкцию"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[13px] sm:p-5">
-          <div className="rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.06] px-4 py-3 text-[#0F172A] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/[0.12] dark:text-[#F5F5F7]">
-            <div className="flex items-start gap-2 font-semibold">
-              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-              <span>
+    <>
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
+      >
+        <div
+          className={`ios-sheet flex max-h-full sm:max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
+            isAlice ? 'max-w-2xl' : 'max-w-3xl'
+          }`}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {isAlice ? (
+                <Sparkles className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+              ) : (
+                <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+              )}
+              <h2 className="min-w-0 text-[13px] font-semibold leading-snug text-[#0F172A] sm:text-sm dark:text-[#F5F5F7]">
                 {isAlice
-                  ? 'Подключение занимает 3–5 минут и делается один раз для вашего аккаунта.'
-                  : 'Отправка идёт строго с вашего ящика @yandex.ru — письма не попадают в спам и видны коллегам.'}
-              </span>
+                  ? 'Пошаговая инструкция: как подключить Алису AI'
+                  : 'Пошаговая инструкция: подключение Яндекс.Почты'}
+              </h2>
             </div>
-            <p className="mt-1 text-[13px] leading-relaxed text-[#475569] dark:text-[#D1D1D6]">
-              {isAlice
-                ? 'Ключи сохраняются в защищённой облачной строке вашего профиля (никто из коллег не имеет к ним доступа и не тратит ваш баланс).'
-                : 'Пароль приложения можно в любой момент отозвать в личном кабинете Яндекса. Для каждого сотрудника настройки почты свои.'}
-            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Закрыть инструкцию"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-[#0F172A] hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="space-y-2.5">
-            {steps.map((step, index) => (
-              <div
-                key={step.title}
-                className="ios-card rounded-2xl p-3.5 space-y-2"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0062CC] text-xs font-bold text-white dark:bg-[#0A84FF]">
-                    {index + 1}
-                  </span>
-                  <h3 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-[#0F172A] dark:text-[#F5F5F7]">
-                    {step.title}
-                  </h3>
-                </div>
-
-                <p className="text-[13px] leading-relaxed text-[#334155] sm:pl-8 dark:text-[#E5E5EA]">
-                  {step.body}
-                </p>
-
-                {step.linkUrl && step.linkLabel && (
-                  <div className="pt-0.5 sm:pl-8">
-                    <a
-                      href={step.linkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ios-pill-btn inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
-                    >
-                      <span className="truncate">{step.linkLabel}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
-                  </div>
-                )}
-
-                {step.tip && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-[13px] leading-relaxed text-[#8C5200] sm:ml-8 dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{step.tip}</span>
-                  </div>
-                )}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[13px] sm:p-5">
+            <div className="rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.06] px-4 py-3 text-[#0F172A] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/[0.12] dark:text-[#F5F5F7]">
+              <div className="flex items-start gap-2 font-semibold">
+                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+                <span>
+                  {isAlice
+                    ? 'Подключение занимает 3–5 минут и делается один раз для вашего аккаунта.'
+                    : 'Отправка идёт строго с вашего рабочего ящика на Яндексе — письма не теряются и видны коллегам.'}
+                </span>
               </div>
-            ))}
-          </div>
-
-          <div className="rounded-2xl border border-[#34C759]/25 bg-[#34C759]/[0.08] px-4 py-3 dark:border-[#30D158]/30 dark:bg-[#30D158]/[0.1]">
-            <div className="flex items-start gap-2 font-semibold text-[#1B7A34] dark:text-[#30D158]">
-              {isAlice ? (
-                <KeyRound className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              )}
-              <span>Частые ошибки, если что-то не сработало с первого раза:</span>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#475569] dark:text-[#D1D1D6]">
+                {isAlice
+                  ? 'Ключи сохраняются в защищённой облачной строке вашего профиля (никто из коллег не имеет к ним доступа и не тратит ваш баланс).'
+                  : 'Нажимайте на мини-карточки, чтобы приблизить их на весь экран. Нажимайте на номер шага, чтобы отмечать выполненные этапы.'}
+              </p>
             </div>
-            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-[#334155] dark:text-[#E5E5EA]">
-              {isAlice ? (
-                <>
-                  <li>
-                    <strong>Ошибка 401:</strong> вставлен «Идентификатор ключа (aje...)» вместо «Секретного ключа (AQVN...)» или лишний пробел в начале/конце.
-                  </li>
-                  <li>
-                    <strong>Ошибка 403:</strong> у сервисного аккаунта не выбрана роль <code className="font-mono">ai.languageModels.user</code> либо ещё не привязан платёжный аккаунт в Yandex Cloud.
-                  </li>
-                </>
-              ) : (
-                <>
-                  <li>
-                    <strong>Не пускает с паролем:</strong> используется основной пароль от Яндекса вместо пароля приложения или не поставлена галочка IMAP в настройках Яндекс.Почты.
-                  </li>
-                  <li>
-                    <strong>Нет ссылки на Cloud Function:</strong> используйте кнопку «Открыть в Яндекс.Почте» — черновик откроется сразу без серверной функции.
-                  </li>
-                </>
-              )}
-            </ul>
-          </div>
-        </div>
 
-        <div className="safe-bottom flex shrink-0 justify-end border-t border-slate-900/[0.1] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
-          <button
-            type="button"
-            onClick={onClose}
-            className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-5 text-xs font-medium sm:w-auto"
-          >
-            Понятно, вернуться в настройки
-          </button>
+            {!isAlice && (
+              <div className="ios-card rounded-2xl px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                    Выполнено {doneCount} из {steps.length}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {doneCount === steps.length && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Все шаги пройдены
+                      </span>
+                    )}
+                    {doneCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetDoneSteps}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] px-2.5 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-slate-100 dark:border-white/[0.14] dark:text-[#D1D1D6] dark:hover:bg-white/[0.1]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Сбросить
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/[0.08] dark:bg-white/[0.12]">
+                  <div
+                    className="h-full rounded-full bg-[#34C759] transition-all duration-300 dark:bg-[#30D158]"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {steps.map((step, index) => {
+                const isDone = !isAlice && doneSteps.includes(index);
+                return (
+                  <div key={step.title} className="ios-card rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      {!isAlice ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleStepDone(index)}
+                          aria-pressed={isDone}
+                          aria-label={`Отметить шаг ${index + 1} как выполненный`}
+                          title={isDone ? 'Снять отметку' : 'Отметить выполненным'}
+                          className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+                            isDone
+                              ? 'bg-[#34C759] text-white dark:bg-[#30D158]'
+                              : 'bg-[#0062CC] text-white hover:bg-[#0052AC] dark:bg-[#0A84FF] dark:hover:bg-[#389BFF]'
+                          }`}
+                        >
+                          {isDone ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                        </button>
+                      ) : (
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0062CC] text-xs font-bold text-white dark:bg-[#0A84FF]">
+                          {index + 1}
+                        </span>
+                      )}
+                      <h3 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-[#0F172A] dark:text-[#F5F5F7]">
+                        {step.title}
+                      </h3>
+                    </div>
+
+                    <p className="text-[13px] leading-relaxed text-[#334155] sm:pl-8 dark:text-[#E5E5EA]">
+                      {step.body}
+                    </p>
+
+                    {step.imageSrc && (
+                      <div className="sm:pl-8">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxIndex(index)}
+                          aria-label={`Увеличить карточку: шаг ${index + 1}`}
+                          className="group block w-full max-w-xl overflow-hidden rounded-2xl border border-slate-900/[0.12] bg-slate-900/[0.03] text-left transition hover:border-[#0062CC]/45 hover:shadow-md dark:border-white/[0.14] dark:bg-white/[0.04] dark:hover:border-[#64D2FF]/50"
+                        >
+                          <div className="relative overflow-hidden">
+                            <img
+                              src={step.imageSrc}
+                              alt={step.imageAlt ?? step.title}
+                              loading="lazy"
+                              decoding="async"
+                              className="aspect-[12/7] w-full object-cover transition duration-200 group-hover:scale-[1.01]"
+                            />
+                            <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                              <ZoomIn className="h-3.5 w-3.5" />
+                              Увеличить
+                            </span>
+                          </div>
+                          {step.imageCaption && (
+                            <div className="border-t border-slate-900/[0.08] px-3 py-2 text-xs font-medium text-[#475569] dark:border-white/[0.1] dark:text-[#D1D1D6]">
+                              {step.imageCaption}
+                            </div>
+                          )}
+                        </button>
+                      </div>
+                    )}
+
+                    {step.linkUrl && step.linkLabel && (
+                      <div className="pt-0.5 sm:pl-8">
+                        <a
+                          href={step.linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ios-pill-btn inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-1.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                        >
+                          <span className="truncate">{step.linkLabel}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      </div>
+                    )}
+
+                    {step.tip && (
+                      <div className="flex items-start gap-2 rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-[13px] leading-relaxed text-[#8C5200] sm:ml-8 dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{step.tip}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="rounded-2xl border border-[#34C759]/25 bg-[#34C759]/[0.08] px-4 py-3 dark:border-[#30D158]/30 dark:bg-[#30D158]/[0.1]">
+              <div className="flex items-start gap-2 font-semibold text-[#1B7A34] dark:text-[#30D158]">
+                {isAlice ? (
+                  <KeyRound className="mt-0.5 h-4 w-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                )}
+                <span>Частые ошибки, если что-то не сработало с первого раза:</span>
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-[#334155] dark:text-[#E5E5EA]">
+                {isAlice ? (
+                  <>
+                    <li>
+                      <strong>Ошибка 401:</strong> вставлен «Идентификатор ключа (aje...)» вместо «Секретного ключа (AQVN...)» или лишний пробел в начале/конце.
+                    </li>
+                    <li>
+                      <strong>Ошибка 403:</strong> у сервисного аккаунта не выбрана роль{' '}
+                      <code className="font-mono">ai.languageModels.user</code> либо ещё не привязан платёжный аккаунт в Yandex Cloud.
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <strong>Не пускает с паролем:</strong> введён обычный пароль от Яндекса вместо одноразового 16-значного пароля приложения для Почты, или не отмечена галочка IMAP (в новом Яндекс 360 она сохраняется сразу после клика).
+                    </li>
+                    <li>
+                      <strong>Пароль скопировался с пробелами:</strong> ничего страшного — при нажатии «Сохранить» или «Проверить подключение» сайт автоматически удалит лишние пробелы.
+                    </li>
+                    <li>
+                      <strong>Как отправить без настройки автоотправки:</strong> в любой заявке доступна кнопка «Открыть в Яндекс.Почте» — откроется готовый черновик.
+                    </li>
+                  </>
+                )}
+              </ul>
+            </div>
+          </div>
+
+          <div className="safe-bottom flex shrink-0 justify-end border-t border-slate-900/[0.1] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
+            <button
+              type="button"
+              onClick={onClose}
+              className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-5 text-xs font-medium sm:w-auto"
+            >
+              Понятно, вернуться в настройки
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {lightboxIndex !== null && activeLightboxStep?.imageSrc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Просмотр карточки: шаг ${lightboxIndex + 1}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxIndex(null);
+          }}
+          className="ios-modal-top safe-bottom fixed inset-0 z-[70] flex flex-col items-center justify-between bg-black/85 p-3 sm:p-6 backdrop-blur-md"
+        >
+          <div className="flex w-full max-w-5xl items-center justify-between gap-3">
+            <div className="min-w-0 text-white">
+              <div className="text-xs font-semibold text-[#64D2FF]">
+                Шаг {lightboxIndex + 1} из {steps.length}
+              </div>
+              <div className="truncate text-sm font-semibold sm:text-base">
+                {activeLightboxStep.title}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="Закрыть просмотр"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setLightboxIndex(null);
+            }}
+            className="flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center py-2"
+          >
+            <img
+              src={activeLightboxStep.imageSrc}
+              alt={activeLightboxStep.imageAlt ?? activeLightboxStep.title}
+              className="max-h-[72dvh] w-auto max-w-full rounded-2xl border border-white/15 object-contain shadow-2xl"
+            />
+          </div>
+
+          <div className="flex w-full max-w-5xl flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={lightboxIndex <= 0}
+              onClick={() => setLightboxIndex((prev) => (prev !== null && prev > 0 ? prev - 1 : prev))}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>Предыдущий</span>
+            </button>
+
+            {activeLightboxStep.imageCaption && (
+              <span className="hidden text-center text-xs text-white/80 md:inline">
+                {activeLightboxStep.imageCaption}
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled={lightboxIndex >= steps.length - 1}
+              onClick={() =>
+                setLightboxIndex((prev) =>
+                  prev !== null && prev + 1 < steps.length ? prev + 1 : prev
+                )
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span>Следующий</span>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

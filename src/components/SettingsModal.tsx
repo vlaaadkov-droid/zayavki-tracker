@@ -39,6 +39,7 @@ import {
   getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
+  normalizeYandexAppPassword,
   saveYandexMailConfig,
   testYandexMailConnection,
 } from '../services/mailService';
@@ -296,9 +297,10 @@ export function SettingsModal({
 
   const handleSaveYandexMail = () => {
     const address = mailAddressInput.trim().toLowerCase();
-    const appPassword = mailPasswordInput.trim();
+    const appPassword = normalizeYandexAppPassword(mailPasswordInput);
     const functionUrl = (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, '');
     saveYandexMailConfig({ address, appPassword, functionUrl });
+    setMailPasswordInput(appPassword);
     setMailFnUrlInput(functionUrl);
     const configured = hasYandexMailAutoConfig({ address, appPassword, functionUrl });
     setHasSavedMail(configured);
@@ -351,7 +353,7 @@ export function SettingsModal({
     try {
       const msg = await testYandexMailConnection({
         address: mailAddressInput.trim().toLowerCase(),
-        appPassword: mailPasswordInput.trim(),
+        appPassword: normalizeYandexAppPassword(mailPasswordInput),
         functionUrl: (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, ''),
       });
       setMailTestResult({ ok: true, message: msg });

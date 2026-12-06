@@ -35,6 +35,7 @@ import {
   getYandexMailConfig,
   hasYandexMailAutoConfig,
   logRequestEmail,
+  normalizeYandexAppPassword,
   saveEmailDraft,
   saveEmailSignature,
   saveYandexMailConfig,
@@ -380,5 +381,20 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     await clearCrossUserBrowserState();
     expect(getEmailDraft(key)).toBeNull();
     clearAllEmailDrafts();
+  });
+
+  it('strips spaces, tabs and line breaks from Yandex app password on save and read', () => {
+    expect(normalizeYandexAppPassword(' abcd efgh\tijkl\nmnop ')).toBe('abcdefghijklmnop');
+
+    saveYandexMailConfig({
+      address: 'User@Yandex.Ru ',
+      appPassword: ' abcd efgh ijkl mnop ',
+    });
+
+    const cfg = getYandexMailConfig();
+    expect(cfg.address).toBe('user@yandex.ru');
+    expect(cfg.appPassword).toBe('abcdefghijklmnop');
+    expect(hasYandexMailAutoConfig(cfg)).toBe(true);
+    clearLocalYandexMailConfig();
   });
 });
