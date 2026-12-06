@@ -25,6 +25,7 @@ import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
 import {
   canDeleteRequest,
+  canManageRequestInvoices,
   formatDeliveryEtaSummary,
   getBuyerAssignmentPermissions,
   getDeliveryDaysCount,
@@ -591,13 +592,19 @@ export function RequestDetailDrawer({
     (currentUserRole === 'director' || currentUserRole === 'admin') &&
     (request.status === 'waiting_approval' || latestApproval?.status === 'pending');
 
+  const hasActiveDirector = orgMembers.some((m) => m.isActive && m.role === 'director');
   const nextAction = getNextActionForRequest(request, {
     role: currentUserRole,
     currentUserId,
     isInOrganization: isOrgMode,
+    hasActiveDirector,
     latestApprovalStatus: latestApproval?.status ?? null,
   });
   const allowDelete = canDeleteRequest(request, currentUserRole, currentUserId, isOrgMode);
+  const canEditInvoices = canManageRequestInvoices({
+    isInOrganization: isOrgMode,
+    role: currentUserRole,
+  });
   const firstPdfInvoice = invoices.find((inv) => Boolean(inv.fileName || inv.storagePath));
 
   const quickNext = getQuickNextStatusAction(request.status);
@@ -613,6 +620,7 @@ export function RequestDetailDrawer({
     e.preventDefault();
     e.stopPropagation();
     setIsPdfDragging(false);
+    if (!canEditInvoices) return;
     const files = Array.from(e.dataTransfer.files);
     if (files.length > 0) {
       void onAttachInvoiceFile(request, files[0]);
@@ -624,17 +632,18 @@ export function RequestDetailDrawer({
     label: getStatusMeta(s, workspacePrefs, isOrgMode).label,
   }));
 
-  const emailCtaLabel =
+  const emailCtaLabel = 'Отправить';
+  const emailCtaTooltip =
     request.status === 'draft'
-      ? 'Отправить письмо снабженцу'
+      ? 'Отправить заявку снабженцу по почте'
       : request.status === 'waiting_invoice' &&
           invoices.length > 0 &&
           (currentUserRole === 'buyer' || currentUserRole === 'admin')
-        ? 'Отправить счёт на согласование'
+        ? 'Отправить счёт на согласование руководителю'
         : request.status === 'waiting_approval' &&
             (currentUserRole === 'director' || currentUserRole === 'admin')
-          ? 'Написать письмо о согласовании'
-          : 'Написать письмо';
+          ? 'Отправить письмо о согласовании'
+          : 'Отправить письмо по заявке через Яндекс.Почту или веб-почту';
 
   const canSetDeliveryEta =
     !isOrgMode ||
@@ -781,11 +790,7 @@ export function RequestDetailDrawer({
                 type="button"
                 onClick={() => onExportExcel(request)}
                 className={`${SECONDARY_PILL_BTN_CLASS} h-9`}
-                title={
-                  request.excelStoragePath
-                    ? `Скачать исходный Excel (${request.excelFileName || 'файл'})`
-                    : 'Скачать заявку в Excel'
-                }
+                title="Скачать заявку в Excel по шаблону"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
                 <span>Excel</span>
@@ -809,9 +814,9 @@ export function RequestDetailDrawer({
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
                 className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap transition active:scale-[0.98]"
-                title="Открыть отправку письма через Яндекс.Почту или веб-почту"
+                title={emailCtaTooltip}
               >
-                <Mail className="h-4 w-4" />
+                <Send className="h-4 w-4" />
                 <span>{emailCtaLabel}</span>
               </button>
 
@@ -983,9 +988,10 @@ export function RequestDetailDrawer({
               <button
                 type="button"
                 onClick={() => onOpenEmailTemplates(request)}
+                title={emailCtaTooltip}
                 className="ios-btn-blue inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap transition active:scale-[0.98]"
               >
-                <Mail className="h-4 w-4" />
+                <Send className="h-4 w-4" />
                 <span>{emailCtaLabel}</span>
               </button>
 
@@ -1346,7 +1352,7 @@ export function RequestDetailDrawer({
               <div className="min-w-0 flex-1 space-y-0.5 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-white/85 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-white/[0.12] dark:text-[#64D2FF]">
-                    Ваш следующий шаг
+                    Действие
                   </span>
                   <span className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {nextAction.title}
@@ -1365,7 +1371,7 @@ export function RequestDetailDrawer({
                       onClick={() => onOpenEmailTemplates(request)}
                       className={`${PRIMARY_BLUE_PILL_CLASS} h-9`}
                     >
-                      <Mail className="h-3.5 w-3.5" />
+                      <Send className="h-3.5 w-3.5" />
                       <span>{nextAction.buttonLabel}</span>
                     </button>
                     <button
@@ -1477,6 +1483,24 @@ export function RequestDetailDrawer({
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Согласовать → В поставку</span>
                   </button>
+                )}
+
+                {nextAction.kind === 'set_delivery_eta' && canSetDeliveryEta && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                      Срок поставки:
+                    </span>
+                    {[3, 5, 7, 14].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => applyDeliveryDate(addDaysIso(d))}
+                        className="ios-pill-btn inline-flex h-8 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] transition hover:bg-slate-50 dark:border-[#64D2FF]/30 dark:bg-white/[0.1] dark:text-[#64D2FF] dark:hover:bg-white/[0.16]"
+                      >
+                        +{d} дн.
+                      </button>
+                    ))}
+                  </div>
                 )}
 
                 {nextAction.kind === 'confirm_receipt' && (
@@ -1834,6 +1858,7 @@ export function RequestDetailDrawer({
           {/* Секция «Счета по заявке» */}
           <section
             onDragOver={(e) => {
+              if (!canEditInvoices) return;
               e.preventDefault();
               setIsPdfDragging(true);
             }}
@@ -1861,41 +1886,45 @@ export function RequestDetailDrawer({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={pdfInputRef}
-                  type="file"
-                  accept=".pdf,.xlsx,.xls,.png,.jpg,.jpeg"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void onAttachInvoiceFile(request, file);
-                    e.target.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={isParsingInvoice}
-                  onClick={() => pdfInputRef.current?.click()}
-                  className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>{isParsingInvoice ? 'Распознавание…' : 'Прикрепить PDF / скан'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onAddManualInvoice(request)}
-                  className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Добавить счёт</span>
-                </button>
-              </div>
+              {canEditInvoices && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    accept=".pdf,.xlsx,.xls,.png,.jpg,.jpeg"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void onAttachInvoiceFile(request, file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={isParsingInvoice}
+                    onClick={() => pdfInputRef.current?.click()}
+                    className={`${PRIMARY_BLUE_PILL_CLASS} h-8`}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{isParsingInvoice ? 'Распознавание…' : 'Прикрепить PDF / скан'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onAddManualInvoice(request)}
+                    className={`${SECONDARY_PILL_BTN_CLASS} h-8`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Добавить счёт</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {invoices.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs font-medium text-[#475569] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
-                Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.
+                {canEditInvoices
+                  ? 'Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.'
+                  : 'Счета ещё не прикреплены снабженцем.'}
               </div>
             ) : (
               <div className="space-y-3">
@@ -1943,60 +1972,62 @@ export function RequestDetailDrawer({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            ref={(el) => {
-                              perInvoiceInputRefs.current[inv.id] = el;
-                            }}
-                            type="file"
-                            accept=".pdf,.xlsx,.xls,.png,.jpg,.jpeg"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) void onAttachInvoiceFile(request, file, inv.id);
-                              e.target.value = '';
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => perInvoiceInputRefs.current[inv.id]?.click()}
-                            className={`${SECONDARY_PILL_BTN_CLASS} h-7 px-3 text-xs`}
-                          >
-                            <span>{inv.fileName ? 'Заменить PDF' : 'Прикрепить PDF'}</span>
-                          </button>
-
-                          {confirmDeleteInvoiceId === inv.id ? (
-                            <div className="flex items-center gap-1.5 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-xs dark:bg-[#FF453A]/18">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmDeleteInvoiceId(null);
-                                  void onDeleteInvoice(request, inv.id);
-                                }}
-                                className="font-semibold text-[#D70015] hover:underline dark:text-[#FF6961]"
-                              >
-                                Удалить
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteInvoiceId(null)}
-                                className="text-[#475569] dark:text-[#CBD5E1]"
-                              >
-                                Отмена
-                              </button>
-                            </div>
-                          ) : (
+                        {canEditInvoices && (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              ref={(el) => {
+                                perInvoiceInputRefs.current[inv.id] = el;
+                              }}
+                              type="file"
+                              accept=".pdf,.xlsx,.xls,.png,.jpg,.jpeg"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) void onAttachInvoiceFile(request, file, inv.id);
+                                e.target.value = '';
+                              }}
+                            />
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteInvoiceId(inv.id)}
-                              title="Удалить счёт"
-                              aria-label="Удалить счёт"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] transition hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF6961]"
+                              onClick={() => perInvoiceInputRefs.current[inv.id]?.click()}
+                              className={`${SECONDARY_PILL_BTN_CLASS} h-7 px-3 text-xs`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>{inv.fileName ? 'Заменить PDF' : 'Прикрепить PDF'}</span>
                             </button>
-                          )}
-                        </div>
+
+                            {confirmDeleteInvoiceId === inv.id ? (
+                              <div className="flex items-center gap-1.5 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-xs dark:bg-[#FF453A]/18">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConfirmDeleteInvoiceId(null);
+                                    void onDeleteInvoice(request, inv.id);
+                                  }}
+                                  className="font-semibold text-[#D70015] hover:underline dark:text-[#FF6961]"
+                                >
+                                  Удалить
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteInvoiceId(null)}
+                                  className="text-[#475569] dark:text-[#CBD5E1]"
+                                >
+                                  Отмена
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteInvoiceId(inv.id)}
+                                title="Удалить счёт"
+                                aria-label="Удалить счёт"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] transition hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF6961]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -2006,6 +2037,7 @@ export function RequestDetailDrawer({
                           </span>
                           <input
                             type="text"
+                            disabled={!canEditInvoices}
                             value={draft.number}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -2017,7 +2049,7 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="Например, УТ-1415"
-                            className={FIELD_INPUT_CLASS}
+                            className={`${FIELD_INPUT_CLASS} disabled:opacity-80`}
                           />
                         </label>
 
@@ -2027,6 +2059,7 @@ export function RequestDetailDrawer({
                           </span>
                           <input
                             type="text"
+                            disabled={!canEditInvoices}
                             value={draft.supplier}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -2038,7 +2071,7 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="ЭТМ / Русский Свет"
-                            className={FIELD_INPUT_CLASS}
+                            className={`${FIELD_INPUT_CLASS} disabled:opacity-80`}
                           />
                         </label>
 
@@ -2048,6 +2081,7 @@ export function RequestDetailDrawer({
                           </span>
                           <input
                             type="number"
+                            disabled={!canEditInvoices}
                             min={0}
                             step="0.01"
                             value={draft.amount}
@@ -2061,7 +2095,7 @@ export function RequestDetailDrawer({
                             }}
                             onBlur={() => flushInvoiceDraft(inv.id)}
                             placeholder="0.00"
-                            className={`${FIELD_INPUT_CLASS} font-mono tabular-nums`}
+                            className={`${FIELD_INPUT_CLASS} font-mono tabular-nums disabled:opacity-80`}
                           />
                         </label>
 
@@ -2069,15 +2103,22 @@ export function RequestDetailDrawer({
                           <span className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                             Статус оплаты
                           </span>
-                          <CustomSelect
-                            value={inv.paymentStatus}
-                            onChange={(val) =>
-                              void onUpdateInvoice(request, inv.id, {
-                                paymentStatus: val as InvoicePaymentStatus,
-                              })
-                            }
-                            options={PAYMENT_STATUS_OPTIONS}
-                          />
+                          {canEditInvoices ? (
+                            <CustomSelect
+                              value={inv.paymentStatus}
+                              onChange={(val) =>
+                                void onUpdateInvoice(request, inv.id, {
+                                  paymentStatus: val as InvoicePaymentStatus,
+                                })
+                              }
+                              options={PAYMENT_STATUS_OPTIONS}
+                            />
+                          ) : (
+                            <div className="flex h-9 items-center rounded-xl border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#0F172A] opacity-80 dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]">
+                              {PAYMENT_STATUS_OPTIONS.find((opt) => opt.value === inv.paymentStatus)
+                                ?.label ?? 'Не оплачен'}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

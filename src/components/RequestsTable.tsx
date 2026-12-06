@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { URGENCY_META } from '../constants/organization';
 import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
-import { getNextActionForRequest } from '../utils/roleGuides';
+import { getNextActionForRequest, canQuickAttachInvoiceInList } from '../utils/roleGuides';
 import { SlaBadge, StatusBadge } from './StatusBadge';
 
 interface RequestsTableProps {
@@ -13,6 +13,7 @@ interface RequestsTableProps {
   currentUserRole?: OrgRole | null;
   currentUserId?: string | null;
   isInOrganization?: boolean;
+  hasActiveDirector?: boolean;
   onSelect: (id: string) => void;
   onAttachInvoice: (request: ProcurementRequest, file: File) => void;
   onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
@@ -26,6 +27,7 @@ export function RequestsTable({
   currentUserRole = null,
   currentUserId = null,
   isInOrganization = false,
+  hasActiveDirector = false,
   onSelect,
   onAttachInvoice,
   onOpenInvoiceFile,
@@ -88,7 +90,20 @@ export function RequestsTable({
               role: currentUserRole,
               currentUserId,
               isInOrganization,
+              hasActiveDirector,
             });
+            const canQuickAttach = canQuickAttachInvoiceInList({
+              isInOrganization,
+              role: currentUserRole,
+              currentUserId,
+              assignedBuyerId: request.assignedBuyerId,
+            });
+            const actionBadgeClass =
+              nextAction.tone === 'green'
+                ? 'bg-[#34C759]/14 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                : nextAction.tone === 'amber'
+                  ? 'bg-[#FFCC00]/20 text-[#8C6500] dark:bg-[#FFD60A]/18 dark:text-[#FFD60A]'
+                  : 'bg-[#0062CC]/12 text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]';
 
             return (
               <tr
@@ -124,8 +139,10 @@ export function RequestsTable({
                     (isInOrganization && nextAction.isMyTurn)) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {isInOrganization && nextAction.isMyTurn && (
-                        <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
-                          Ваш ход: {nextAction.shortTag}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${actionBadgeClass}`}
+                        >
+                          {nextAction.shortTag}
                         </span>
                       )}
                       {(request.urgency === 'emergency' || request.urgency === 'urgent') && (
@@ -224,18 +241,20 @@ export function RequestsTable({
                             <span className="truncate">{request.invoiceFileName}</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => triggerUploadFor(request)}
-                          title="Загрузить новый файл счёта (PDF)"
-                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-transparent px-2 py-0.5 text-xs font-medium text-[#475569] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:text-[#CBD5E1] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
-                        >
-                          <FileUp className="h-3 w-3" />
-                          <span>{request.invoiceFileName ? 'Заменить' : 'PDF'}</span>
-                        </button>
+                        {canQuickAttach && (
+                          <button
+                            type="button"
+                            onClick={() => triggerUploadFor(request)}
+                            title="Загрузить новый файл счёта (PDF)"
+                            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-transparent px-2 py-0.5 text-xs font-medium text-[#475569] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:border-white/[0.1] dark:text-[#CBD5E1] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                          >
+                            <FileUp className="h-3 w-3" />
+                            <span>{request.invoiceFileName ? 'Заменить' : 'PDF'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
-                  ) : (
+                  ) : canQuickAttach ? (
                     <button
                       type="button"
                       onClick={() => triggerUploadFor(request)}
@@ -244,6 +263,14 @@ export function RequestsTable({
                       <FileUp className="h-3.5 w-3.5" />
                       <span>Прикрепить счёт</span>
                     </button>
+                  ) : (
+                    <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      {request.status === 'draft' ||
+                      request.status === 'completed' ||
+                      request.status === 'rejected'
+                        ? '—'
+                        : 'Ожидается счёт'}
+                    </span>
                   )}
                 </td>
 

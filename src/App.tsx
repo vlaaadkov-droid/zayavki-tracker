@@ -986,6 +986,14 @@ export function App() {
                   isProcessing={isParsingExcel}
                   onFileSelected={(file) => void handleExcelFile(file)}
                   onTriggerClick={() => excelInputRef.current?.click()}
+                  onDownloadTemplate={() => {
+                    void import('./services/excelExporter').then(
+                      ({ exportBlankTemplateExcel }) => {
+                        const fileName = exportBlankTemplateExcel();
+                        showToast(`Скачан ${fileName}`);
+                      }
+                    );
+                  }}
                 />
               )}
 
@@ -1078,6 +1086,7 @@ export function App() {
                     currentUserRole={membership?.role ?? null}
                     currentUserId={authUser?.id ?? null}
                     isInOrganization={Boolean(organization)}
+                    hasActiveDirector={members.some((m) => m.isActive && m.role === 'director')}
                     onSelect={setSelectedId}
                     onAttachInvoice={(req, file) => void handleAttachInvoiceFile(req, file)}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
@@ -1096,6 +1105,7 @@ export function App() {
                     currentUserRole={membership?.role ?? null}
                     currentUserId={authUser?.id ?? null}
                     isInOrganization={Boolean(organization)}
+                    hasActiveDirector={members.some((m) => m.isActive && m.role === 'director')}
                     onSelect={setSelectedId}
                     onOpenInvoiceFile={(reqId, invId, sp) =>
                       void handleOpenInvoiceFile(reqId, invId, sp)
@@ -1282,6 +1292,7 @@ export function App() {
           sites={sites}
           defaultSiteId={membership?.siteId ?? null}
           canChooseSite={membership?.role === 'admin'}
+          isInOrganization={Boolean(organization)}
           onCreate={handleCreateQuickDraft}
         />
 

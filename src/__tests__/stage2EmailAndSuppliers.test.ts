@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -117,7 +118,11 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
 
     expect(res.filename).toBe('Щит_АЗС.xlsx');
     expect(res.contentBase64.length).toBeGreaterThan(100);
+    expect(res.contentBase64.startsWith('UEsDB')).toBe(true);
     expect(res.contentType).toContain('spreadsheetml.sheet');
+
+    const parsedWb = XLSX.read(res.contentBase64, { type: 'base64' });
+    expect(parsedWb.SheetNames).toContain('Заказ материалов');
   });
 
   it('stores and clears Yandex Mail credentials and syncs them with user_settings', async () => {

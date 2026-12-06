@@ -11,6 +11,7 @@ interface RequestsCardListProps {
   currentUserRole?: OrgRole | null;
   currentUserId?: string | null;
   isInOrganization?: boolean;
+  hasActiveDirector?: boolean;
   onSelect: (id: string) => void;
   onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
   onQuickTakeInWork?: (request: ProcurementRequest) => void;
@@ -22,6 +23,7 @@ export function RequestsCardList({
   currentUserRole = null,
   currentUserId = null,
   isInOrganization = false,
+  hasActiveDirector = false,
   onSelect,
   onOpenInvoiceFile,
   onQuickTakeInWork,
@@ -39,7 +41,14 @@ export function RequestsCardList({
           role: currentUserRole,
           currentUserId,
           isInOrganization,
+          hasActiveDirector,
         });
+        const actionBadgeClass =
+          nextAction.tone === 'green'
+            ? 'bg-[#34C759]/14 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+            : nextAction.tone === 'amber'
+              ? 'bg-[#FFCC00]/20 text-[#8C6500] dark:bg-[#FFD60A]/18 dark:text-[#FFD60A]'
+              : 'bg-[#0062CC]/12 text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]';
 
         return (
           <div
@@ -85,8 +94,10 @@ export function RequestsCardList({
               (isInOrganization && nextAction.isMyTurn)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {isInOrganization && nextAction.isMyTurn && (
-                  <span className="rounded-full bg-[#0062CC]/12 px-2 py-0.5 text-xs font-semibold text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]">
-                    Ваш ход: {nextAction.shortTag}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${actionBadgeClass}`}
+                  >
+                    {nextAction.shortTag}
                   </span>
                 )}
                 {(request.urgency === 'emergency' || request.urgency === 'urgent') && (

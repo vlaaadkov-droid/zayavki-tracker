@@ -18,6 +18,7 @@ interface QuickDraftModalProps {
   sites?: OrganizationSite[];
   defaultSiteId?: string | null;
   canChooseSite?: boolean;
+  isInOrganization?: boolean;
   onCreate: (payload: {
     title: string;
     status: RequestStatus;
@@ -42,6 +43,7 @@ export function QuickDraftModal({
   sites = [],
   defaultSiteId = null,
   canChooseSite = false,
+  isInOrganization = false,
   onCreate,
 }: QuickDraftModalProps) {
   const prefs = useWorkspacePrefs();
@@ -124,7 +126,7 @@ export function QuickDraftModal({
         link,
         price: 0,
         sum: 0,
-        priority: 'Обычный',
+        priority: 'Средний',
         received: false,
       };
     });
@@ -196,22 +198,24 @@ export function QuickDraftModal({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
-                Начальный статус
-              </label>
-              <CustomSelect<RequestStatus>
-                value={status}
-                onChange={setStatus}
-                ariaLabel="Начальный статус"
-                variant="field"
-                className="mt-1 w-full"
-                options={STATUS_ORDER.map((s) => ({
-                  value: s,
-                  label: getStatusMeta(s, prefs).label,
-                }))}
-              />
-            </div>
+            {!isInOrganization && (
+              <div>
+                <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
+                  Начальный статус
+                </label>
+                <CustomSelect<RequestStatus>
+                  value={status}
+                  onChange={setStatus}
+                  ariaLabel="Начальный статус"
+                  variant="field"
+                  className="mt-1 w-full"
+                  options={STATUS_ORDER.map((s) => ({
+                    value: s,
+                    label: getStatusMeta(s, prefs).label,
+                  }))}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">

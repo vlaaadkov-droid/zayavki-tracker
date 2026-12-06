@@ -155,10 +155,6 @@ export function ApprovalsView({
   };
 
   const handleDownloadOriginalOrExport = (req: ProcurementRequest) => {
-    if (req.excelStoragePath) {
-      void onOpenSharedFile(req.excelStoragePath);
-      return;
-    }
     onDownloadExcel(req);
   };
 

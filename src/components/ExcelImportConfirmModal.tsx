@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileSpreadsheet, Loader2, Mail, X } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Send, X } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import type { ConfirmExcelImportOptions, PendingExcelImport } from '../hooks/useRequests';
 import type { OrganizationMember, OrganizationSite, RequestUrgency } from '../types/procurement';
@@ -226,9 +226,9 @@ export function ExcelImportConfirmModal({
             {isSaving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Mail className="h-3.5 w-3.5" />
+              <Send className="h-3.5 w-3.5" />
             )}
-            <span>Создать и написать письмо</span>
+            <span>Создать и отправить</span>
           </button>
         </div>
       </div>

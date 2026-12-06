@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { RequestItem } from '../types/procurement';
 import { createUuid, roundMoney } from '../utils/formatters';
+import { CustomSelect } from './CustomSelect';
 
 interface ItemEditModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ export function ItemEditModal({
   const [link, setLink] = useState('');
   const [price, setPrice] = useState('0');
   const [sum, setSum] = useState('0');
-  const [priority, setPriority] = useState('Обычный');
+  const [priority, setPriority] = useState('Средний');
   const [received, setReceived] = useState(false);
   const [saveToCatalog, setSaveToCatalog] = useState(false);
 
@@ -46,7 +47,7 @@ export function ItemEditModal({
       setLink(initialItem.link);
       setPrice(String(initialItem.price));
       setSum(String(initialItem.sum));
-      setPriority(initialItem.priority || 'Обычный');
+      setPriority(initialItem.priority || 'Средний');
       setReceived(initialItem.received);
     } else {
       setSection('');
@@ -60,7 +61,7 @@ export function ItemEditModal({
       setLink('');
       setPrice('0');
       setSum('0');
-      setPriority('Обычный');
+      setPriority('Средний');
       setReceived(false);
     }
   }, [isOpen, initialItem]);
@@ -95,7 +96,7 @@ export function ItemEditModal({
         link: link.trim(),
         price: priceNum,
         sum: sumNum,
-        priority: priority.trim() || 'Обычный',
+        priority: priority.trim() || 'Средний',
         received,
       },
       saveToCatalog
@@ -282,12 +283,18 @@ export function ItemEditModal({
             <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
               Приоритет
             </label>
-            <input
-              type="text"
+            <CustomSelect
+              variant="field"
               value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-              placeholder="Обычный / Высокий"
-              className={inputClass}
+              ariaLabel="Приоритет позиции"
+              onChange={setPriority}
+              className="mt-1 w-full"
+              options={[
+                { value: 'Высокий', label: 'Высокий' },
+                { value: 'Средний', label: 'Средний' },
+                { value: 'Низкий', label: 'Низкий' },
+                ...(priority === 'Обычный' ? [{ value: 'Обычный', label: 'Обычный' }] : []),
+              ]}
             />
           </div>
 

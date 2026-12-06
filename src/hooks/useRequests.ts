@@ -787,18 +787,6 @@ export function useRequests({
   const handleExportExcel = useCallback(
     async (request: ProcurementRequest) => {
       try {
-        if (request.excelStoragePath) {
-          const opened = await openInvoiceFileInNewTab(
-            request.id,
-            undefined,
-            request.excelStoragePath,
-            request.ownerId
-          );
-          if (opened) {
-            onShowToast(`Открыт исходный файл ${request.excelFileName || 'Excel'}`);
-            return;
-          }
-        }
         const { exportRequestToExcel } = await import('../services/excelExporter');
         const fileName = exportRequestToExcel(request);
         onShowToast(`Скачан файл ${fileName}`);

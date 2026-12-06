@@ -733,23 +733,8 @@ export function EmailTemplatesModal({
     try {
       const attachments: EmailAttachmentPayload[] = [];
       if (attachExcel) {
-        let loadedFromStorage: EmailAttachmentPayload | null = null;
-        if (request.excelStoragePath) {
-          const downloaded = await downloadStorageFileAsBase64(request.excelStoragePath);
-          if (downloaded) {
-            loadedFromStorage = {
-              filename: request.excelFileName || `${request.id}.xlsx`,
-              contentBase64: downloaded.contentBase64,
-              contentType: downloaded.contentType,
-            };
-          }
-        }
-        if (loadedFromStorage) {
-          attachments.push(loadedFromStorage);
-        } else {
-          const { buildRequestExcelBase64 } = await import('../services/excelExporter');
-          attachments.push(buildRequestExcelBase64(request));
-        }
+        const { buildRequestExcelBase64 } = await import('../services/excelExporter');
+        attachments.push(buildRequestExcelBase64(request));
       }
 
       for (const inv of requestInvoices) {

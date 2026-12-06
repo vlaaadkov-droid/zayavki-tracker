@@ -29,6 +29,7 @@ export type NextActionKind =
   | 'attach_invoice'
   | 'send_to_director'
   | 'director_decide'
+  | 'set_delivery_eta'
   | 'confirm_receipt'
   | 'waiting_other'
   | 'completed'
@@ -48,7 +49,33 @@ export interface NextActionContext {
   role: OrgRole | null;
   currentUserId: string | null;
   isInOrganization: boolean;
+  hasActiveDirector?: boolean;
   latestApprovalStatus?: ApprovalStatus | null;
+}
+
+export function canQuickAttachInvoiceInList(params: {
+  isInOrganization: boolean;
+  role: OrgRole | null;
+  currentUserId: string | null;
+  assignedBuyerId?: string | null;
+}): boolean {
+  if (!params.isInOrganization) return true;
+  if (params.role === 'buyer') return true;
+  if (
+    params.role === 'admin' &&
+    Boolean(params.currentUserId && params.assignedBuyerId === params.currentUserId)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function canManageRequestInvoices(params: {
+  isInOrganization: boolean;
+  role: OrgRole | null;
+}): boolean {
+  if (!params.isInOrganization) return true;
+  return params.role === 'buyer' || params.role === 'admin';
 }
 
 export const ROLE_CHAIN_STEPS: ReadonlyArray<{ id: string; label: string }> = [
@@ -179,7 +206,13 @@ export function getNextActionForRequest(
   ctx: NextActionContext
 ): RequestNextAction {
   const hasInvoices = (request.invoices?.length ?? 0) > 0;
-  const { role, currentUserId, isInOrganization, latestApprovalStatus } = ctx;
+  const {
+    role,
+    currentUserId,
+    isInOrganization,
+    hasActiveDirector = false,
+    latestApprovalStatus,
+  } = ctx;
 
   if (request.status === 'rejected') {
     return {
@@ -214,11 +247,11 @@ export function getNextActionForRequest(
       return {
         kind: 'send_to_supply',
         isMyTurn: true,
-        shortTag: 'Отправить в работу',
+        shortTag: 'Отправьте заявку',
         title: 'Отправьте заявку снабженцу',
         description:
           'Нажмите кнопку ниже, чтобы отправить письмо с прикреплённым Excel снабженцу и перевести заявку в работу.',
-        buttonLabel: 'Отправить снабженцу (Письмо + Excel)',
+        buttonLabel: 'Отправить снабженцу',
         tone: 'blue',
       };
     }
@@ -226,7 +259,7 @@ export function getNextActionForRequest(
     return {
       kind: 'waiting_other',
       isMyTurn: false,
-      shortTag: 'Черновик у автора',
+      shortTag: 'Черновик',
       title: 'Заявка ещё в черновике',
       description: 'Ожидаем, когда инициатор оформит и отправит заявку в работу.',
       tone: 'neutral',
@@ -235,25 +268,49 @@ export function getNextActionForRequest(
 
   if (request.status === 'waiting_invoice') {
     if (isInOrganization) {
-      if (role === 'buyer' && !request.assignedBuyerId) {
-        return {
-          kind: 'take_in_work',
-          isMyTurn: true,
-          shortTag: 'Взять в работу',
-          title: 'Заявка свободна — возьмите её в работу',
-          description:
-            'Нажмите «Взять заявку себе», чтобы коллеги видели ответственного снабженца.',
-          buttonLabel: 'Взять заявку себе',
-          tone: 'blue',
-        };
-      }
+      const canActAsBuyer =
+        role === 'buyer' ||
+        (role === 'admin' &&
+          Boolean(currentUserId && request.assignedBuyerId === currentUserId));
 
-      if (role === 'buyer' || role === 'admin') {
+      if (canActAsBuyer) {
+        if (role === 'buyer' && !request.assignedBuyerId) {
+          return {
+            kind: 'take_in_work',
+            isMyTurn: true,
+            shortTag: 'Возьмите в работу',
+            title: 'Заявка свободна — возьмите её в работу',
+            description:
+              'Нажмите «Взять заявку себе», чтобы коллеги видели ответственного снабженца.',
+            buttonLabel: 'Взять заявку себе',
+            tone: 'blue',
+          };
+        }
+
+        if (
+          request.assignedBuyerId &&
+          currentUserId &&
+          request.assignedBuyerId !== currentUserId
+        ) {
+          return {
+            kind: 'waiting_other',
+            isMyTurn: false,
+            shortTag: 'У другого снабженца',
+            title: request.assignedBuyerName
+              ? `В работе у снабженца: ${request.assignedBuyerName}`
+              : 'Заявка закреплена за другим снабженцем',
+            description: hasInvoices
+              ? 'Счёт уже загружен — ожидается отправка на согласование.'
+              : 'Снабженец подбирает поставщика и готовит счёт.',
+            tone: 'neutral',
+          };
+        }
+
         if (!hasInvoices) {
           return {
             kind: 'attach_invoice',
             isMyTurn: true,
-            shortTag: 'Прикрепить счёт',
+            shortTag: 'Прикрепите счёт',
             title:
               latestApprovalStatus === 'changes_requested'
                 ? 'Руководитель вернул заявку на доработку'
@@ -262,7 +319,7 @@ export function getNextActionForRequest(
               latestApprovalStatus === 'changes_requested'
                 ? 'Скорректируйте позиции или загрузите обновлённый PDF-счёт, затем отправьте повторно.'
                 : 'Загрузите PDF или скан счёта — номер, поставщик и сумма подставятся автоматически.',
-            buttonLabel: 'Прикрепить PDF / скан счёта',
+            buttonLabel: 'Прикрепить счёт',
             tone: 'blue',
           };
         }
@@ -270,7 +327,7 @@ export function getNextActionForRequest(
         return {
           kind: 'send_to_director',
           isMyTurn: true,
-          shortTag: 'Отправить руководителю',
+          shortTag: 'Отправьте на согласование',
           title: 'Счёт прикреплён — можно отправлять на согласование',
           description:
             'Руководитель сразу получит уведомление и увидит счёт во вкладке «Согласование».',
@@ -297,7 +354,7 @@ export function getNextActionForRequest(
       return {
         kind: 'attach_invoice',
         isMyTurn: true,
-        shortTag: 'Прикрепить счёт',
+        shortTag: 'Прикрепите счёт',
         title: 'Прикрепите счёт от поставщика',
         description:
           'Загрузите PDF или скан счёта, чтобы сверить сумму и передать на согласование.',
@@ -318,11 +375,16 @@ export function getNextActionForRequest(
   }
 
   if (request.status === 'waiting_approval') {
-    if (!isInOrganization || role === 'director' || role === 'admin') {
+    const canApprove =
+      !isInOrganization ||
+      role === 'director' ||
+      (role === 'admin' && !hasActiveDirector);
+
+    if (canApprove) {
       return {
         kind: 'director_decide',
         isMyTurn: true,
-        shortTag: 'Согласовать',
+        shortTag: 'Согласуйте счёт',
         title: 'Требуется решение руководителя',
         description:
           'Проверьте прикреплённый счёт и позиции ниже, затем согласуйте оплату или верните на доработку.',
@@ -343,11 +405,12 @@ export function getNextActionForRequest(
   }
 
   // 'in_delivery' | 'partial'
-  if (!isInOrganization || role === 'initiator' || role === 'buyer' || role === 'admin') {
+  const isOwner = Boolean(currentUserId && request.ownerId === currentUserId);
+  if (!isInOrganization || role === 'initiator' || role === 'admin' || isOwner) {
     return {
       kind: 'confirm_receipt',
       isMyTurn: true,
-      shortTag: 'Отметить приход',
+      shortTag: 'Отметьте приход',
       title:
         request.status === 'partial'
           ? 'Получена часть позиций — отметьте остаток при доставке'
@@ -359,10 +422,34 @@ export function getNextActionForRequest(
     };
   }
 
+  if (role === 'buyer') {
+    if (!request.expectedDeliveryDate) {
+      return {
+        kind: 'set_delivery_eta',
+        isMyTurn: true,
+        shortTag: 'Укажите срок поставки',
+        title: 'Укажите плановую дату поставки',
+        description:
+          'После закупки задайте ориентировочный срок доставки — инициатор и руководитель получат уведомление.',
+        buttonLabel: 'Указать срок поставки',
+        tone: 'amber',
+      };
+    }
+
+    return {
+      kind: 'waiting_other',
+      isMyTurn: false,
+      shortTag: 'Ждёт приёмки',
+      title: 'Согласовано, ожидается приёмка на площадке',
+      description: 'Срок поставки указан — инициатор отметит приход после получения товара.',
+      tone: 'amber',
+    };
+  }
+
   return {
     kind: 'waiting_other',
     isMyTurn: false,
-    shortTag: 'Ждёт поставки',
+    shortTag: 'В поставке',
     title: 'Согласовано, ждём доставку на площадку',
     description: 'Ответственные отметят получение позиций после прихода груза.',
     tone: 'amber',

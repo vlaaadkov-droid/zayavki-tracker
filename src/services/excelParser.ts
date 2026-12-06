@@ -143,10 +143,11 @@ export function extractCellLink(cell: XLSX.CellObject | undefined): string {
 }
 
 function normalizeUrl(url: string): string {
-  if (/^www\./i.test(url)) {
-    return `https://${url}`;
+  const decoded = url.replace(/&amp;/g, '&').trim();
+  if (/^www\./i.test(decoded)) {
+    return `https://${decoded}`;
   }
-  return url;
+  return decoded;
 }
 
 function parseRussianNumber(cell: XLSX.CellObject | undefined): number | null {
@@ -295,13 +296,27 @@ export function parseExcelSheet(
     }
     if (!hasAnyRowContent) continue;
 
-    // Пропуск строки ИТОГО (но запоминаем итоговую сумму на случай пустых сумм в позициях)
+    // Пропуск строки ИТОГО (но запоминаем итоговую сумму на случай пустых сумм в позициях;
+    // в фирменном шаблоне сумма ИТОГО находится в колонке K / последнем столбце)
     if (isTotalRow(firstColText, nameText)) {
+      let totalVal: number | null = null;
       if (colMap.sum !== undefined) {
-        const totalVal = parseRussianNumber(getCell(sheet, r, colMap.sum));
-        if (totalVal !== null && totalVal > 0) {
-          fallbackTotalFromSummaryRow = roundMoney(totalVal);
+        totalVal = parseRussianNumber(getCell(sheet, r, colMap.sum));
+      }
+      if ((totalVal === null || totalVal <= 0) && colMap.priority !== undefined) {
+        totalVal = parseRussianNumber(getCell(sheet, r, colMap.priority));
+      }
+      if (totalVal === null || totalVal <= 0) {
+        for (let c = range.e.c; c >= range.s.c; c--) {
+          const candidate = parseRussianNumber(getCell(sheet, r, c));
+          if (candidate !== null && candidate > 0) {
+            totalVal = candidate;
+            break;
+          }
         }
+      }
+      if (totalVal !== null && totalVal > 0) {
+        fallbackTotalFromSummaryRow = roundMoney(totalVal);
       }
       continue;
     }

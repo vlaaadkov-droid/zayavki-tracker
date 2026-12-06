@@ -5,7 +5,11 @@ import {
   inferCatalogCategory,
   LocalCatalogAdapter,
 } from '../services/catalogService';
-import { buildRequestWorkbook } from '../services/excelExporter';
+import {
+  buildBlankTemplateXlsxBytes,
+  buildRequestWorkbook,
+  buildStyledRequestXlsxBytes,
+} from '../services/excelExporter';
 import { inspectExcelWorkbook, parseExcelSheet } from '../services/excelParser';
 import type { ProcurementRequest } from '../types/procurement';
 
@@ -325,5 +329,66 @@ describe('catalogService & excelExporter', () => {
     expect(merged.items).toHaveLength(1);
     expect(merged.items[0].totalQuantityOrdered).toBe(170);
     expect(merged.items[0].favorite).toBe(true);
+  });
+
+  it('генерирует стилизованный .xlsx по фирменному шаблону (цвета, формулы, гиперссылки, валидация) и пустой шаблон', () => {
+    const req: ProcurementRequest = {
+      id: 'REQ-2026-099',
+      title: 'Заявка НДБ тест',
+      status: 'draft',
+      statusUpdatedAt: '2026-12-06T00:00:00Z',
+      createdAt: '2026-12-06T00:00:00Z',
+      totalAmount: 10655,
+      notes: '',
+      statusHistory: [],
+      items: [
+        {
+          id: 'n1',
+          section: '',
+          name: 'Кабель',
+          specs: 'ВВГ-Пнг А LS 3x2,5',
+          model: 'ККЗ',
+          manufacturer: 'ККЗ',
+          unit: 'м',
+          quantity: 100,
+          article: '16374246',
+          link: 'https://www.vseinstrumenti.ru/search/?searchQuery=1&searchType=autocomplete',
+          price: 106.55,
+          sum: 10655,
+          priority: 'Высокий',
+          received: false,
+        },
+      ],
+    };
+
+    const bytes = buildStyledRequestXlsxBytes(req);
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+
+    const rawText = new TextDecoder('utf-8').decode(bytes);
+    expect(rawText).toContain('FF1F3864');
+    expect(rawText).toContain('FFFFD700');
+    expect(rawText).toContain('SUM(J2:J2)');
+    expect(rawText).toContain('I2*F2');
+    expect(rawText).toContain('state="frozen"');
+    expect(rawText).toContain('<conditionalFormatting');
+    expect(rawText).toContain('&quot;Высокий,Средний,Низкий&quot;');
+    expect(rawText).toContain('searchQuery=1&amp;searchType=autocomplete');
+
+    // Чтение обратно через excelParser (включая итог в колонке K при пустой J у ИТОГО)
+    const wb = XLSX.read(bytes, { type: 'array', cellFormula: true });
+    const parsed = parseExcelSheet(wb, 'Заказ материалов', 'Заявка_НДБ.xlsx');
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0].link).toBe(
+      'https://www.vseinstrumenti.ru/search/?searchQuery=1&searchType=autocomplete'
+    );
+    expect(parsed.totalAmount).toBe(10655);
+
+    // Проверка пустого шаблона (2 форматированные строки шт/м + ИТОГО = 0)
+    const blankBytes = buildBlankTemplateXlsxBytes();
+    const blankRaw = new TextDecoder('utf-8').decode(blankBytes);
+    expect(blankRaw).toContain('ИТОГО');
+    expect(blankRaw).toContain('SUM(J2:J3)');
+    expect(blankRaw).toContain('FF1F3864');
   });
 });

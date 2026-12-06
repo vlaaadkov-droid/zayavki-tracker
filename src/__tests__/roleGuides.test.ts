@@ -11,6 +11,8 @@ import type {
 } from '../types/procurement';
 import {
   canDeleteRequest,
+  canManageRequestInvoices,
+  canQuickAttachInvoiceInList,
   formatDeliveryEtaSummary,
   getBuyerAssignmentPermissions,
   getNextActionForRequest,
@@ -410,5 +412,90 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
     expect(body).toContain('Коллеги, добрый день!');
     expect(body).toContain('согласовал');
     expect(body).toContain('плановый срок поставки');
+  });
+
+  it('scopes list actions and invoice permissions strictly per org role', () => {
+    const waitingInvoice = makeRequest({
+      status: 'waiting_invoice',
+      assignedBuyerId: null,
+      invoices: [],
+    });
+    const waitingApproval = makeRequest({ status: 'waiting_approval' });
+    const inDelivery = makeRequest({
+      status: 'in_delivery',
+      expectedDeliveryDate: undefined,
+    });
+
+    // Инженер ПТО (initiator) не видит действие «Прикрепить счёт»
+    const ptoWaiting = getNextActionForRequest(waitingInvoice, {
+      role: 'initiator',
+      currentUserId: 'user-initiator',
+      isInOrganization: true,
+    });
+    expect(ptoWaiting.isMyTurn).toBe(false);
+    expect(ptoWaiting.kind).toBe('waiting_other');
+    expect(
+      canQuickAttachInvoiceInList({
+        isInOrganization: true,
+        role: 'initiator',
+        currentUserId: 'user-initiator',
+        assignedBuyerId: null,
+      })
+    ).toBe(false);
+    expect(
+      canManageRequestInvoices({ isInOrganization: true, role: 'initiator' })
+    ).toBe(false);
+
+    // Админ не видит «Прикрепить счёт» на чужой/общей заявке и не видит «Согласуйте», если есть активный руководитель
+    const adminWaiting = getNextActionForRequest(waitingInvoice, {
+      role: 'admin',
+      currentUserId: 'user-admin',
+      isInOrganization: true,
+      hasActiveDirector: true,
+    });
+    expect(adminWaiting.isMyTurn).toBe(false);
+    expect(
+      canQuickAttachInvoiceInList({
+        isInOrganization: true,
+        role: 'admin',
+        currentUserId: 'user-admin',
+        assignedBuyerId: null,
+      })
+    ).toBe(false);
+
+    const adminApprovalWithDirector = getNextActionForRequest(waitingApproval, {
+      role: 'admin',
+      currentUserId: 'user-admin',
+      isInOrganization: true,
+      hasActiveDirector: true,
+    });
+    expect(adminApprovalWithDirector.isMyTurn).toBe(false);
+
+    // Если руководитель не задан, админ может согласовать сам
+    const adminApprovalNoDirector = getNextActionForRequest(waitingApproval, {
+      role: 'admin',
+      currentUserId: 'user-admin',
+      isInOrganization: true,
+      hasActiveDirector: false,
+    });
+    expect(adminApprovalNoDirector.isMyTurn).toBe(true);
+    expect(adminApprovalNoDirector.kind).toBe('director_decide');
+
+    // Снабженец в поставке без плановой даты получает «Укажите срок поставки»
+    const buyerEta = getNextActionForRequest(inDelivery, {
+      role: 'buyer',
+      currentUserId: 'user-buyer',
+      isInOrganization: true,
+    });
+    expect(buyerEta.kind).toBe('set_delivery_eta');
+    expect(buyerEta.isMyTurn).toBe(true);
+    expect(buyerEta.shortTag).toBe('Укажите срок поставки');
+
+    expect(
+      canManageRequestInvoices({ isInOrganization: true, role: 'director' })
+    ).toBe(false);
+    expect(
+      canManageRequestInvoices({ isInOrganization: true, role: 'buyer' })
+    ).toBe(true);
   });
 });
