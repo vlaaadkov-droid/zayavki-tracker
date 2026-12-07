@@ -179,11 +179,35 @@ export async function signInWithEmail(
   return data.user;
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(
+  client: SupabaseClient | null = supabaseClient,
+  globalTimeoutMs = 3500
+): Promise<void> {
   await clearCrossUserBrowserState();
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.auth.signOut();
-  if (error) {
-    throw new Error(translateAuthError(error.message));
+  if (!client) return;
+
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  let globalSucceeded = false;
+
+  try {
+    const result = await Promise.race([
+      client.auth.signOut({ scope: 'global' }),
+      new Promise<{ error: Error }>((resolve) => {
+        timerId = setTimeout(() => {
+          resolve({ error: new Error('Превышено время ожидания серверного выхода') });
+        }, globalTimeoutMs);
+      }),
+    ]);
+    globalSucceeded = !result?.error;
+  } catch {
+    globalSucceeded = false;
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  }
+
+  if (!globalSucceeded) {
+    await client.auth.signOut({ scope: 'local' }).catch(() => {});
   }
 }

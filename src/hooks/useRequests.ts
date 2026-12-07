@@ -817,15 +817,37 @@ export function useRequests({
       try {
         const text = await file.text();
         const imported = parseRequestsJson(text);
+        let importedCount = 0;
+        const failedErrors: string[] = [];
+
         for (const req of imported) {
-          await storageService.create({
-            ...req,
-            orgId: undefined,
-            siteId: undefined,
-          });
+          try {
+            await storageService.create({
+              ...req,
+              orgId: undefined,
+              siteId: undefined,
+            });
+            importedCount += 1;
+          } catch (itemErr) {
+            const msg = itemErr instanceof Error ? itemErr.message : String(itemErr);
+            failedErrors.push(`${req.id}: ${msg}`);
+          }
         }
-        await onReloadAll();
-        onShowToast(`Импортировано заявок из JSON: ${imported.length}`);
+
+        if (importedCount > 0) {
+          await onReloadAll();
+        }
+
+        if (failedErrors.length === 0) {
+          onShowToast(`Импортировано заявок из JSON: ${importedCount}`);
+        } else if (importedCount > 0) {
+          onShowToast(
+            `Импортировано ${importedCount} из ${imported.length} заявок. Ошибка: ${failedErrors[0]}`,
+            'error'
+          );
+        } else {
+          onShowToast(failedErrors[0] || 'Не удалось импортировать заявки из JSON', 'error');
+        }
       } catch (err) {
         onShowToast(err instanceof Error ? err.message : 'Ошибка импорта JSON', 'error');
       }

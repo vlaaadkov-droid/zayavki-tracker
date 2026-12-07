@@ -62,6 +62,44 @@ export function isUsingYandexProxy(): boolean {
   }
 }
 
+export function createTimeoutFetch(
+  timeoutMs = 20_000,
+  baseFetch: typeof fetch = fetch
+): typeof fetch {
+  return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const controller = new AbortController();
+    const extSignal = init?.signal;
+
+    const onExternalAbort = () => {
+      controller.abort(extSignal?.reason);
+    };
+
+    if (extSignal) {
+      if (extSignal.aborted) {
+        controller.abort(extSignal.reason);
+      } else {
+        extSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+
+    const timerId = setTimeout(() => {
+      controller.abort(new Error('Превышено время ожидания ответа сервера'));
+    }, timeoutMs);
+
+    try {
+      return await baseFetch(input, {
+        ...init,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timerId);
+      if (extSignal) {
+        extSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+  };
+}
+
 const supabaseUrl = getEffectiveSupabaseUrl();
 const supabaseAnonKey = getEnv('VITE_SUPABASE_ANON_KEY');
 
@@ -73,6 +111,9 @@ export const supabaseClient: SupabaseClient | null = isSupabaseConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+      },
+      global: {
+        fetch: createTimeoutFetch(20_000),
       },
     })
   : null;

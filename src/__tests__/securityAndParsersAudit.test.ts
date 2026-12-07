@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../services/supabaseClient', () => ({
@@ -18,7 +19,7 @@ import {
   MAX_EMAIL_ATTACHMENTS_BYTES,
   sendYandexSmtpEmail,
 } from '../services/mailService';
-import { parseRequestsJson } from '../services/storageService';
+import { SupabaseAdapter, parseRequestsJson } from '../services/storageService';
 
 function decodeBase64Utf8(b64: string): string {
   const binary = atob(b64);
@@ -150,5 +151,52 @@ describe('Security & parser hardening audit fixes (client services)', () => {
     expect(parsed[0].items[0].id).not.toBe('demo-item-101');
     expect(parsed[0].items[0].id).toMatch(uuidRe);
     expect(parsed[0].items[1].id).toBe('11111111-1111-4111-8111-000000000101');
+  });
+
+  it('SupabaseAdapter.create updates own row on 23505 conflict without calling maybeSingle', async () => {
+    const maybeSingleSpy = vi.fn();
+    const insertSpy = vi.fn().mockResolvedValue({
+      error: { code: '23505', message: 'duplicate key value violates unique constraint' },
+    });
+    const updateSelectSpy = vi.fn().mockResolvedValue({ data: [{ id: 'DEMO-1' }], error: null });
+    const updateEqUserSpy = vi.fn(() => ({ select: updateSelectSpy }));
+    const updateEqIdSpy = vi.fn(() => ({ eq: updateEqUserSpy }));
+    const updateSpy = vi.fn(() => ({ eq: updateEqIdSpy }));
+
+    const childEqUserSpy = vi.fn().mockResolvedValue({ data: [], error: null });
+    const childEqReqSpy = vi.fn(() => ({ eq: childEqUserSpy }));
+    const childSelectSpy = vi.fn(() => ({ eq: childEqReqSpy }));
+    const childUpsertSpy = vi.fn().mockResolvedValue({ error: null });
+
+    const fromSpy = vi.fn((table: string) => {
+      if (table === 'requests') {
+        return {
+          insert: insertSpy,
+          update: updateSpy,
+          select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: maybeSingleSpy })) })),
+        };
+      }
+      return {
+        select: childSelectSpy,
+        upsert: childUpsertSpy,
+      };
+    });
+
+    const adapter = new SupabaseAdapter({ from: fromSpy } as unknown as SupabaseClient);
+    const created = await adapter.create({
+      id: 'DEMO-1',
+      title: 'Повторный импорт',
+      status: 'draft',
+      notes: '',
+      items: [],
+    });
+
+    expect(created.id).toBe('DEMO-1');
+    expect(insertSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(updateEqIdSpy).toHaveBeenCalledWith('id', 'DEMO-1');
+    expect(updateEqUserSpy).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(updateSelectSpy).toHaveBeenCalledWith('id');
+    expect(maybeSingleSpy).not.toHaveBeenCalled();
   });
 });

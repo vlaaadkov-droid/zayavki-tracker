@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signOut } from '../services/authService';
+import { createTimeoutFetch } from '../services/supabaseClient';
 import {
   clearLocalAiSettings,
   getAliceConfig,
@@ -217,5 +218,54 @@ describe('userSettingsService & local AI cleanup', () => {
     expect(globalThis.localStorage.getItem('procurement_requests_v1')).toBeNull();
     expect(globalThis.localStorage.getItem('procurement_catalog_v1')).toBeNull();
     expect(globalThis.localStorage.getItem('procurement_offline_requests_user-1')).toBeNull();
+  });
+
+  it('createTimeoutFetch прерывает зависший сетевой запрос по таймауту', async () => {
+    const mockFetch = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(init.signal?.reason ?? new Error('aborted'));
+          });
+        })
+    );
+    const timedFetch = createTimeoutFetch(25, mockFetch as unknown as typeof fetch);
+
+    await expect(timedFetch('https://example.com/rest/v1/requests')).rejects.toThrow(
+      /Превышено время ожидания/
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('signOut переключается на локальный выход, если серверный logout завис или вернул ошибку', async () => {
+    const hangingClient = {
+      auth: {
+        signOut: vi.fn((opts?: { scope?: string }) => {
+          if (opts?.scope === 'local') {
+            return Promise.resolve({ error: null });
+          }
+          return new Promise(() => {});
+        }),
+      },
+    } as unknown as SupabaseClient;
+
+    await expect(signOut(hangingClient, 20)).resolves.toBeUndefined();
+    expect(hangingClient.auth.signOut).toHaveBeenCalledWith({ scope: 'global' });
+    expect(hangingClient.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+
+    const errorClient = {
+      auth: {
+        signOut: vi.fn((opts?: { scope?: string }) => {
+          if (opts?.scope === 'local') {
+            return Promise.resolve({ error: null });
+          }
+          return Promise.resolve({ error: new Error('network failed') });
+        }),
+      },
+    } as unknown as SupabaseClient;
+
+    await expect(signOut(errorClient, 20)).resolves.toBeUndefined();
+    expect(errorClient.auth.signOut).toHaveBeenCalledWith({ scope: 'global' });
+    expect(errorClient.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });

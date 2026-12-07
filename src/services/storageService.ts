@@ -681,21 +681,14 @@ export class SupabaseAdapter implements StorageAdapter {
     const { error: reqErr } = await this.client.from('requests').insert(buildRow(id));
     if (reqErr) {
       if (reqErr.code === '23505') {
-        const { data: ownRow } = await this.client
+        const { data: updatedRows, error: updErr } = await this.client
           .from('requests')
-          .select('id')
+          .update(buildRow(id))
           .eq('id', id)
           .eq('user_id', userId)
-          .maybeSingle();
-
-        if (ownRow) {
-          const { error: updErr } = await this.client
-            .from('requests')
-            .update(buildRow(id))
-            .eq('id', id)
-            .eq('user_id', userId);
-          if (updErr) throw new Error(`Supabase: ${updErr.message}`);
-        } else {
+          .select('id');
+        if (updErr) throw new Error(`Supabase: ${updErr.message}`);
+        if (!updatedRows || updatedRows.length === 0) {
           id = `${id}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
           const { error: retryErr } = await this.client.from('requests').insert(buildRow(id));
           if (retryErr) throw new Error(`Supabase: ${retryErr.message}`);
