@@ -3,7 +3,7 @@ import { URGENCY_META } from '../constants/organization';
 import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatInvoiceDelta } from '../utils/formatters';
 import { getNextActionForRequest } from '../utils/roleGuides';
-import { SlaBadge, StatusBadge } from './StatusBadge';
+import { SlaBadge, StatusBadge, StatusProgressBar } from './StatusBadge';
 
 interface RequestsCardListProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
@@ -134,7 +134,10 @@ export function RequestsCardList({
             )}
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge status={request.status} compact isInOrganization={isInOrganization} />
+              <div className="flex flex-col items-start gap-1.5">
+                <StatusBadge status={request.status} compact isInOrganization={isInOrganization} />
+                <StatusProgressBar status={request.status} />
+              </div>
               <div className="text-right tabular-nums">
                 <span className="font-mono text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   {request.invoiceAmount !== undefined

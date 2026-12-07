@@ -33,7 +33,7 @@ export interface StatusMeta {
 }
 
 const NEUTRAL_PILL =
-  'bg-slate-100 text-[#0F172A] border-slate-300/90 dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:border-white/[0.12]';
+  'bg-slate-50/90 text-[#0F172A] border-[#2563EB]/[0.16] dark:bg-white/[0.06] dark:text-[#E2E8F0] dark:border-white/[0.12]';
 
 export function buildStatusMetaMap(
   prefs: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
@@ -68,9 +68,8 @@ export function buildStatusMetaMap(
     in_delivery: {
       label: 'Согласовано / В пути',
       shortLabel: 'В пути',
-      badgeClass:
-        'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/55 dark:bg-[#FFD60A]/18 dark:text-[#FFD60A] dark:border-[#FFD60A]/35',
-      dotClass: 'bg-[#D97706] dark:bg-[#FFD60A]',
+      badgeClass: NEUTRAL_PILL,
+      dotClass: 'bg-[#8B5CF6] dark:bg-[#A78BFA]',
     },
     partial: {
       label: 'Частично получено',
@@ -145,3 +144,68 @@ export function getSlaRules(
 export const SLA_RULES: Partial<Record<RequestStatus, SlaRule>> = getSlaRules(
   DEFAULT_WORKSPACE_PREFERENCES
 );
+
+/**
+ * Номер шага (0..5) в 5-шаговой цепочке закупки для мини-прогрессбара «Тихого хрусталя».
+ */
+export function getStatusProgressStep(status: RequestStatus): number {
+  switch (status) {
+    case 'draft':
+      return 1;
+    case 'waiting_invoice':
+      return 2;
+    case 'waiting_approval':
+      return 3;
+    case 'in_delivery':
+    case 'partial':
+      return 4;
+    case 'completed':
+      return 5;
+    case 'rejected':
+    default:
+      return 0;
+  }
+}
+
+export type PipelineStageKey = 'initiator' | 'supply' | 'director' | 'receiving';
+
+export interface PipelineStageMeta {
+  key: PipelineStageKey;
+  title: string;
+  subtitle: string;
+  dotClass: string;
+}
+
+export const PIPELINE_STAGES: readonly PipelineStageMeta[] = [
+  {
+    key: 'initiator',
+    title: 'От инициатора',
+    subtitle: 'черновики и подготовка',
+    dotClass: 'bg-slate-400 dark:bg-slate-400',
+  },
+  {
+    key: 'supply',
+    title: 'У снабженца',
+    subtitle: 'счета и сверка',
+    dotClass: 'bg-[#F59E0B] dark:bg-[#FF9F0A]',
+  },
+  {
+    key: 'director',
+    title: 'У руководителя',
+    subtitle: 'согласование и оплата',
+    dotClass: 'bg-[#0062CC] dark:bg-[#0A84FF]',
+  },
+  {
+    key: 'receiving',
+    title: 'Приёмка и архив',
+    subtitle: 'в пути, приход, закрыто',
+    dotClass: 'bg-[#34C759] dark:bg-[#30D158]',
+  },
+] as const;
+
+export function getPipelineStageKey(status: RequestStatus): PipelineStageKey {
+  if (status === 'draft') return 'initiator';
+  if (status === 'waiting_invoice') return 'supply';
+  if (status === 'waiting_approval') return 'director';
+  return 'receiving';
+}

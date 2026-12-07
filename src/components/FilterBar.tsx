@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Columns3, LayoutList, Search, X } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
@@ -11,10 +11,13 @@ import type {
 import { CustomSelect } from './CustomSelect';
 
 export type BuyerQueueFilter = 'all' | 'unassigned' | 'mine';
+export type RequestsViewMode = 'table' | 'stages';
 
 interface FilterBarProps {
   activeTab: ListTab;
   onTabChange: (tab: ListTab) => void;
+  viewMode?: RequestsViewMode;
+  onViewModeChange?: (mode: RequestsViewMode) => void;
   activeCount: number;
   archiveCount: number;
   allCount: number;
@@ -36,6 +39,8 @@ interface FilterBarProps {
 export function FilterBar({
   activeTab,
   onTabChange,
+  viewMode,
+  onViewModeChange,
   activeCount,
   archiveCount,
   allCount,
@@ -67,27 +72,62 @@ export function FilterBar({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex h-9 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
-          {tabs.map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex h-9 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+            {tabs.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onTabChange(tab.id)}
+                  className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs transition ${
+                    selected
+                      ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+                      : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-xs opacity-75 tabular-nums">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {viewMode && onViewModeChange && (
+            <div
+              className="inline-flex h-9 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]"
+              role="group"
+              aria-label="Вид списка заявок"
+            >
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => onTabChange(tab.id)}
-                className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs transition ${
-                  selected
+                onClick={() => onViewModeChange('table')}
+                className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs transition ${
+                  viewMode === 'table'
                     ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
                     : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span className="font-mono text-xs opacity-75 tabular-nums">
-                  {tab.count}
-                </span>
+                <LayoutList className="h-3.5 w-3.5" />
+                <span>Таблица</span>
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => onViewModeChange('stages')}
+                className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs transition ${
+                  viewMode === 'stages'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <Columns3 className="h-3.5 w-3.5" />
+                <span>Этапы</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-1 flex-col gap-2 sm:max-w-2xl sm:flex-row sm:items-center">

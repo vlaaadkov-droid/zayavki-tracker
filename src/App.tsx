@@ -9,12 +9,13 @@ import { DashboardCards } from './components/DashboardCards';
 import { EmailTemplatesModal } from './components/EmailTemplatesModal';
 import { ExcelDropZone } from './components/ExcelDropZone';
 import { ExcelImportConfirmModal } from './components/ExcelImportConfirmModal';
-import { FilterBar, type BuyerQueueFilter } from './components/FilterBar';
+import { FilterBar, type BuyerQueueFilter, type RequestsViewMode } from './components/FilterBar';
 import { Header } from './components/Header';
 import { ItemEditModal } from './components/ItemEditModal';
 import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
 import { RequestsCardList } from './components/RequestsCardList';
+import { RequestsKanbanBoard } from './components/RequestsKanbanBoard';
 import { RequestsTable } from './components/RequestsTable';
 import { RoleActionBanner } from './components/RoleActionBanner';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
@@ -90,6 +91,25 @@ export function App() {
   const [urgencyFilter, setUrgencyFilter] = useState<RequestUrgency | 'all'>('all');
   const [buyerFilter, setBuyerFilter] = useState<BuyerQueueFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [requestsViewMode, setRequestsViewMode] = useState<RequestsViewMode>(() => {
+    try {
+      const saved =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('procurement_requests_view_mode_v1')
+          : null;
+      return saved === 'table' ? 'table' : 'stages';
+    } catch {
+      return 'stages';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('procurement_requests_view_mode_v1', requestsViewMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [requestsViewMode]);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('profile');
@@ -1056,6 +1076,8 @@ export function App() {
               <FilterBar
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
+                viewMode={requestsViewMode}
+                onViewModeChange={setRequestsViewMode}
                 activeCount={activeCount}
                 archiveCount={archiveCount}
                 allCount={visibleRequests.length}
@@ -1133,6 +1155,26 @@ export function App() {
                     </button>
                   )}
                 </div>
+              ) : requestsViewMode === 'stages' ? (
+                <RequestsKanbanBoard
+                  items={filteredMatches}
+                  selectedId={selectedId}
+                  sitesMap={sitesMap}
+                  currentUserRole={membership?.role ?? null}
+                  currentUserId={authUser?.id ?? null}
+                  isInOrganization={Boolean(organization)}
+                  hasActiveDirector={members.some((m) => m.isActive && m.role === 'director')}
+                  onSelect={setSelectedId}
+                  onOpenInvoiceFile={(reqId, invId, sp) =>
+                    void handleOpenInvoiceFile(reqId, invId, sp)
+                  }
+                  onQuickTakeInWork={(req) => {
+                    const ownerId = req.ownerId || authUser?.id;
+                    if (ownerId && authUser?.id) {
+                      void handleAssignBuyer(ownerId, req.id, authUser.id);
+                    }
+                  }}
+                />
               ) : (
                 <>
                   <RequestsTable

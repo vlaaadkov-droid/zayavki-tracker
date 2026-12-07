@@ -1,5 +1,5 @@
 import { AlertTriangle, Clock } from 'lucide-react';
-import { getStatusMeta } from '../constants/statuses';
+import { getStatusMeta, getStatusProgressStep } from '../constants/statuses';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type { RequestStatus } from '../types/procurement';
 import { formatDays } from '../utils/formatters';
@@ -25,6 +25,35 @@ export function StatusBadge({
       <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${meta.dotClass}`} />
       <span className="leading-none">{compact ? meta.shortLabel : meta.label}</span>
     </span>
+  );
+}
+
+/**
+ * Компактный 5-шаговый мини-прогрессбар цепочки заявки для стиля «Тихий хрусталь».
+ */
+export function StatusProgressBar({ status }: { status: RequestStatus }) {
+  const step = getStatusProgressStep(status);
+  const isRejected = status === 'rejected';
+  const isCompleted = status === 'completed';
+
+  return (
+    <div
+      className="inline-flex items-center gap-1"
+      title={isRejected ? 'Заявка отклонена' : `Этап ${step} из 5`}
+      aria-label={isRejected ? 'Заявка отклонена' : `Этап ${step} из 5`}
+    >
+      {[1, 2, 3, 4, 5].map((index) => {
+        let barClass = 'bg-slate-900/[0.12] dark:bg-white/[0.14]';
+        if (isRejected) {
+          if (index === 1) barClass = 'bg-[#FF3B30] dark:bg-[#FF453A]';
+        } else if (isCompleted) {
+          barClass = 'bg-[#34C759] dark:bg-[#30D158]';
+        } else if (index <= step) {
+          barClass = 'bg-[#0062CC] dark:bg-[#0A84FF]';
+        }
+        return <span key={index} className={`h-1.5 w-3.5 rounded-full ${barClass}`} />;
+      })}
+    </div>
   );
 }
 

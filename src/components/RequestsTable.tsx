@@ -4,7 +4,7 @@ import { URGENCY_META } from '../constants/organization';
 import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
 import { getNextActionForRequest, canQuickAttachInvoiceInList } from '../utils/roleGuides';
-import { SlaBadge, StatusBadge } from './StatusBadge';
+import { SlaBadge, StatusBadge, StatusProgressBar } from './StatusBadge';
 
 interface RequestsTableProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
@@ -115,7 +115,7 @@ export function RequestsTable({
                     : 'hover:bg-[#0062CC]/[0.055] active:bg-[#0062CC]/[0.12] dark:hover:bg-[#0A84FF]/[0.09] dark:active:bg-[#0A84FF]/[0.20]'
                 }`}
               >
-                <td className="max-w-[300px] px-3 py-3 align-top">
+                <td className="max-w-[300px] px-3 py-2.5 align-top">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-mono text-xs font-medium whitespace-nowrap text-[#475569] tabular-nums dark:text-[#CBD5E1]">
                       {request.id}
@@ -173,18 +173,23 @@ export function RequestsTable({
                   )}
                 </td>
 
-                <td className="px-3 py-3 align-top">
-                  <StatusBadge status={request.status} isInOrganization={isInOrganization} />
+                <td className="px-3 py-2.5 align-top">
+                  <div className="space-y-1.5">
+                    <StatusBadge status={request.status} isInOrganization={isInOrganization} />
+                    <div>
+                      <StatusProgressBar status={request.status} />
+                    </div>
+                  </div>
                 </td>
 
-                <td className="px-3 py-3 text-right align-top tabular-nums whitespace-nowrap">
+                <td className="px-3 py-2.5 text-right align-top tabular-nums whitespace-nowrap">
                   <span className="font-mono font-medium text-[#475569] dark:text-[#CBD5E1]">
                     {formatCurrency(request.totalAmount)}
                   </span>
                 </td>
 
                 <td
-                  className="px-3 py-3 align-top"
+                  className="px-3 py-2.5 align-top"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {hasInvoiceData ? (
@@ -274,7 +279,7 @@ export function RequestsTable({
                   )}
                 </td>
 
-                <td className="px-3 py-3 align-top">
+                <td className="px-3 py-2.5 align-top">
                   <SlaBadge
                     status={request.status}
                     statusUpdatedAt={request.statusUpdatedAt}
@@ -282,7 +287,7 @@ export function RequestsTable({
                   />
                 </td>
 
-                <td className="px-3 py-3 align-top">
+                <td className="px-3 py-2.5 align-top">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums dark:text-[#F5F5F7]">
                       {receivedCount}/{totalCount}
@@ -300,7 +305,7 @@ export function RequestsTable({
                   </div>
                 </td>
 
-                <td className="px-3 py-3 text-right align-top">
+                <td className="px-3 py-2.5 text-right align-top">
                   <div
                     className="inline-flex items-center justify-end gap-1.5"
                     onClick={(e) => e.stopPropagation()}
