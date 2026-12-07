@@ -137,7 +137,7 @@ export function Header({
 
   return (
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-slate-900/[0.12] dark:border-white/[0.1]">
-      <div className="w-full px-3 py-2.5 sm:px-6 lg:px-8 space-y-2 md:space-y-0">
+      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
             <button
@@ -147,9 +147,9 @@ export function Header({
               className="group flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-2xl pr-0.5 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-1"
             >
               <BrandLogoOrbit size="sm" />
-              <div className="min-w-0 overflow-hidden">
+              <div className="min-w-0 py-0.5">
                 <BrandWordmark size="sm" as="h1" />
-                <p className="mt-0.5 hidden pl-1 text-xs font-medium text-[#475569] lg:block dark:text-[#CBD5E1]">
+                <p className="mt-0.5 hidden truncate pl-1 text-xs font-medium text-[#475569] lg:block dark:text-[#CBD5E1]">
                   {organizationName
                     ? roleLabel
                       ? `${organizationName} · ${roleLabel}`

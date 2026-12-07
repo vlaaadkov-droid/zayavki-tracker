@@ -580,7 +580,7 @@ export function CatalogView({
             </div>
           </div>
 
-          <div className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
+          <div className="flex flex-1 flex-wrap items-center gap-2 sm:max-w-lg sm:justify-end">
             <input
               type="text"
               value={draftTitle}

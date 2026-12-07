@@ -356,7 +356,7 @@ export function ApprovalsView({
           onClick={handleCloseModal}
         >
           <div
-            className="ios-sheet relative flex h-[100dvh] w-full flex-col overflow-hidden md:h-[min(92vh,880px)] md:max-w-[calc(100vw-2rem)] lg:max-w-[calc(100vw-3rem)] md:rounded-3xl"
+            className="ios-sheet relative flex h-[100dvh] w-full flex-col overflow-hidden md:h-[min(92vh,880px)] md:max-w-[1440px] md:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Шапка модалки */}

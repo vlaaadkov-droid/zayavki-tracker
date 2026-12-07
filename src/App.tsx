@@ -903,7 +903,7 @@ export function App() {
           onOpenWelcome={() => setIsWelcomeOpen(true)}
         />
 
-        <main className="safe-bottom-page w-full space-y-5 px-3 py-5 sm:px-6 lg:px-8">
+        <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
           {organizations.length > 0 && (
             <div className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">

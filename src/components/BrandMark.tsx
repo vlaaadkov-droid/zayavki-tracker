@@ -71,19 +71,19 @@ const WORDMARK_SIZE_CONFIG: Record<
   { shell: string; primaryWord: string; badgeWord: string }
 > = {
   sm: {
-    shell: 'gap-1.5 px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5',
-    primaryWord: 'pl-0.5 text-[12px] sm:text-[14.5px]',
-    badgeWord: 'px-2 py-0.5 text-[10.5px] sm:px-2.5 sm:py-0.5 sm:text-[12.5px]',
+    shell: 'min-h-[34px] gap-1.5 px-2.5 py-1.5 sm:min-h-[38px] sm:gap-2 sm:px-3 sm:py-1.5',
+    primaryWord: 'pl-0.5 text-[12px] leading-none sm:text-[14.5px]',
+    badgeWord: 'px-2 py-1 text-[10.5px] leading-none sm:px-2.5 sm:py-1 sm:text-[12.5px]',
   },
   md: {
-    shell: 'gap-2 px-4 py-1.5',
-    primaryWord: 'pl-1 text-[18px]',
-    badgeWord: 'px-3 py-0.5 text-[16px]',
+    shell: 'min-h-[44px] gap-2 px-4 py-2',
+    primaryWord: 'pl-1 text-[18px] leading-none',
+    badgeWord: 'px-3 py-1 text-[16px] leading-none',
   },
   lg: {
-    shell: 'gap-2.5 px-4.5 py-2',
-    primaryWord: 'pl-1 text-[21px] sm:text-[23px]',
-    badgeWord: 'px-3.5 py-0.5 text-[19px] sm:text-[21px]',
+    shell: 'min-h-[50px] gap-2.5 px-4.5 py-2.5',
+    primaryWord: 'pl-1 text-[21px] leading-none sm:text-[23px]',
+    badgeWord: 'px-3.5 py-1 text-[19px] leading-none sm:text-[21px]',
   },
 };
 

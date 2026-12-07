@@ -337,7 +337,7 @@ export function CompanyView({
         </div>
 
         <div
-          className={`grid grid-cols-1 gap-4 ${canCreateOrganization ? 'lg:grid-cols-2' : ''}`}
+          className={`grid grid-cols-1 gap-4 ${canCreateOrganization ? 'lg:grid-cols-2' : 'max-w-xl'}`}
         >
           {canCreateOrganization && createCompanyForm}
 
