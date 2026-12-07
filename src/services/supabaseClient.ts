@@ -103,6 +103,87 @@ export function createTimeoutFetch(
 const supabaseUrl = getEffectiveSupabaseUrl();
 const supabaseAnonKey = getEnv('VITE_SUPABASE_ANON_KEY');
 
+export const REMEMBER_ME_STORAGE_KEY = 'procurement_remember_me_v1';
+export const LAST_EMAIL_STORAGE_KEY = 'procurement_last_login_email_v1';
+
+function safeGetWebStorage(kind: 'local' | 'session'): Storage | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return kind === 'local' ? (window.localStorage ?? null) : (window.sessionStorage ?? null);
+  } catch {
+    return null;
+  }
+}
+
+export function getRememberMePreference(): boolean {
+  try {
+    const raw = safeGetWebStorage('local')?.getItem(REMEMBER_ME_STORAGE_KEY);
+    if (raw === 'false') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function setRememberMePreference(remember: boolean): void {
+  try {
+    safeGetWebStorage('local')?.setItem(REMEMBER_ME_STORAGE_KEY, remember ? 'true' : 'false');
+  } catch {
+    // ignore
+  }
+}
+
+export function getRememberedEmail(): string {
+  try {
+    if (!getRememberMePreference()) return '';
+    return (safeGetWebStorage('local')?.getItem(LAST_EMAIL_STORAGE_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setRememberedEmail(email: string): void {
+  const clean = email.trim().toLowerCase();
+  try {
+    const storage = safeGetWebStorage('local');
+    if (!storage) return;
+    if (clean) {
+      storage.setItem(LAST_EMAIL_STORAGE_KEY, clean);
+    } else {
+      storage.removeItem(LAST_EMAIL_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function createAdaptiveAuthStorage() {
+  return {
+    getItem(key: string): string | null {
+      const localVal = safeGetWebStorage('local')?.getItem(key) ?? null;
+      if (localVal !== null) return localVal;
+      return safeGetWebStorage('session')?.getItem(key) ?? null;
+    },
+    setItem(key: string, value: string): void {
+      if (getRememberMePreference()) {
+        safeGetWebStorage('local')?.setItem(key, value);
+        safeGetWebStorage('session')?.removeItem(key);
+      } else {
+        safeGetWebStorage('session')?.setItem(key, value);
+        safeGetWebStorage('local')?.removeItem(key);
+      }
+    },
+    removeItem(key: string): void {
+      safeGetWebStorage('local')?.removeItem(key);
+      safeGetWebStorage('session')?.removeItem(key);
+    },
+  };
+}
+
+export function getSupabaseAnonKey(): string {
+  return supabaseAnonKey;
+}
+
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabaseClient: SupabaseClient | null = isSupabaseConfigured
@@ -111,6 +192,7 @@ export const supabaseClient: SupabaseClient | null = isSupabaseConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        storage: createAdaptiveAuthStorage(),
       },
       global: {
         fetch: createTimeoutFetch(20_000),

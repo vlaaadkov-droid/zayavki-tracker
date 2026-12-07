@@ -705,7 +705,7 @@ export function RequestDetailDrawer({
       onClick={handleCloseDrawer}
     >
       <aside
-        className="ios-sheet flex h-[100dvh] w-full flex-col overflow-hidden md:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] md:max-w-[1520px] md:rounded-3xl"
+        className="ios-sheet flex h-[100dvh] w-full flex-col overflow-hidden md:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] md:max-w-[calc(100vw-2rem)] lg:max-w-[calc(100vw-3rem)] md:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Компактная верхняя панель на мобильных (iPhone / Android): ничего не сжимает и не залезает на Dynamic Island */}

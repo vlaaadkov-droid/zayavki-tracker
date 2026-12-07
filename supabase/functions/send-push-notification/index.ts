@@ -184,7 +184,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Notification not found' }, 404, corsHeaders);
   }
 
-  // Разрешаем отправку Push только если вызывающий — автор заявки или назначенный согласующий
+  // Разрешаем отправку Push получателю, автору заявки, согласующему или любому активному коллеге той же компании
   let isAuthorizedParticipant =
     callerUserId === notif.user_id ||
     (Boolean(notif.request_owner_id) && callerUserId === notif.request_owner_id);
@@ -200,6 +200,32 @@ Deno.serve(async (req: Request) => {
     if (checkRes.ok) {
       const rows = (await checkRes.json()) as { id: string }[];
       isAuthorizedParticipant = rows.length > 0;
+    }
+
+    if (!isAuthorizedParticipant) {
+      const reqUrl =
+        `${supabaseUrl}/rest/v1/requests` +
+        `?user_id=eq.${encodeURIComponent(notif.request_owner_id)}` +
+        `&id=eq.${encodeURIComponent(notif.request_id)}` +
+        `&select=org_id`;
+      const reqRes = await fetch(reqUrl, { headers: adminHeaders });
+      if (reqRes.ok) {
+        const reqRows = (await reqRes.json()) as { org_id?: string | null }[];
+        const orgId = reqRows[0]?.org_id;
+        if (orgId) {
+          const memberUrl =
+            `${supabaseUrl}/rest/v1/organization_members` +
+            `?org_id=eq.${encodeURIComponent(orgId)}` +
+            `&user_id=eq.${encodeURIComponent(callerUserId)}` +
+            `&is_active=eq.true` +
+            `&select=user_id`;
+          const memberRes = await fetch(memberUrl, { headers: adminHeaders });
+          if (memberRes.ok) {
+            const memberRows = (await memberRes.json()) as { user_id: string }[];
+            isAuthorizedParticipant = memberRows.length > 0;
+          }
+        }
+      }
     }
   }
 
@@ -256,6 +282,7 @@ Deno.serve(async (req: Request) => {
           }),
           options: {
             ttl: 86400,
+            urgency: 'high',
           },
         },
         subscription,

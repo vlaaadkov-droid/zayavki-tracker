@@ -15,6 +15,8 @@ export const ACTIVE_WORKSPACE_STORAGE_KEY = 'procurement_active_workspace_v1';
 
 const EMPTY_ORG_CONTEXT: OrganizationContextData = {
   isPlatformAdmin: false,
+  canCreateOrganization: false,
+  ownedOrganizationsCount: 0,
   organizations: [],
   organization: null,
   membership: null,
@@ -151,8 +153,20 @@ export async function fetchMyOrganizationContext(
     return EMPTY_ORG_CONTEXT;
   }
   const payload = data as Partial<OrganizationContextData>;
+  const isPlatformAdmin = Boolean(payload.isPlatformAdmin);
+  const ownedOrganizationsCount =
+    typeof payload.ownedOrganizationsCount === 'number'
+      ? payload.ownedOrganizationsCount
+      : 0;
+  const canCreateOrganization =
+    typeof payload.canCreateOrganization === 'boolean'
+      ? payload.canCreateOrganization
+      : isPlatformAdmin;
+
   return {
-    isPlatformAdmin: Boolean(payload.isPlatformAdmin),
+    isPlatformAdmin,
+    canCreateOrganization,
+    ownedOrganizationsCount,
     organizations: Array.isArray(payload.organizations) ? payload.organizations : [],
     organization: payload.organization ?? null,
     membership: payload.membership ?? null,
@@ -163,6 +177,28 @@ export async function fetchMyOrganizationContext(
       typeof payload.personalRequestsCount === 'number'
         ? payload.personalRequestsCount
         : 0,
+  };
+}
+
+export async function deleteOrganization(
+  orgId: string,
+  confirmName: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ deletedOrgId: string; name: string }> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('delete_organization', {
+    p_org_id: orgId,
+    p_confirm_name: confirmName.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось удалить компанию');
+  }
+  const payload = (data ?? {}) as { deletedOrgId?: string; name?: string };
+  return {
+    deletedOrgId: payload.deletedOrgId ?? orgId,
+    name: payload.name ?? confirmName.trim(),
   };
 }
 

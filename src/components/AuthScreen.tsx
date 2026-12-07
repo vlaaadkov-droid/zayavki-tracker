@@ -15,7 +15,11 @@ import { useEffect, useState } from 'react';
 import { ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
-import { signInWithEmail, signUpWithEmail } from '../services/authService';
+import {
+  checkLoginIdAvailable,
+  signInWithEmail,
+  signUpWithEmail,
+} from '../services/authService';
 import {
   clearPendingInviteCode,
   getPendingInviteCode,
@@ -23,9 +27,42 @@ import {
   savePendingJoinProfile,
   setPendingInviteCode,
 } from '../services/organizationService';
+import {
+  getRememberMePreference,
+  getRememberedEmail,
+  setRememberMePreference,
+} from '../services/supabaseClient';
 import type { InvitePreview } from '../types/procurement';
 import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
 import { markPendingSignupWelcome } from '../utils/welcome';
+
+type LoginCheckState = 'idle' | 'checking' | 'available' | 'taken' | 'error';
+
+function tryStoreBrowserCredential(email: string, password: string, displayName?: string): void {
+  try {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+    const win = window as unknown as {
+      PasswordCredential?: new (init: {
+        id: string;
+        password: string;
+        name?: string;
+      }) => Credential;
+    };
+    const credsApi = navigator.credentials as
+      | (CredentialsContainer & { store?: (cred: Credential) => Promise<Credential | void> })
+      | undefined;
+    if (win.PasswordCredential && credsApi?.store) {
+      const cred = new win.PasswordCredential({
+        id: email.trim().toLowerCase(),
+        password,
+        name: displayName?.trim() || email.trim().toLowerCase(),
+      });
+      void credsApi.store(cred).catch(() => {});
+    }
+  } catch {
+    // Игнорируем в браузерах без PasswordCredential API
+  }
+}
 
 interface AuthScreenProps {
   theme: Theme;
@@ -34,8 +71,10 @@ interface AuthScreenProps {
 
 export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => getRememberedEmail());
+  const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
   const [loginId, setLoginId] = useState('');
+  const [loginCheckState, setLoginCheckState] = useState<LoginCheckState>('idle');
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
   const [inviteCode, setInviteCode] = useState<string | null>(null);
@@ -46,6 +85,37 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'register') {
+      setLoginCheckState('idle');
+      return;
+    }
+    const clean = normalizeLoginId(loginId);
+    if (!clean || !isValidLoginId(clean)) {
+      setLoginCheckState('idle');
+      return;
+    }
+
+    let cancelled = false;
+    setLoginCheckState('checking');
+    const timerId = window.setTimeout(() => {
+      void checkLoginIdAvailable(clean)
+        .then((available) => {
+          if (cancelled) return;
+          setLoginCheckState(available ? 'available' : 'taken');
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setLoginCheckState('error');
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [loginId, mode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -96,10 +166,18 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       return;
     }
 
+    if (mode === 'register' && loginCheckState === 'taken') {
+      setError('Этот логин уже занят — выберите другой');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       if (mode === 'login') {
-        await signInWithEmail(email, password);
+        await signInWithEmail(email, password, { rememberMe });
+        if (rememberMe) {
+          tryStoreBrowserCredential(email, password);
+        }
       } else {
         if (inviteCode) {
           savePendingJoinProfile(fullName, position);
@@ -109,6 +187,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           position,
         });
         markPendingSignupWelcome(email);
+        tryStoreBrowserCredential(email, password, fullName || `@${cleanLogin}`);
         if (res.needsEmailConfirmation) {
           setInfo(
             `Аккаунт @${cleanLogin} создан! Подтвердите почту по ссылке из письма, затем войдите.`
@@ -228,15 +307,26 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
+        <form
+          method="post"
+          action="#"
+          autoComplete="on"
+          onSubmit={(e) => void handleSubmit(e)}
+          className="mt-4 space-y-3"
+        >
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+            <label
+              htmlFor="auth-email"
+              className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+            >
               Электронная почта
             </label>
             <input
+              id="auth-email"
+              name={mode === 'login' ? 'username' : 'email'}
               type="email"
               inputMode="email"
-              autoComplete="email"
+              autoComplete={mode === 'login' ? 'username' : 'email'}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -247,7 +337,10 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+              <label
+                htmlFor="auth-login-id"
+                className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+              >
                 Индивидуальный логин (Login ID)
               </label>
               <div className="relative">
@@ -255,8 +348,10 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   @
                 </span>
                 <input
+                  id="auth-login-id"
+                  name="nickname"
                   type="text"
-                  autoComplete="username"
+                  autoComplete="off"
                   spellCheck={false}
                   required
                   value={loginId}
@@ -265,6 +360,29 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-3.5 pl-8 font-mono text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                 />
               </div>
+              {loginCheckState === 'checking' && (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>Проверяем доступность логина…</span>
+                </p>
+              )}
+              {loginCheckState === 'available' && (
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#1B7A34] dark:text-[#30D158]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Логин @{normalizeLoginId(loginId)} свободен</span>
+                </p>
+              )}
+              {loginCheckState === 'taken' && (
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>Этот логин уже занят — выберите другой</span>
+                </p>
+              )}
+              {loginCheckState === 'error' && (
+                <p className="mt-1 text-xs text-[#9A5200] dark:text-[#FFD60A]">
+                  Не удалось проверить уникальность сейчас — проверка повторится при регистрации.
+                </p>
+              )}
               <p className="mt-1 text-[13px] leading-snug text-[#475569] dark:text-[#CBD5E1]">
                 3–32 символа: латиница (a–z), цифры (0–9), «.» «_» «-». По логину коллеги
                 отправляют заявки на согласование.
@@ -302,11 +420,16 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+            <label
+              htmlFor="auth-password"
+              className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+            >
               Пароль
             </label>
             <div className="relative">
               <input
+                id="auth-password"
+                name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 minLength={6}
@@ -327,12 +450,35 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             </div>
           </div>
 
+          {mode === 'login' && (
+            <label className="flex cursor-pointer items-start gap-2.5 pt-0.5 text-xs text-[#475569] select-none dark:text-[#CBD5E1]">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setRememberMe(next);
+                  setRememberMePreference(next);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-900/25 accent-[#0062CC] dark:accent-[#0A84FF]"
+              />
+              <span className="leading-snug">
+                Запомнить меня на этом устройстве (сохранение пароля поддерживается менеджером паролей браузера / Face ID)
+              </span>
+            </label>
+          )}
+
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+              <label
+                htmlFor="auth-password-confirm"
+                className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+              >
                 Повторите пароль
               </label>
               <input
+                id="auth-password-confirm"
+                name="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 minLength={6}
@@ -361,7 +507,11 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={
+              isSubmitting ||
+              (mode === 'register' &&
+                (loginCheckState === 'taken' || loginCheckState === 'checking'))
+            }
             className="ios-btn-blue mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm transition active:scale-[0.99] disabled:opacity-50"
           >
             {isSubmitting ? (

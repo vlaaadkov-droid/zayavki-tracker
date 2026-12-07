@@ -23,7 +23,9 @@ interface HeaderProps {
   needsIosPwaInstall: boolean;
   isPushSubscribed: boolean;
   isPushBusy: boolean;
+  isTestingPush?: boolean;
   onTogglePush: () => Promise<void>;
+  onSendTestPush?: () => Promise<void>;
   onMarkNotificationRead: (id: string) => Promise<void>;
   onMarkAllNotificationsRead: () => Promise<void>;
   onOpenNotificationTarget: (notification: AppNotification) => void;
@@ -51,7 +53,9 @@ export function Header({
   needsIosPwaInstall,
   isPushSubscribed,
   isPushBusy,
+  isTestingPush = false,
   onTogglePush,
+  onSendTestPush,
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   onOpenNotificationTarget,
@@ -133,7 +137,7 @@ export function Header({
 
   return (
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-slate-900/[0.12] dark:border-white/[0.1]">
-      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
+      <div className="w-full px-3 py-2.5 sm:px-6 lg:px-8 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
             <button
@@ -167,7 +171,9 @@ export function Header({
                 needsIosPwaInstall={needsIosPwaInstall}
                 isPushSubscribed={isPushSubscribed}
                 isPushBusy={isPushBusy}
+                isTestingPush={isTestingPush}
                 onTogglePush={onTogglePush}
+                onSendTestPush={onSendTestPush}
                 onMarkRead={onMarkNotificationRead}
                 onMarkAllRead={onMarkAllNotificationsRead}
                 onOpenNotificationTarget={onOpenNotificationTarget}

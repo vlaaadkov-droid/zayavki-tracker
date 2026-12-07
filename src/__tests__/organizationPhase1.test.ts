@@ -25,6 +25,7 @@ import {
   buildInviteUrl,
   clearPendingInviteCode,
   clearSavedWorkspaceId,
+  deleteOrganization,
   fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
@@ -191,12 +192,20 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     expect(eqUserSpy).toHaveBeenCalledWith('user_id', 'initiator-999');
   });
 
-  it('fetchMyOrganizationContext maps personalRequestsCount from RPC payload', async () => {
+  it('fetchMyOrganizationContext maps personalRequestsCount, canCreateOrganization and deleteOrganization RPC', async () => {
     const rpcSpy = vi.fn().mockResolvedValue({
       data: {
-        isPlatformAdmin: true,
+        isPlatformAdmin: false,
+        canCreateOrganization: true,
+        ownedOrganizationsCount: 0,
         organizations: [],
-        organization: null,
+        organization: {
+          id: 'org-1',
+          name: 'ООО Тест',
+          createdBy: 'user-123',
+          canDelete: true,
+          createdAt: '2026-12-01T00:00:00Z',
+        },
         membership: null,
         members: [],
         sites: [],
@@ -207,11 +216,30 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     });
     const client = { rpc: rpcSpy } as unknown as SupabaseClient;
     const ctx = await fetchMyOrganizationContext('org-1', client);
-    expect(ctx.isPlatformAdmin).toBe(true);
+    expect(ctx.isPlatformAdmin).toBe(false);
+    expect(ctx.canCreateOrganization).toBe(true);
+    expect(ctx.ownedOrganizationsCount).toBe(0);
+    expect(ctx.organization?.canDelete).toBe(true);
     expect(ctx.personalRequestsCount).toBe(7);
 
     const fallbackCtx = await fetchMyOrganizationContext(null, null);
     expect(fallbackCtx.personalRequestsCount).toBe(0);
+    expect(fallbackCtx.canCreateOrganization).toBe(false);
+
+    const delRpc = vi.fn().mockResolvedValue({
+      data: { deletedOrgId: 'org-1', name: 'ООО Тест' },
+      error: null,
+    });
+    const deleted = await deleteOrganization(
+      'org-1',
+      '  ООО Тест ',
+      { rpc: delRpc } as unknown as SupabaseClient
+    );
+    expect(delRpc).toHaveBeenCalledWith('delete_organization', {
+      p_org_id: 'org-1',
+      p_confirm_name: 'ООО Тест',
+    });
+    expect(deleted.deletedOrgId).toBe('org-1');
   });
 
   it('masks admin role label publicly as Инженер КИПиА (or custom position) while preserving role metadata', () => {

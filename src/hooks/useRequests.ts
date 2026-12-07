@@ -101,7 +101,9 @@ export function useRequests({
 
   const loadRequests = useCallback(async () => {
     const gen = ++loadGenRef.current;
-    setIsLoadingRequests(true);
+    if (requestsRef.current.length === 0) {
+      setIsLoadingRequests(true);
+    }
     try {
       const result = await storageService.getAllWithMeta();
       if (gen !== loadGenRef.current) return;
@@ -146,7 +148,10 @@ export function useRequests({
   }, []);
 
   const handleUpdateRequestMeta = useCallback(
-    async (updated: ProcurementRequest) => {
+    async (
+      updated: ProcurementRequest,
+      options?: { skipStatusNotify?: boolean }
+    ) => {
       const prevReq = requestsRef.current.find((r) => r.id === updated.id);
       const prevEta = (prevReq?.expectedDeliveryDate ?? '').trim();
       const nextEta = (updated.expectedDeliveryDate ?? '').trim();
@@ -173,10 +178,30 @@ export function useRequests({
           saved.orgId &&
           ownerId &&
           prevStatus !== undefined &&
-          prevStatus !== 'completed' &&
-          saved.status === 'completed'
+          prevStatus !== saved.status &&
+          !options?.skipStatusNotify
         ) {
-          void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+          if (prevStatus === 'draft' && saved.status === 'waiting_invoice') {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'sent_to_supply');
+          } else if (saved.status === 'waiting_approval') {
+            void notifyOrgRequestEvent(
+              ownerId,
+              saved.id,
+              'sent_for_approval',
+              saved.invoiceNumber ? `Счёт № ${saved.invoiceNumber}` : ''
+            );
+          } else if (prevStatus === 'waiting_approval' && saved.status === 'in_delivery') {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'status_approved');
+          } else if (
+            saved.status === 'rejected' ||
+            (prevStatus === 'waiting_approval' && saved.status === 'waiting_invoice')
+          ) {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'status_rejected');
+          } else if (saved.status === 'partial') {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'status_partial');
+          } else if (saved.status === 'completed') {
+            void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+          }
         }
       } catch (err) {
         onShowToast(err instanceof Error ? err.message : 'Ошибка сохранения', 'error');
@@ -200,15 +225,14 @@ export function useRequests({
         if (metaRevisionRef.current.get(updated.id) === rev) {
           setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
         }
-        if (
-          saved.orgId &&
-          prevStatus !== undefined &&
-          prevStatus !== 'completed' &&
-          saved.status === 'completed'
-        ) {
+        if (saved.orgId && prevStatus !== undefined && prevStatus !== saved.status) {
           const ownerId = saved.ownerId || (await getCurrentUserId()) || '';
           if (ownerId) {
-            void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+            if (saved.status === 'partial') {
+              void notifyOrgRequestEvent(ownerId, saved.id, 'status_partial');
+            } else if (saved.status === 'completed') {
+              void notifyOrgRequestEvent(ownerId, saved.id, 'request_completed');
+            }
           }
         }
       } catch (err) {
@@ -416,9 +440,13 @@ export function useRequests({
   );
 
   const handleChangeStatus = useCallback(
-    async (request: ProcurementRequest, nextStatus: RequestStatus) => {
+    async (
+      request: ProcurementRequest,
+      nextStatus: RequestStatus,
+      options?: { skipStatusNotify?: boolean }
+    ) => {
       const updated = changeRequestStatus(request, nextStatus);
-      await handleUpdateRequestMeta(updated);
+      await handleUpdateRequestMeta(updated, options);
       if (invoicePromptRequestId === request.id && nextStatus !== 'waiting_invoice') {
         setInvoicePromptRequestId(null);
       }

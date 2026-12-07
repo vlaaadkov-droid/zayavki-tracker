@@ -92,7 +92,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('mail');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('profile');
   const [isQuickDraftOpen, setIsQuickDraftOpen] = useState(false);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
@@ -298,6 +298,7 @@ export function App() {
     needsIosPwaInstall,
     isPushSubscribed,
     isPushBusy,
+    isTestingPush,
     refreshApprovalsAndNotifications,
     handleSendForApproval,
     handleDecideApproval,
@@ -305,6 +306,7 @@ export function App() {
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
     handleTogglePush,
+    handleSendTestPush,
   } = useApprovalsAndNotifications({
     authUserId: authUser?.id ?? null,
     onShowToast: showToast,
@@ -313,6 +315,8 @@ export function App() {
 
   const {
     isPlatformAdmin,
+    canCreateOrganization,
+    ownedOrganizationsCount,
     organizations,
     activeWorkspaceId,
     isPersonalMode,
@@ -326,6 +330,7 @@ export function App() {
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
+    handleDeleteOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,
     handleDeleteInvite,
@@ -763,7 +768,10 @@ export function App() {
       }
 
       if (decision.nextStatus && decision.nextStatus !== liveReq.status) {
-        await handleChangeStatus(liveReq, decision.nextStatus);
+        const skipStatusNotify = Boolean(
+          decision.notifyEvent === 'sent_to_supply' || decision.createApprovalTarget
+        );
+        await handleChangeStatus(liveReq, decision.nextStatus, { skipStatusNotify });
       }
 
       if (decision.autoAssignBuyerId && ownerId && liveReq.orgId) {
@@ -880,12 +888,14 @@ export function App() {
           needsIosPwaInstall={needsIosPwaInstall}
           isPushSubscribed={isPushSubscribed}
           isPushBusy={isPushBusy}
+          isTestingPush={isTestingPush}
           onTogglePush={handleTogglePush}
+          onSendTestPush={handleSendTestPush}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
           onOpenNotificationTarget={handleOpenNotificationTarget}
           onOpenSettings={() => {
-            setSettingsTab('mail');
+            setSettingsTab('profile');
             setIsSettingsOpen(true);
           }}
           onTriggerExcelUpload={() => excelInputRef.current?.click()}
@@ -893,7 +903,7 @@ export function App() {
           onOpenWelcome={() => setIsWelcomeOpen(true)}
         />
 
-        <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="safe-bottom-page w-full space-y-5 px-3 py-5 sm:px-6 lg:px-8">
           {organizations.length > 0 && (
             <div className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1210,6 +1220,8 @@ export function App() {
               isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
               isLoading={isLoadingOrg}
               isPlatformAdmin={isPlatformAdmin}
+              canCreateOrganization={canCreateOrganization}
+              ownedOrganizationsCount={ownedOrganizationsCount}
               organizations={organizations}
               activeWorkspaceId={activeWorkspaceId}
               onSelectWorkspace={handleSelectWorkspace}
@@ -1222,6 +1234,7 @@ export function App() {
               currentUserId={authUser?.id ?? null}
               onRefresh={() => void refreshOrganization()}
               onCreateOrganization={handleCreateOrganization}
+              onDeleteOrganization={handleDeleteOrganization}
               onJoinByInviteCode={handleJoinByInviteCode}
               onCreateInvite={handleCreateInvite}
               onDeleteInvite={handleDeleteInvite}

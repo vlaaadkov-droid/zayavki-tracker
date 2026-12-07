@@ -62,35 +62,45 @@ describe('catalogService & excelExporter', () => {
   });
 
   it('автоматически определяет категории по ключевым словам', () => {
-    expect(inferCatalogCategory('Кабель ВВГнг-LS 3х2.5')).toBe('Кабели');
+    expect(inferCatalogCategory('Кабель ВВГнг-LS 3х2.5')).toBe('Кабель и провод');
+    expect(inferCatalogCategory('Кабель-канал 40х25 ПВХ')).toBe('Щиты, лотки и монтаж');
     expect(inferCatalogCategory('Автоматический выключатель 3P 25A')).toBe('Автоматы и защита');
+    expect(inferCatalogCategory('Выключатель одноклавишный накладной')).toBe('Розетки и освещение');
     expect(inferCatalogCategory('Блок питания на DIN-рейку 24В 10А', 'Автоматика')).toBe(
-      'Датчики и автоматика'
+      'ИБП и питание'
     );
     expect(inferCatalogCategory('Индуктивный датчик приближения M12', 'Автоматика')).toBe(
-      'Датчики и автоматика'
+      'КИПиА и автоматика'
     );
-    expect(inferCatalogCategory('Распаечная коробка 80х80х50 IP65')).toBe('Щиты и коробки');
-    expect(inferCatalogCategory('Анкер-болт M10x100')).toBe('Крепёж');
+    expect(inferCatalogCategory('Преобразователь частоты 7,5 кВт', '', '', 'ПЧВ3-7К5-В', 'ОВЕН')).toBe(
+      'КИПиА и автоматика'
+    );
+    expect(inferCatalogCategory('Распаечная коробка 80х80х50 IP65')).toBe('Щиты, лотки и монтаж');
+    expect(inferCatalogCategory('Анкер-болт M10x100')).toBe('Крепёж и метизы');
     expect(inferCatalogCategory('Розетка', '', '1-м ОП Этюд 16А с/з з/ш серая', '', 'Systeme Electric')).toBe(
-      'Электрика и свет'
+      'Розетки и освещение'
     );
     expect(
       inferCatalogCategory('Блок управления', 'Расходники', '', 'ACU121', 'Big Dutchman')
-    ).toBe('Датчики и автоматика');
+    ).toBe('КИПиА и автоматика');
     expect(inferCatalogCategory('Газорегуляторный блок', '', '', '', 'Ermaf')).toBe(
-      'Оборудование'
+      'Вентиляция и отопление'
     );
-    expect(inferCatalogCategory('ИБП CyberPower BU600E')).toBe('Оборудование');
-    expect(inferCatalogCategory('Стяжка нейлоновая 4.8x300')).toBe('Крепёж');
+    expect(inferCatalogCategory('Насос циркуляционный UPS 25-60', '', '', '', 'Grundfos')).toBe(
+      'Насосы и приводы'
+    );
+    expect(inferCatalogCategory('ИБП CyberPower BU600E')).toBe('ИБП и питание');
+    expect(inferCatalogCategory('Стяжка нейлоновая 4.8x300')).toBe('Крепёж и метизы');
     expect(inferCatalogCategory('Наконечник НШВИ 2.5-12')).toBe('Расходники');
     expect(inferCatalogCategory('Конденсатор пусковой', '', '', 'CD60', 'VEBEX')).toBe(
-      'Электрика и свет'
+      'Розетки и освещение'
     );
     expect(inferCatalogCategory('Плата для клап. Узла', '', '', '', 'Ermaf')).toBe(
-      'Датчики и автоматика'
+      'КИПиА и автоматика'
     );
-    expect(inferCatalogCategory('Флюгер', '', '', 'GP 14-120', 'Ermaf')).toBe('Оборудование');
+    expect(inferCatalogCategory('Флюгер', '', '', 'GP 14-120', 'Ermaf')).toBe(
+      'Вентиляция и отопление'
+    );
   });
 
   it('автоматически переопределяет категории в LocalCatalogAdapter через autoCategorizeAll()', async () => {
@@ -138,9 +148,9 @@ describe('catalogService & excelExporter', () => {
     const { items: updated, updatedCount } = await catalog.autoCategorizeAll();
     expect(updatedCount).toBe(2);
     expect(updated.find((i) => i.name === 'Блок управления')?.category).toBe(
-      'Датчики и автоматика'
+      'КИПиА и автоматика'
     );
-    expect(updated.find((i) => i.name === 'Розетка')?.category).toBe('Электрика и свет');
+    expect(updated.find((i) => i.name === 'Розетка')?.category).toBe('Розетки и освещение');
   });
 
   it('накапливает статистику заказов в LocalCatalogAdapter и сохраняет избранное при синхронизации', async () => {
@@ -169,7 +179,7 @@ describe('catalogService & excelExporter', () => {
 
     const first = await catalog.getAll();
     expect(first).toHaveLength(1);
-    expect(first[0].category).toBe('Кабели');
+    expect(first[0].category).toBe('Кабель и провод');
 
     await catalog.update({ ...first[0], favorite: true });
 

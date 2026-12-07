@@ -192,7 +192,7 @@ describe('aiEmailService (Alice AI only)', () => {
       vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
-            text: '<think>analyzing items...</think>\n```json\n{"id1":"Электрика и свет","id2":"НеизвестнаяКатегория","id3":"Датчики и автоматика"}\n```',
+            text: '<think>analyzing items...</think>\n```json\n{"id1":"Розетки и освещение","id2":"НеизвестнаяКатегория","id3":"КИПиА и автоматика"}\n```',
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
@@ -205,14 +205,14 @@ describe('aiEmailService (Alice AI only)', () => {
         { id: 'id2', name: 'Что-то редкое' },
         { id: 'id3', name: 'Плата для клап. Узла', manufacturer: 'Ermaf' },
       ],
-      ['Кабели', 'Электрика и свет', 'Датчики и автоматика', 'Оборудование', 'Прочее'],
+      ['Кабель и провод', 'Розетки и освещение', 'КИПиА и автоматика', 'Вентиляция и отопление', 'Прочее'],
       { aliceProxyUrl: 'https://demo.supabase.co/functions/v1/alice-ai-proxy' }
     );
 
     expect(result.provider).toBe('alice');
     expect(result.categoriesById).toEqual({
-      id1: 'Электрика и свет',
-      id3: 'Датчики и автоматика',
+      id1: 'Розетки и освещение',
+      id3: 'КИПиА и автоматика',
     });
   });
 

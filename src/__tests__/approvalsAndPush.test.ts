@@ -19,6 +19,7 @@ vi.mock('../services/supabaseClient', () => ({
   getCurrentUserId: mockGetCurrentUserId,
   getEffectiveSupabaseUrl: mockGetEffectiveSupabaseUrl,
   getCurrentAccessToken: mockGetCurrentAccessToken,
+  getSupabaseAnonKey: () => 'anon-key-test',
 }));
 
 import {
@@ -28,7 +29,11 @@ import {
   sendRequestForApproval,
 } from '../services/approvalService';
 import { buildUserExcelStoragePath } from '../services/invoiceFileStore';
-import { getPushFunctionUrl, urlBase64ToUint8Array } from '../services/pushService';
+import {
+  getPushFunctionUrl,
+  sendTestPushNotification,
+  urlBase64ToUint8Array,
+} from '../services/pushService';
 import { SupabaseAdapter } from '../services/storageService';
 import { normalizeEmailContact } from '../utils/contacts';
 import {
@@ -70,6 +75,28 @@ describe('approvals, Excel sharing and Web Push', () => {
 
     expect(getPushFunctionUrl()).toBe(
       'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net/functions/v1/send-push-notification'
+    );
+  });
+
+  it('sendTestPushNotification creates notification via RPC and passes apikey + Authorization headers', async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({ data: 'notif-test-1', error: null });
+    const client = { rpc: rpcSpy } as unknown as SupabaseClient;
+
+    const result = await sendTestPushNotification(client);
+
+    expect(rpcSpy).toHaveBeenCalledWith('create_my_test_push_notification');
+    expect(result.sent).toBe(1);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net/functions/v1/send-push-notification',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          apikey: 'anon-key-test',
+          Authorization: 'Bearer jwt-token-123',
+          'Content-Type': 'application/json',
+        }),
+        body: JSON.stringify({ notificationId: 'notif-test-1' }),
+      })
     );
   });
 

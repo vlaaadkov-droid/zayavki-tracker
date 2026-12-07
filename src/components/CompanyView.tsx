@@ -45,6 +45,8 @@ interface CompanyViewProps {
   isCloudAccount: boolean;
   isLoading: boolean;
   isPlatformAdmin: boolean;
+  canCreateOrganization?: boolean;
+  ownedOrganizationsCount?: number;
   organizations: OrganizationSummary[];
   activeWorkspaceId: string;
   onSelectWorkspace: (workspaceId: string) => Promise<void> | void;
@@ -61,6 +63,7 @@ interface CompanyViewProps {
     fullName: string,
     position: string
   ) => Promise<boolean>;
+  onDeleteOrganization?: (orgId: string, confirmName: string) => Promise<boolean>;
   onJoinByInviteCode: (
     code: string,
     fullName: string,
@@ -105,6 +108,8 @@ export function CompanyView({
   isCloudAccount,
   isLoading,
   isPlatformAdmin,
+  canCreateOrganization = isPlatformAdmin,
+  ownedOrganizationsCount = 0,
   organizations,
   activeWorkspaceId,
   onSelectWorkspace,
@@ -117,6 +122,7 @@ export function CompanyView({
   currentUserId,
   onRefresh,
   onCreateOrganization,
+  onDeleteOrganization,
   onJoinByInviteCode,
   onCreateInvite,
   onDeleteInvite,
@@ -166,6 +172,10 @@ export function CompanyView({
   const [supContact, setSupContact] = useState('');
   const [supPhone, setSupPhone] = useState('');
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
+
+  const [showDeleteOrgConfirm, setShowDeleteOrgConfirm] = useState(false);
+  const [deleteOrgConfirmName, setDeleteOrgConfirmName] = useState('');
+  const [isDeletingOrg, setIsDeletingOrg] = useState(false);
 
   const isOrgAdmin = membership?.role === 'admin';
   const activeSites = sites.filter((s) => !s.isArchived);
@@ -297,7 +307,11 @@ export function CompanyView({
                 <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   {isPlatformAdmin
                     ? 'Создайте отдельную компанию и настройте внутри неё площадки и сотрудников, или вступите по коду приглашения.'
-                    : 'Присоединитесь к компании по коду или ссылке-приглашению от администратора. Создание новых компаний доступно только владельцу приложения.'}
+                    : canCreateOrganization
+                      ? 'Создайте свою компанию (доступна 1 компания на аккаунт) или вступите по коду приглашения от администратора.'
+                      : ownedOrganizationsCount > 0
+                        ? 'Вы уже создали свою компанию (лимит: 1 собственная компания на аккаунт). Выберите её в списке выше или вступите в другую компанию по коду приглашения.'
+                        : 'Присоединитесь к компании по коду или ссылке-приглашению от администратора.'}
                 </p>
               </div>
             </div>
@@ -323,9 +337,9 @@ export function CompanyView({
         </div>
 
         <div
-          className={`grid grid-cols-1 gap-4 ${isPlatformAdmin ? 'lg:grid-cols-2' : 'max-w-xl'}`}
+          className={`grid grid-cols-1 gap-4 ${canCreateOrganization ? 'lg:grid-cols-2' : ''}`}
         >
-          {isPlatformAdmin && createCompanyForm}
+          {canCreateOrganization && createCompanyForm}
 
           {/* Присоединение по коду */}
           <form
@@ -482,7 +496,7 @@ export function CompanyView({
             </div>
           )}
 
-          {isPlatformAdmin && (
+          {canCreateOrganization && (
             <button
               type="button"
               onClick={() => setShowNewOrgForm((prev) => !prev)}
@@ -528,7 +542,7 @@ export function CompanyView({
         </div>
       </div>
 
-      {isPlatformAdmin && showNewOrgForm && createCompanyForm}
+      {canCreateOrganization && showNewOrgForm && createCompanyForm}
 
       {/* Приглашения (только Админ компании) */}
       {isOrgAdmin && (
@@ -1260,6 +1274,97 @@ export function CompanyView({
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {(organization.canDelete || isPlatformAdmin) && onDeleteOrganization && (
+        <div className="ios-card space-y-3 rounded-3xl border border-[#FF3B30]/20 p-4 sm:p-5 dark:border-[#FF453A]/25">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-semibold text-[#D70015] dark:text-[#FF6961]">
+                Удаление компании
+              </h3>
+              <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                Безвозвратно удаляет компанию «{organization.name}», все её заявки, счета,
+                площадки, каталог и приглашения.
+              </p>
+            </div>
+            {!showDeleteOrgConfirm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteOrgConfirmName('');
+                  setShowDeleteOrgConfirm(true);
+                }}
+                className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-3.5 text-xs font-semibold text-[#D70015] transition hover:bg-[#FF3B30]/15 dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Удалить компанию</span>
+              </button>
+            )}
+          </div>
+
+          {showDeleteOrgConfirm && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (isDeletingOrg) return;
+                if (
+                  deleteOrgConfirmName.trim().toLowerCase() !==
+                  organization.name.trim().toLowerCase()
+                ) {
+                  return;
+                }
+                setIsDeletingOrg(true);
+                try {
+                  const ok = await onDeleteOrganization(organization.id, deleteOrgConfirmName);
+                  if (ok) {
+                    setShowDeleteOrgConfirm(false);
+                    setDeleteOrgConfirmName('');
+                  }
+                } finally {
+                  setIsDeletingOrg(false);
+                }
+              }}
+              className="space-y-2.5 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]"
+            >
+              <label className="block text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                Для подтверждения введите точное название компании:{' '}
+                <span className="font-semibold">{organization.name}</span>
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={deleteOrgConfirmName}
+                  onChange={(e) => setDeleteOrgConfirmName(e.target.value)}
+                  placeholder={organization.name}
+                  className={`${INPUT_CLASS} min-w-[220px] flex-1`}
+                />
+                <button
+                  type="submit"
+                  disabled={
+                    isDeletingOrg ||
+                    deleteOrgConfirmName.trim().toLowerCase() !==
+                      organization.name.trim().toLowerCase()
+                  }
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#FF3B30] px-4 text-xs font-semibold text-white transition hover:bg-[#D70015] disabled:opacity-45 dark:bg-[#FF453A]"
+                >
+                  {isDeletingOrg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Удалить навсегда</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeleteOrgConfirm(false);
+                    setDeleteOrgConfirmName('');
+                  }}
+                  className="ios-pill-btn inline-flex h-9 items-center rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium text-[#475569] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]"
+                >
+                  Отмена
+                </button>
+              </div>
+            </form>
           )}
         </div>
       )}

@@ -97,6 +97,10 @@ export type OrgRequestEventType =
   | 'request_created'
   | 'invoice_uploaded'
   | 'sent_to_supply'
+  | 'sent_for_approval'
+  | 'status_approved'
+  | 'status_rejected'
+  | 'status_partial'
   | 'delivery_eta_set'
   | 'request_completed';
 

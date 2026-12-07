@@ -80,18 +80,31 @@ export function useAuthAndSettings({
       setIsAuthChecking(false);
     }, 8000);
 
+    const applyNextAuthUser = (nextUser: User | null) => {
+      setAuthUser((prev) => {
+        if (
+          prev?.id === nextUser?.id &&
+          prev?.email === nextUser?.email &&
+          prev?.updated_at === nextUser?.updated_at
+        ) {
+          return prev;
+        }
+        return nextUser;
+      });
+    };
+
     void supabaseClient.auth
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
         window.clearTimeout(sessionTimeoutId);
-        setAuthUser(data.session?.user ?? null);
+        applyNextAuthUser(data.session?.user ?? null);
         setIsAuthChecking(false);
       })
       .catch(() => {
         if (!mounted) return;
         window.clearTimeout(sessionTimeoutId);
-        setAuthUser(null);
+        applyNextAuthUser(null);
         setIsAuthChecking(false);
       });
 
@@ -99,7 +112,7 @@ export function useAuthAndSettings({
       data: { subscription },
     } = supabaseClient.auth.onAuthStateChange((_event, session) => {
       window.clearTimeout(sessionTimeoutId);
-      setAuthUser(session?.user ?? null);
+      applyNextAuthUser(session?.user ?? null);
       setIsAuthChecking(false);
     });
 

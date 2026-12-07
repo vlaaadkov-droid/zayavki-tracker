@@ -115,7 +115,7 @@ export function RequestsTable({
                     : 'hover:bg-[#F8FAFC] dark:hover:bg-white/[0.035]'
                 }`}
               >
-                <td className="max-w-[300px] px-3 py-3 align-top">
+                <td className="min-w-[240px] px-3 py-3 align-top">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-mono text-xs font-medium whitespace-nowrap text-[#475569] tabular-nums dark:text-[#CBD5E1]">
                       {request.id}
@@ -235,7 +235,7 @@ export function RequestsTable({
                               )
                             }
                             title={`Открыть PDF: ${request.invoiceFileName}`}
-                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
+                            className="inline-flex max-w-[220px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
                           >
                             <FileCheck2 className="h-3 w-3 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                             <span className="truncate">{request.invoiceFileName}</span>

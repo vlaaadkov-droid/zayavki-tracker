@@ -13,6 +13,7 @@ import {
 import {
   getPushSubscriptionState,
   getPushSupportStatus,
+  sendTestPushNotification,
   subscribeToWebPush,
   unsubscribeFromWebPush,
 } from '../services/pushService';
@@ -49,6 +50,7 @@ export function useApprovalsAndNotifications({
   const pushSupport = getPushSupportStatus();
   const [isPushSubscribed, setIsPushSubscribed] = useState(false);
   const [isPushBusy, setIsPushBusy] = useState(false);
+  const [isTestingPush, setIsTestingPush] = useState(false);
 
   const refreshPushState = useCallback(async () => {
     const state = await getPushSubscriptionState();
@@ -255,6 +257,29 @@ export function useApprovalsAndNotifications({
     }
   }, [isPushSubscribed, onShowToast]);
 
+  const handleSendTestPush = useCallback(async () => {
+    setIsTestingPush(true);
+    try {
+      const { sent } = await sendTestPushNotification();
+      await refreshAll();
+      if (sent > 0) {
+        onShowToast('Тестовый Push отправлен на это устройство!', 'success');
+      } else {
+        onShowToast(
+          'Подписка активна, но сервер вернул 0 доставок — нажмите «Выключить» и «Включить» Push заново',
+          'info'
+        );
+      }
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Не удалось отправить тестовый Push',
+        'error'
+      );
+    } finally {
+      setIsTestingPush(false);
+    }
+  }, [onShowToast, refreshAll]);
+
   return {
     outgoingApprovals,
     incomingApprovals,
@@ -266,6 +291,7 @@ export function useApprovalsAndNotifications({
     needsIosPwaInstall: pushSupport.needsIosPwaInstall,
     isPushSubscribed,
     isPushBusy,
+    isTestingPush,
     refreshApprovalsAndNotifications: refreshAll,
     handleSendForApproval,
     handleDecideApproval,
@@ -273,5 +299,6 @@ export function useApprovalsAndNotifications({
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
     handleTogglePush,
+    handleSendTestPush,
   };
 }

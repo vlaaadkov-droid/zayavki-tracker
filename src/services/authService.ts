@@ -1,6 +1,10 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
-import { supabaseClient } from './supabaseClient';
+import {
+  setRememberMePreference,
+  setRememberedEmail,
+  supabaseClient,
+} from './supabaseClient';
 import { clearCrossUserBrowserState } from './userSettingsService';
 
 const LOGIN_ID_FORMAT_MESSAGE =
@@ -48,10 +52,7 @@ export async function checkLoginIdAvailable(
   });
 
   if (error) {
-    if (error.message?.toLowerCase().includes('could not find the function')) {
-      return true;
-    }
-    throw new Error(translateAuthError(error.message));
+    throw new Error('Не удалось проверить уникальность логина — повторите попытку');
   }
   return Boolean(data);
 }
@@ -160,12 +161,21 @@ export async function signUpWithEmail(
 
 export async function signInWithEmail(
   email: string,
-  password: string
+  password: string,
+  options?: { rememberMe?: boolean }
 ): Promise<User> {
   if (!supabaseClient) {
     throw new Error('Supabase не настроен в переменных окружения');
   }
   const cleanEmail = email.trim().toLowerCase();
+  const rememberMe = options?.rememberMe ?? true;
+  if (typeof setRememberMePreference === 'function') {
+    setRememberMePreference(rememberMe);
+  }
+  if (typeof setRememberedEmail === 'function') {
+    setRememberedEmail(rememberMe ? cleanEmail : '');
+  }
+
   const { data, error } = await supabaseClient.auth.signInWithPassword({
     email: cleanEmail,
     password,

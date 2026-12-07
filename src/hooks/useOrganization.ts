@@ -3,11 +3,13 @@ import {
   acceptOrgInvite,
   assignRequestBuyer,
   clearPendingInviteCode,
+  clearSavedWorkspaceId,
   consumePendingJoinProfile,
   createOrgInvite,
   createOrgSite,
   createOrganization,
   deleteOrgInvite,
+  deleteOrganization,
   fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
@@ -26,6 +28,8 @@ import type {
 
 const EMPTY_CONTEXT: OrganizationContextData = {
   isPlatformAdmin: false,
+  canCreateOrganization: false,
+  ownedOrganizationsCount: 0,
   organizations: [],
   organization: null,
   membership: null,
@@ -486,6 +490,27 @@ export function useOrganization({
     [onOrgRequestsChanged, onShowToast]
   );
 
+  const handleDeleteOrganization = useCallback(
+    async (orgId: string, confirmName: string): Promise<boolean> => {
+      try {
+        const res = await deleteOrganization(orgId, confirmName);
+        clearSavedWorkspaceId(authUserId);
+        setActiveWorkspaceId('personal');
+        await refreshOrganization('personal');
+        await onOrgRequestsChanged?.();
+        onShowToast(`Компания «${res.name}» удалена`, 'info');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось удалить компанию',
+          'error'
+        );
+        return false;
+      }
+    },
+    [authUserId, onOrgRequestsChanged, onShowToast, refreshOrganization]
+  );
+
   const isPersonalMode =
     activeWorkspaceId === 'personal' && context.organizations.length > 0;
   const activeOrganization = isPersonalMode ? null : context.organization;
@@ -496,6 +521,8 @@ export function useOrganization({
 
   return {
     isPlatformAdmin: context.isPlatformAdmin,
+    canCreateOrganization: Boolean(context.canCreateOrganization ?? context.isPlatformAdmin),
+    ownedOrganizationsCount: context.ownedOrganizationsCount ?? 0,
     organizations: context.organizations,
     activeWorkspaceId: activeWorkspaceId || (context.organization?.id ?? 'personal'),
     isPersonalMode,
@@ -510,6 +537,7 @@ export function useOrganization({
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
+    handleDeleteOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,
     handleDeleteInvite,

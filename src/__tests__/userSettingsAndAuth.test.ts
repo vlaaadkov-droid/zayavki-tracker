@@ -1,7 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { signOut } from '../services/authService';
-import { createTimeoutFetch } from '../services/supabaseClient';
+import { checkLoginIdAvailable, signOut } from '../services/authService';
+import {
+  createAdaptiveAuthStorage,
+  createTimeoutFetch,
+  getRememberMePreference,
+  getRememberedEmail,
+  setRememberMePreference,
+  setRememberedEmail,
+} from '../services/supabaseClient';
 import {
   clearLocalAiSettings,
   getAliceConfig,
@@ -267,5 +274,62 @@ describe('userSettingsService & local AI cleanup', () => {
     await expect(signOut(errorClient, 20)).resolves.toBeUndefined();
     expect(errorClient.auth.signOut).toHaveBeenCalledWith({ scope: 'global' });
     expect(errorClient.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('checkLoginIdAvailable не разрешает дубль при ошибке RPC и выбрасывает понятную ошибку', async () => {
+    const failingClient = {
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { message: 'Could not find the function public.check_login_id_available' },
+      }),
+    } as unknown as SupabaseClient;
+
+    await expect(checkLoginIdAvailable('ivanov_s', failingClient)).rejects.toThrow(
+      /Не удалось проверить уникальность логина/
+    );
+
+    const takenClient = {
+      rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
+    } as unknown as SupabaseClient;
+    await expect(checkLoginIdAvailable('ivanov_s', takenClient)).resolves.toBe(false);
+  });
+
+  it('rememberMe управляет сохранением email и выбором localStorage vs sessionStorage', () => {
+    const localMap = new Map<string, string>();
+    const sessionMap = new Map<string, string>();
+    const makeStore = (map: Map<string, string>) => ({
+      get length() {
+        return map.size;
+      },
+      key: (i: number) => Array.from(map.keys())[i] ?? null,
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => map.set(k, v),
+      removeItem: (k: string) => map.delete(k),
+      clear: () => map.clear(),
+    });
+    const fakeWindow = {
+      localStorage: makeStore(localMap),
+      sessionStorage: makeStore(sessionMap),
+    };
+    vi.stubGlobal('window', fakeWindow);
+
+    expect(getRememberMePreference()).toBe(true);
+    setRememberedEmail('  User@Agrolip.RU ');
+    expect(getRememberedEmail()).toBe('user@agrolip.ru');
+
+    const storage = createAdaptiveAuthStorage();
+    storage.setItem('sb-token', 'abc');
+    expect(localMap.get('sb-token')).toBe('abc');
+    expect(sessionMap.get('sb-token')).toBeUndefined();
+
+    setRememberMePreference(false);
+    expect(getRememberMePreference()).toBe(false);
+    expect(getRememberedEmail()).toBe('');
+
+    storage.setItem('sb-token', 'xyz');
+    expect(sessionMap.get('sb-token')).toBe('xyz');
+    expect(localMap.get('sb-token')).toBeUndefined();
+
+    vi.unstubAllGlobals();
   });
 });

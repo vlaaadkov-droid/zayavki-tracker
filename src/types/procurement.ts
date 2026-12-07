@@ -51,6 +51,8 @@ export interface Organization {
   id: string;
   name: string;
   settings?: Record<string, unknown>;
+  createdBy?: string | null;
+  canDelete?: boolean;
   createdAt: string;
 }
 
@@ -100,6 +102,8 @@ export interface OrganizationSummary {
 
 export interface OrganizationContextData {
   isPlatformAdmin: boolean;
+  canCreateOrganization?: boolean;
+  ownedOrganizationsCount?: number;
   organizations: OrganizationSummary[];
   organization: Organization | null;
   membership: OrganizationMember | null;

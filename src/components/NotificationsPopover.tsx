@@ -10,7 +10,9 @@ interface NotificationsPopoverProps {
   needsIosPwaInstall: boolean;
   isPushSubscribed: boolean;
   isPushBusy: boolean;
+  isTestingPush?: boolean;
   onTogglePush: () => Promise<void>;
+  onSendTestPush?: () => Promise<void>;
   onMarkRead: (id: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
   onOpenNotificationTarget: (notification: AppNotification) => void;
@@ -23,7 +25,9 @@ export function NotificationsPopover({
   needsIosPwaInstall,
   isPushSubscribed,
   isPushBusy,
+  isTestingPush = false,
   onTogglePush,
+  onSendTestPush,
   onMarkRead,
   onMarkAllRead,
   onOpenNotificationTarget,
@@ -125,25 +129,39 @@ export function NotificationsPopover({
                       : 'Чтобы не пропускать согласования и ответы'}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={isPushBusy}
-                  onClick={() => void onTogglePush()}
-                  className={
-                    isPushSubscribed
-                      ? 'ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
-                      : 'ios-btn-blue inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-xs'
-                  }
-                >
-                  {isPushBusy ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : isPushSubscribed ? (
-                    <BellOff className="h-3 w-3" />
-                  ) : (
-                    <BellRing className="h-3 w-3" />
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {isPushSubscribed && onSendTestPush && (
+                    <button
+                      type="button"
+                      disabled={isTestingPush || isPushBusy}
+                      onClick={() => void onSendTestPush()}
+                      title="Проверить доставку Push на это устройство"
+                      className="ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-xs font-medium text-[#0062CC] transition hover:bg-[#0062CC]/15 disabled:opacity-50 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                    >
+                      {isTestingPush && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>Тест</span>
+                    </button>
                   )}
-                  <span>{isPushSubscribed ? 'Выключить' : 'Включить'}</span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={isPushBusy}
+                    onClick={() => void onTogglePush()}
+                    className={
+                      isPushSubscribed
+                        ? 'ios-pill-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
+                        : 'ios-btn-blue inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-xs'
+                    }
+                  >
+                    {isPushBusy ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : isPushSubscribed ? (
+                      <BellOff className="h-3 w-3" />
+                    ) : (
+                      <BellRing className="h-3 w-3" />
+                    )}
+                    <span>{isPushSubscribed ? 'Выключить' : 'Включить'}</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">

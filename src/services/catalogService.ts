@@ -9,17 +9,29 @@ import { getCurrentUserId, supabaseClient } from './supabaseClient';
 export const CATALOG_STORAGE_KEY = 'procurement_catalog_v1';
 
 export const CATALOG_CATEGORIES = [
-  'Кабели',
+  'КИПиА и автоматика',
   'Автоматы и защита',
-  'Электрика и свет',
-  'Щиты и коробки',
-  'Датчики и автоматика',
-  'Оборудование',
-  'Крепёж',
+  'Вентиляция и отопление',
+  'Насосы и приводы',
+  'ИБП и питание',
+  'Кабель и провод',
+  'Щиты, лотки и монтаж',
+  'Розетки и освещение',
+  'Крепёж и метизы',
   'Инструмент',
   'Расходники',
   'Прочее',
 ] as const;
+
+export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
+
+const LEGACY_CATEGORY_MAP: Record<string, CatalogCategory> = {
+  Кабели: 'Кабель и провод',
+  'Датчики и автоматика': 'КИПиА и автоматика',
+  'Щиты и коробки': 'Щиты, лотки и монтаж',
+  'Электрика и свет': 'Розетки и освещение',
+  Крепёж: 'Крепёж и метизы',
+};
 
 export function normalizeTextKey(value: string): string {
   return value
@@ -43,41 +55,141 @@ export function buildCatalogDedupeKey(item: Pick<RequestItem, 'article' | 'model
   return `name:${normalizeTextKey(item.name)}`;
 }
 
-function matchCategoryFromText(text: string): string | null {
-  const normalized = text.trim().toLowerCase();
-  if (!normalized) return null;
+interface CategoryRule {
+  category: Exclude<CatalogCategory, 'Прочее'>;
+  patterns: Array<{ re: RegExp; weight: number }>;
+}
 
-  if (/(кабел|провод|ввг|кввг|пвс|пугв|пв-?3|шввп|сип-?\d|витая пара|utp|ftp|коаксиал|патч-?корд)/i.test(normalized)) {
-    return 'Кабели';
+const CATEGORY_RULES: CategoryRule[] = [
+  {
+    category: 'Вентиляция и отопление',
+    patterns: [
+      {
+        re: /(теплогенератор|газорегулятор[а-яё]*|горелк[аиуе]|блок\s+розжиг|электрод\s+(розжиг|ионизац)|трансформатор\s+розжиг|флюгер|заслонк|жалюзи|приточн[а-яё]*|вытяжн[а-яё]*|вентилятор|калорифер|обогревател|конвектор|воздухонагревател|тепловентилятор|дымоход|котельн|мультифлекс)/i,
+        weight: 4,
+      },
+      { re: /(отоплен|вентиляц|климат|микроклимат|ermaf)/i, weight: 2 },
+    ],
+  },
+  {
+    category: 'Насосы и приводы',
+    patterns: [
+      {
+        re: /(насос[а-яё]*|мотор-?редуктор|электродвигател|двигател[ья]|асинхронн|компрессор|редуктор|сервопривод|электропривод|привод\s+заслон|подшипник|шкив|ремен[ья]\s+приводн|крыльчатк)/i,
+        weight: 4,
+      },
+      { re: /(мотор(?![а-яё])|grundfos|wilo|pedrollo|esbe)/i, weight: 2.5 },
+    ],
+  },
+  {
+    category: 'ИБП и питание',
+    patterns: [
+      {
+        re: /((?:^|[^а-яё])ибп(?=$|[^а-яё])|\bups\b|бесперебойн|аккумулятор|(?<!каб)(?:^|[^а-яё])акб(?=$|[^а-яё])|блок\s+питани|источник\s+питани|драйвер\s+питани|стабилизатор|инвертор|зарядн[а-яё]*\s+устройств)/i,
+        weight: 4.5,
+      },
+      {
+        re: /(cyberpower|apc\b|ippon|mean\s*well|\bndr-|\bhdr-|\bmdr-|\bdr-|\blrs-|импульсн[а-яё]*\s+\d+\s*в)/i,
+        weight: 3,
+      },
+    ],
+  },
+  {
+    category: 'КИПиА и автоматика',
+    patterns: [
+      {
+        re: /(датчик|термопар|термосопротивлен|pt1000|pt100|дтс\d*|пвт\d*|трм\d*|пчв\d*|преобразовател[ья]?\s+частот|частотн[а-яё]*\s+преобразовател|плк|\bplc\b|контроллер|терморегулятор|термостат|гигростат|манометр|мп3-?у|вакуумметр|расходомер|уровнемер|клапан\s+(соленоид|электромагнит|запорн|регулирующ)|ev220b|(?:^|[^а-яё])плат[аыуе](?=$|[^а-яё])|блок\s+управлен|энкодер|модул[ья]\s+(управлен|ввода|вывода|расширен|связи)|rs-?485|modbus)/i,
+        weight: 4,
+      },
+      { re: /(овен|danfoss|wika|сигнализатор|таймер|регулятор\s+(температур|скорост|мощност|давлен)|кипиа|автоматик)/i, weight: 2.5 },
+    ],
+  },
+  {
+    category: 'Автоматы и защита',
+    patterns: [
+      {
+        re: /(автоматическ[а-яё]*\s+выключател|выключател[а-яё]*\s+автоматическ|ва47|ic60n|a9f\d+|(?:^|[^а-яё])узо(?=$|[^а-яё])|дифавтомат|авдт|контактор|пускател|реле\s+(контрол|фаз|напряжен|теплов|промежуточ|времен)|рнпп|узип|опс1|ограничител[ья]?\s+перенапряж|предохранител|рубильник|разъединител|варистор)/i,
+        weight: 4.5,
+      },
+      { re: /(автомат(?![а-яё])|реле|кнопка\s+(пуск|стоп|аварийн)|iek|ekf|chint|dekraft)/i, weight: 2 },
+    ],
+  },
+  {
+    category: 'Кабель и провод',
+    patterns: [
+      {
+        re: /(кабел[ьяюе](?!-?канал|\s*рост|\s*стяжк|\s*наконеч|\s*маркер|\s*ввод)|провод(?![а-яё]*\s+датчик)|\bввг[а-яё-]*|\bкввг[а-яё-]*|\bпвс\b|\bпугв\b|\bпув\b|\bпв-?3\b|\bшввп\b|\bсип-?\d|витая\s+пара|\butp\b|\bftp\b|патч-?корд|коаксиал|термокабел|греющ[а-яё]*\s+кабел|конкорд)/i,
+        weight: 4,
+      },
+    ],
+  },
+  {
+    category: 'Щиты, лотки и монтаж',
+    patterns: [
+      {
+        re: /(кабель-?канал|распаечн[а-яё]*\s+коробк|распределительн[а-яё]*\s+коробк|коробк[аиуе]\s+(распаеч|монтаж|клемм|установоч)|подрозетник|щит(?=$|[^а-яё]|ов|ок|к[аи])|шкаф\s+(управлен|распределит|автоматик|монтаж|настен|напольн)|бокс\s+(модул|пластик|металл)|(?<!на\s+)(?:дин-?рейк|din-?рейк)|сальник|кабельн[а-яё]*\s+ввод|\bpg\d+|\bmg\d+|клемм[аы]?\s*(винтов|пружин|wago|на\s+din)?|клеммник|шин[аы]\s+(нулев|заземл|соединит|pe|n)|гофр[аоуы]|труб[аы]\s+(пнд|пвх|гладк)|металлорукав|лоток|заглушк)/i,
+        weight: 4.5,
+      },
+    ],
+  },
+  {
+    category: 'Розетки и освещение',
+    patterns: [
+      {
+        re: /(розетк|вилк[аиуе]\s*(силов|электрич|сетев|ip\d+)?|разъ[её]м|удлинител|сетев[а-яё]*\s+фильтр|колодк[аиу]|рамк[аиу]\s|выключател[ья]?\s+(одноклав|двухклав|проходн|клавиш|наклад|встраив)|переключател|диммер|светильник|прожектор|ламп[аыу]|светодиод|\bled\b|патрон|конденсатор|cd60|cbb60|cbb61)/i,
+        weight: 4,
+      },
+      { re: /(освещен|свет|выключател(?!\s+автомат))/i, weight: 2 },
+    ],
+  },
+  {
+    category: 'Крепёж и метизы',
+    patterns: [
+      {
+        re: /(анкер|болт|гайк|шайб|саморез|шуруп|дюбел|винт(?![а-яё]*\s+клемм)|шпильк|хомут|стяжк[аиу]|кабельн[а-яё]*\s+стяжк|скоб[аы]|кронштейн|перфолент|профил[ья]\s+монтаж|гвозд|закл[её]п|трос\s|талреп|карабин|рым-?болт|рым-?гайк|метиз)/i,
+        weight: 4.5,
+      },
+    ],
+  },
+  {
+    category: 'Инструмент',
+    patterns: [
+      {
+        re: /(перфоратор|дрель|шурупов[её]рт|болгарк|(?:^|[^а-яё])ушм(?=$|[^а-яё])|ключ\s+(гаечн|разводн|рожков|накидн|шестигран|динамометр)|отв[её]рт|плоскогуб|пассатиж|бокорез|кусачк|стриппер|кримпер|пресс-?клещ|клещи\s+(токоизмер|обжим|перестав)|мультиметр|тестер|мегаомметр|уровень|рулетк|паяльник|фен\s+строитель|нож\s+(монтаж|кабель)|инструмент)/i,
+        weight: 4.5,
+      },
+    ],
+  },
+  {
+    category: 'Расходники',
+    patterns: [
+      {
+        re: /(ншви|наконечник\s+(кабель|втулоч|штыр|кольц|вилоч)|гильз[аы]|термоусад|трубк[аи]\s+тут|кембрик|маркер\s+(кабель|строител|перманент)|бирк[аи]\s+маркир|изолент|((?:^|[^а-яё])бур(?:ы|ов|а|у|ом|е)?(?=$|[^а-яё]))|сверл|диск\s+(отрезн|шлифов|алмаз)|герметик|силикон|перчатк|смазк|wd-?40|очистител|фильтр\s+(воздуш|вод|масл|топлив)|скотч|лент[аы]\s+(маляр|армир|фум|сигналь)|батарейк|припой|флюс|салфетк|расходн)/i,
+        weight: 4.5,
+      },
+    ],
+  },
+];
+
+function scoreTextAgainstRules(
+  text: string,
+  fieldWeight: number,
+  scores: Map<Exclude<CatalogCategory, 'Прочее'>, number>
+): void {
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) return;
+
+  for (const rule of CATEGORY_RULES) {
+    let bestRuleWeight = 0;
+    for (const pattern of rule.patterns) {
+      if (pattern.re.test(normalized) && pattern.weight > bestRuleWeight) {
+        bestRuleWeight = pattern.weight;
+      }
+    }
+    if (bestRuleWeight > 0) {
+      scores.set(rule.category, (scores.get(rule.category) ?? 0) + bestRuleWeight * fieldWeight);
+    }
   }
-  if (/(датчик|блок управления|блок питания|блок розжиг|плк|контроллер|преобразовател|частотн|энкодер|терморегулятор|термостат|гигростат|таймер|регулятор\s+(температур|скорост|мощност|давлен)|модул[ья]\s+(управлен|ввод|вывод|расширен|связи)|автоматик|клапан|сервопривод|электропривод|плата|платы|электрод\s+(розжиг|ионизац)|трансформатор\s+розжиг)/i.test(normalized)) {
-    return 'Датчики и автоматика';
-  }
-  if (/(автоматическ[а-яё]*\s+выключател|выключател[а-яё]*\s+автоматическ|автомат(?![а-яё])|(?:^|[^а-яё])узо(?=$|[^а-яё])|дифавтомат|авдт|контактор|реле|пускател|предохранител|рубильник|разъединител|узип|ограничитель\s+перенапряж|варистор)/i.test(normalized)) {
-    return 'Автоматы и защита';
-  }
-  if (/(розетк|вилк[аиуе]|разъ[её]м|удлинител|колодк|подрозетник|рамк[аиу]|выключател|переключател|диммер|патрон|ламп|светильник|прожектор|светодиод|\bled\b|конденсатор|cd60|cbb60|cbb61)/i.test(normalized)) {
-    return 'Электрика и свет';
-  }
-  if (/(газорегулятор|теплогенератор|горелк|флюгер|заслонк|жалюзи|приточн|(?:^|[^а-яё])ибп(?=$|[^а-яё])|\bups\b|бесперебойн|стабилизатор|вентилятор|насос|электродвигател|двигател|мотор|компрессор|редуктор|трансформатор|обогревател|конвектор|калорифер|генератор|аккумулятор|(?:^|[^а-яё])акб(?=$|[^а-яё])|оборудован)/i.test(normalized)) {
-    return 'Оборудование';
-  }
-  if (/(коробк|распаечн|щит(?=$|[^а-яё]|ов|ок|к[аи])|шкаф|бокс|корпус|дин-?рейк|din-?рейк|сальник|клемм|шин[аы]\s+(нулев|заземл|соединит|pe|n)|кабель-?канал|гофр|труб[аы]\s+(пнд|пвх|гладк)|металлорукав|лоток|заглушк)/i.test(normalized)) {
-    return 'Щиты и коробки';
-  }
-  if (/(анкер|болт|гайк|шайб|саморез|дюбел|винт|шпильк|хомут|креп[её]ж|стяжк|скоб[аы]|кронштейн|перфолент|профил|гвозд|закл[её]п|трос|талреп|карабин|рым)/i.test(normalized)) {
-    return 'Крепёж';
-  }
-  if (/(перфоратор|дрель|шурупов|болгарк|(?:^|[^а-яё])ушм(?=$|[^а-яё])|ключ\s+(гаечн|разводн|рожков|накидн|шестигран|динамометр)|отв[её]рт|плоскогуб|пассатиж|бокорез|кусачк|стриппер|кримпер|обжим|клещи|инструмент|тестер|мультиметр|уровень|рулетк|паяльник)/i.test(normalized)) {
-    return 'Инструмент';
-  }
-  if (/((?:^|[^а-яё])бур(?:ы|ов|а|у|ом|е)?(?=$|[^а-яё])|сверл|диск\s+(отрезн|шлифов|алмаз)|изолент|герметик|перчатк|расходн|наконечник|ншви|гильз|термоусад|кембрик|припой|флюс|смазк|wd-?40|очистител|фильтр|скотч|лент[аы]\s+(маляр|армир|фум)|маркер|батарейк|салфетк)/i.test(normalized)) {
-    return 'Расходники';
-  }
-  if (/(cyberpower|ermaf)/i.test(normalized)) {
-    return 'Оборудование';
-  }
-  return null;
 }
 
 export function inferCatalogCategory(
@@ -85,19 +197,72 @@ export function inferCatalogCategory(
   section = '',
   specs = '',
   model = '',
-  manufacturer = ''
+  manufacturer = '',
+  article = ''
 ): string {
-  const fromItem = matchCategoryFromText(`${name} ${specs} ${model} ${manufacturer}`);
-  if (fromItem) return fromItem;
+  const scores = new Map<Exclude<CatalogCategory, 'Прочее'>, number>();
+
+  scoreTextAgainstRules(name, 3, scores);
+  scoreTextAgainstRules(`${model} ${article}`, 2.5, scores);
+  scoreTextAgainstRules(specs, 1.5, scores);
+  scoreTextAgainstRules(manufacturer, 1, scores);
+
+  if (scores.size > 0) {
+    let bestCategory: CatalogCategory = 'Прочее';
+    let bestScore = 0;
+    for (const [category, score] of scores.entries()) {
+      if (score > bestScore) {
+        bestScore = score;
+        bestCategory = category;
+      }
+    }
+    if (bestScore > 0) return bestCategory;
+  }
 
   const cleanSection = section.trim();
   if (cleanSection) {
+    const mappedLegacy = LEGACY_CATEGORY_MAP[cleanSection];
+    if (mappedLegacy) return mappedLegacy;
+
     const exact = CATALOG_CATEGORIES.find((c) => c.toLowerCase() === cleanSection.toLowerCase());
-    if (exact) return exact;
-    const fromSection = matchCategoryFromText(cleanSection);
-    if (fromSection) return fromSection;
+    if (exact && exact !== 'Прочее') return exact;
+
+    const sectionScores = new Map<Exclude<CatalogCategory, 'Прочее'>, number>();
+    scoreTextAgainstRules(cleanSection, 1, sectionScores);
+    if (sectionScores.size > 0) {
+      let bestCategory: CatalogCategory = 'Прочее';
+      let bestScore = 0;
+      for (const [category, score] of sectionScores.entries()) {
+        if (score > bestScore) {
+          bestScore = score;
+          bestCategory = category;
+        }
+      }
+      if (bestScore > 0) return bestCategory;
+    }
   }
+
   return 'Прочее';
+}
+
+function resolveMigratedCategory(raw: Partial<CatalogItem>): string {
+  const rawCat = (raw.category ?? '').trim();
+  if (!rawCat) return 'Прочее';
+  if (rawCat === 'Оборудование') {
+    const inferred = inferCatalogCategory(
+      raw.name ?? '',
+      '',
+      raw.specs ?? '',
+      raw.model ?? '',
+      raw.manufacturer ?? '',
+      raw.article ?? ''
+    );
+    return inferred || 'Прочее';
+  }
+  if (LEGACY_CATEGORY_MAP[rawCat]) {
+    return LEGACY_CATEGORY_MAP[rawCat];
+  }
+  return rawCat;
 }
 
 function normalizeCatalogItem(raw: Partial<CatalogItem>): CatalogItem {
@@ -113,7 +278,7 @@ function normalizeCatalogItem(raw: Partial<CatalogItem>): CatalogItem {
   return {
     id: raw.id || createUuid(),
     dedupeKey: raw.dedupeKey || `name:${normalizeTextKey(raw.name ?? '')}`,
-    category: raw.category || 'Прочее',
+    category: resolveMigratedCategory(raw),
     name: raw.name?.trim() || 'Позиция без названия',
     specs: raw.specs ?? '',
     model: raw.model ?? '',
@@ -156,13 +321,16 @@ function mergeIntoCatalogList(
       item.section,
       item.specs,
       item.model,
-      item.manufacturer
+      item.manufacturer,
+      item.article
     );
 
     if (prev) {
       const isNewer = Date.parse(orderedAt) >= Date.parse(prev.lastOrderedAt);
-      const nextCategory =
-        !prev.category || prev.category === 'Прочее' ? inferredCategory : prev.category;
+      const isGenericPrev = !prev.category || prev.category === 'Прочее' || prev.category === 'Оборудование';
+      const nextCategory = isGenericPrev
+        ? inferredCategory
+        : LEGACY_CATEGORY_MAP[prev.category] ?? prev.category;
       const shouldUpdatePrice = price > 0 && isNewer;
       const nextLastPrice = shouldUpdatePrice ? price : prev.lastPrice || price;
       const nextPreviousPrice =
@@ -349,7 +517,8 @@ async function buildAutoCategorizedCatalog(
             '',
             item.specs,
             item.model,
-            item.manufacturer
+            item.manufacturer,
+            item.article
           );
 
     if (resolved !== 'Прочее' && resolved !== item.category) {

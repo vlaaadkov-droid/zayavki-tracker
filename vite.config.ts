@@ -9,15 +9,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       manifest: false,
       workbox: {
         importScripts: ['./push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mjs}'],
         navigateFallbackDenylist: [/^\/(auth|rest|storage|functions)\//],
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),

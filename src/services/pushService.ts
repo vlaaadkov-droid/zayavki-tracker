@@ -1,4 +1,26 @@
-import { getCurrentAccessToken, getCurrentUserId, getEffectiveSupabaseUrl, supabaseClient } from './supabaseClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  getCurrentAccessToken,
+  getCurrentUserId,
+  getEffectiveSupabaseUrl,
+  getSupabaseAnonKey,
+  supabaseClient,
+} from './supabaseClient';
+
+function buildPushFunctionHeaders(token?: string | null, withJsonBody = false): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const anonKey = typeof getSupabaseAnonKey === 'function' ? getSupabaseAnonKey() : '';
+  if (anonKey) {
+    headers.apikey = anonKey;
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (withJsonBody) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return headers;
+}
 
 export function getPushFunctionUrl(): string {
   const supabaseUrl = getEffectiveSupabaseUrl().replace(/\/$/, '');
@@ -116,7 +138,10 @@ export async function subscribeToWebPush(): Promise<void> {
     throw new Error('Требуется вход в аккаунт для подключения Push-уведомлений');
   }
 
-  const vapidRes = await fetch(fnUrl, { method: 'GET' });
+  const vapidRes = await fetch(fnUrl, {
+    method: 'GET',
+    headers: buildPushFunctionHeaders(token, false),
+  });
   const vapidData = (await vapidRes.json().catch(() => ({}))) as {
     configured?: boolean;
     publicKey?: string | null;
@@ -189,13 +214,55 @@ export async function triggerPushForNotification(notificationId?: string | null)
   try {
     await fetch(fnUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
+      headers: buildPushFunctionHeaders(token, true),
       body: JSON.stringify({ notificationId }),
     });
   } catch {
     // Push-доставка работает поверх уже созданного внутреннего уведомления, UI не блокируем
   }
+}
+
+export async function sendTestPushNotification(
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ sent: number }> {
+  if (!client) {
+    throw new Error('Для проверки Push требуется вход в облачный аккаунт');
+  }
+  const fnUrl = getPushFunctionUrl();
+  const token = await getCurrentAccessToken();
+  if (!fnUrl || !token) {
+    throw new Error('Требуется вход в аккаунт для отправки тестового Push');
+  }
+
+  const { data: notificationId, error: rpcError } = await client.rpc('create_my_test_push_notification');
+  if (rpcError) {
+    throw new Error(
+      rpcError.message || 'Не удалось создать тестовое уведомление — проверьте SQL-миграцию'
+    );
+  }
+  const cleanId = typeof notificationId === 'string' ? notificationId.trim() : '';
+  if (!cleanId) {
+    throw new Error('Сервер не вернул ID тестового уведомления');
+  }
+
+  const res = await fetch(fnUrl, {
+    method: 'POST',
+    headers: buildPushFunctionHeaders(token, true),
+    body: JSON.stringify({ notificationId: cleanId }),
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    sent?: number;
+    reason?: string;
+    error?: string;
+  };
+
+  if (!res.ok) {
+    throw new Error(payload.error || `Ошибка сервера Push (${res.status})`);
+  }
+  if (payload.ok === false && payload.reason) {
+    throw new Error(`Push пропущен: ${payload.reason}`);
+  }
+  return { sent: typeof payload.sent === 'number' ? payload.sent : 0 };
 }

@@ -14,5 +14,5 @@ createRoot(document.getElementById('root')!).render(
 );
 
 if (import.meta.env.PROD) {
-  registerSW({ immediate: true });
+  registerSW({ immediate: false });
 }
