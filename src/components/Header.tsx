@@ -77,7 +77,7 @@ export function Header({
     : null;
 
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-0.5 dark:border-white/[0.1] dark:bg-white/[0.07]">
+    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-white/60 backdrop-blur-md p-0.5 dark:border-white/[0.12] dark:bg-white/[0.07]">
       <button
         type="button"
         onClick={() => onChangeView('requests')}
@@ -186,7 +186,7 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <HelpCircle className="h-4 w-4" />
               </button>
@@ -197,7 +197,7 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -211,7 +211,7 @@ export function Header({
                   ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <Settings className="h-4 w-4" />
               {storageMode === 'supabase' && (
@@ -241,7 +241,7 @@ export function Header({
                   type="button"
                   onClick={onOpenQuickDraft}
                   aria-label="Создать новую заявку"
-                  className="ios-btn-blue inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] transition active:scale-[0.98] sm:w-auto sm:px-3.5"
+                  className="ios-btn-blue inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] sm:w-auto sm:px-3.5"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                   <span className="hidden sm:inline">Новая заявка</span>

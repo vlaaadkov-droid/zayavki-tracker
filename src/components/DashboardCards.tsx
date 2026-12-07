@@ -89,17 +89,23 @@ export function DashboardCards({
             key={card.id}
             type="button"
             onClick={() => onSelectFilter(isActive ? 'all' : card.id)}
-            className={`ios-card group flex flex-col justify-between rounded-2xl p-3.5 text-left transition ${
+            className={`ios-card group flex flex-col justify-between rounded-2xl p-3.5 text-left ${
               isActive
-                ? '!border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:!border-[#0A84FF] dark:ring-[#0A84FF]/25'
-                : 'hover:border-[#0062CC]/45 hover:shadow-md dark:hover:border-white/25'
+                ? '!border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:!border-[#0A84FF]/70 dark:bg-[#0A84FF]/[0.14] dark:ring-[#0A84FF]/30'
+                : ''
             }`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="text-xs font-semibold leading-snug text-[#1E293B] dark:text-[#D1D1D6]">
                 {card.title}
               </span>
-              <Icon className={`h-4 w-4 shrink-0 ${card.iconClass}`} />
+              <Icon
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                  card.id === 'overdue' && overdue.length > 0
+                    ? card.iconClass
+                    : `${card.iconClass} group-hover:text-[#0062CC] dark:group-hover:text-[#60A5FA]`
+                }`}
+              />
             </div>
 
             <div className="mt-2.5 flex items-baseline justify-between gap-2">

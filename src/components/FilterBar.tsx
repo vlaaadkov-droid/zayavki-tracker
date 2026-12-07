@@ -67,7 +67,7 @@ export function FilterBar({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex h-9 items-center rounded-full border border-slate-900/[0.16] bg-[#E2E8F0] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+        <div className="inline-flex h-9 items-center rounded-full border border-slate-900/[0.12] bg-white/60 backdrop-blur-md p-1 dark:border-white/[0.12] dark:bg-white/[0.07]">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
             return (

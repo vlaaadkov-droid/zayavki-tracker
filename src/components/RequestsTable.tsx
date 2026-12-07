@@ -109,10 +109,10 @@ export function RequestsTable({
               <tr
                 key={request.id}
                 onClick={() => onSelect(request.id)}
-                className={`cursor-pointer transition ${
+                className={`cursor-pointer transition-colors duration-150 ${
                   isSelected
-                    ? 'bg-[#EFF6FF] dark:bg-[#0A84FF]/[0.14]'
-                    : 'hover:bg-[#F8FAFC] dark:hover:bg-white/[0.035]'
+                    ? 'bg-[#0062CC]/[0.10] dark:bg-[#0A84FF]/[0.18]'
+                    : 'hover:bg-[#0062CC]/[0.055] active:bg-[#0062CC]/[0.12] dark:hover:bg-[#0A84FF]/[0.09] dark:active:bg-[#0A84FF]/[0.20]'
                 }`}
               >
                 <td className="max-w-[300px] px-3 py-3 align-top">
@@ -235,7 +235,7 @@ export function RequestsTable({
                               )
                             }
                             title={`Открыть PDF: ${request.invoiceFileName}`}
-                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-[#1C1C1E] transition hover:border-[#007AFF]/40 hover:text-[#007AFF] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
+                            className="inline-flex max-w-[130px] items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-[#1C1C1E] transition hover:-translate-y-0.5 hover:border-[#007AFF]/40 hover:text-[#007AFF] active:scale-95 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:border-[#0A84FF]/50 dark:hover:text-[#0A84FF]"
                           >
                             <FileCheck2 className="h-3 w-3 shrink-0 text-[#34C759] dark:text-[#30D158]" />
                             <span className="truncate">{request.invoiceFileName}</span>

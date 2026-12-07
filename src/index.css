@@ -62,90 +62,185 @@
   }
 }
 
-/* iOS 27 Liquid Glass surfaces (контрастная светлая тема для любых мониторов) */
+/* iOS 27 Liquid Glass 2.0 surfaces (сапфировая глубина + матовое стекло) */
 .ios-canvas {
-  background-color: #d8dee8;
+  background-color: #dce5f3;
   background-image:
-    radial-gradient(900px 500px at 12% -10%, rgba(0, 98, 204, 0.06), transparent 70%),
-    radial-gradient(700px 420px at 88% 0%, rgba(71, 85, 105, 0.08), transparent 70%);
+    radial-gradient(960px 540px at 12% -8%, rgba(10, 132, 255, 0.14), transparent 70%),
+    radial-gradient(760px 440px at 88% 2%, rgba(99, 102, 241, 0.09), transparent 70%),
+    radial-gradient(640px 380px at 50% 100%, rgba(56, 189, 248, 0.07), transparent 70%);
 }
 
 .dark .ios-canvas {
-  background-color: #000000;
+  background-color: #070b14;
   background-image:
-    radial-gradient(900px 500px at 12% -10%, rgba(0, 102, 214, 0.12), transparent 70%),
-    radial-gradient(700px 420px at 88% 0%, rgba(255, 255, 255, 0.045), transparent 70%);
+    radial-gradient(920px 520px at 12% 14%, rgba(10, 132, 255, 0.24), transparent 62%),
+    radial-gradient(760px 440px at 86% 20%, rgba(139, 92, 246, 0.17), transparent 60%),
+    linear-gradient(160deg, #070b14 0%, #0d1628 100%);
 }
 
 .ios-glass {
-  background-color: rgba(248, 250, 252, 0.94);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background-color: rgba(248, 251, 255, 0.80);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 20px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
 }
 
 .dark .ios-glass {
-  background-color: rgba(22, 22, 24, 0.88);
-  box-shadow: none;
+  background-color: rgba(10, 16, 30, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 30px rgba(0, 0, 0, 0.36);
 }
 
 .ios-card {
-  background-color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  background-color: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
   box-shadow:
-    0 2px 10px rgba(15, 23, 42, 0.08),
-    0 1px 2px rgba(15, 23, 42, 0.05);
+    0 6px 24px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .dark .ios-card {
-  background-color: #18181b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 14px 36px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Пружинные анимации наведения и нажатия на интерактивных плашках */
+button.ios-card,
+.ios-card[role='button'] {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.ios-card:hover,
+  .ios-card[role='button']:hover {
+    transform: translateY(-3px) scale(1.008);
+    background-color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(0, 98, 204, 0.35);
+    box-shadow:
+      0 14px 32px rgba(0, 98, 204, 0.14),
+      0 4px 10px rgba(15, 23, 42, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  .dark button.ios-card:hover,
+  .dark .ios-card[role='button']:hover {
+    background-color: rgba(255, 255, 255, 0.095);
+    border-color: rgba(96, 165, 250, 0.45);
+    box-shadow:
+      0 18px 42px rgba(10, 132, 255, 0.18),
+      0 6px 16px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+}
+
+button.ios-card:active,
+.ios-card[role='button']:active {
+  transform: translateY(0) scale(0.978);
+  transition-duration: 90ms;
 }
 
 .ios-sheet {
-  background-color: #e8ecf3;
-  border: 1px solid rgba(15, 23, 42, 0.18);
+  background-color: rgba(242, 247, 254, 0.94);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid rgba(15, 23, 42, 0.14);
   box-shadow:
-    0 24px 64px rgba(15, 23, 42, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 26px 68px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .dark .ios-sheet {
-  background-color: #141416;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(12, 20, 36, 0.90);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    0 28px 70px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    0 30px 80px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Контрастная синяя кнопка с чисто-белым и чётким текстом, выровненным по центру */
+/* Контрастная синяя кнопка с сапфировым градиентом и тактильным откликом */
 .ios-btn-blue {
   background-color: #0062cc;
+  background-image: linear-gradient(180deg, #1684fa 0%, #0062cc 100%);
   color: #ffffff;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: 0.005em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  box-shadow:
+    0 4px 14px rgba(0, 98, 204, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .ios-pill-btn {
   line-height: 1.25;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
-.ios-btn-blue:hover {
-  background-color: #0052ad;
+@media (hover: hover) and (pointer: fine) {
+  .ios-btn-blue:hover {
+    transform: translateY(-1.5px);
+    filter: brightness(1.07);
+    box-shadow:
+      0 8px 22px rgba(0, 98, 204, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+
+  .ios-pill-btn:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.ios-btn-blue:active {
+  transform: translateY(0.5px) scale(0.965);
+  transition-duration: 90ms;
+}
+
+.ios-pill-btn:active {
+  transform: scale(0.955);
+  transition-duration: 90ms;
 }
 
 .dark .ios-btn-blue {
   background-color: #0066d6;
+  background-image: linear-gradient(180deg, #0a84ff 0%, #0066d6 100%);
   color: #ffffff;
+  box-shadow:
+    0 6px 20px rgba(10, 132, 255, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-.dark .ios-btn-blue:hover {
-  background-color: #1276e6;
+@media (hover: hover) and (pointer: fine) {
+  .dark .ios-btn-blue:hover {
+    filter: brightness(1.1);
+    box-shadow:
+      0 10px 26px rgba(10, 132, 255, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  }
 }
 
 /* Безопасные отступы для iPhone (Dynamic Island / Status Bar / Home Indicator) */
@@ -367,6 +462,14 @@
   .welcome-stagger,
   .brand-orbit-rotor {
     animation: none !important;
+  }
+
+  button.ios-card,
+  .ios-card[role='button'],
+  .ios-btn-blue,
+  .ios-pill-btn {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

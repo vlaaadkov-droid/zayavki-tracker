@@ -62,7 +62,7 @@ export function RequestsCardList({
                 onSelect(request.id);
               }
             }}
-            className="ios-card rounded-2xl p-3.5 transition active:scale-[0.995]"
+            className="ios-card cursor-pointer rounded-2xl p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
