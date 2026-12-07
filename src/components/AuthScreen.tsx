@@ -237,7 +237,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                 {invitePreview?.valid ? (
                   <>
                     <div className="font-semibold">
-                      Приглашение в «{invitePreview.orgName}»
+                      Доступ в «{invitePreview.orgName}»
                     </div>
                     <div className="text-xs opacity-90">
                       Роль:{' '}
@@ -252,7 +252,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                     Код {inviteCode}: {invitePreview.error}
                   </span>
                 ) : (
-                  <span>Приглашение в компанию ({inviteCode})</span>
+                  <span>Подключение к компании ({inviteCode})</span>
                 )}
               </div>
             </div>
@@ -273,8 +273,8 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   );
                 }
               }}
-              aria-label="Сбросить код приглашения"
-              title="Убрать приглашение"
+              aria-label="Сбросить ключ доступа"
+              title="Убрать ключ доступа"
               className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full opacity-75 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10"
             >
               <X className="h-3.5 w-3.5" />

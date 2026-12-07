@@ -14,7 +14,7 @@ interface StepDef {
 
 const CHAIN_STEPS: readonly StepDef[] = [
   { id: 'created', label: '1. Создана', shortLabel: 'Создана' },
-  { id: 'supply', label: '2. У снабженца', shortLabel: 'У снабженца' },
+  { id: 'supply', label: '2. Отдел закупок', shortLabel: 'Отдел закупок' },
   { id: 'approval', label: '3. На согласовании', shortLabel: 'Согласование' },
   { id: 'delivery', label: '4. Согласовано · В пути', shortLabel: 'В пути' },
   { id: 'done', label: '5. Закрыто', shortLabel: 'Закрыто' },

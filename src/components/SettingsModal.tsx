@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Copy,
   Database,
   Download,
@@ -103,7 +104,7 @@ function applyContactsToDraft(
   };
 }
 
-export type SettingsTab = 'ai' | 'mail' | 'profile' | 'storage';
+export type SettingsTab = 'ai' | 'mail' | 'profile' | 'sla' | 'storage';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -436,7 +437,7 @@ export function SettingsModal({
         </div>
 
         <div className="shrink-0 px-4 pt-3.5 pb-2 sm:px-5">
-          <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 sm:grid-cols-4 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 sm:grid-cols-5 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
@@ -448,6 +449,19 @@ export function SettingsModal({
             >
               <UserCircle2 className="h-3.5 w-3.5 shrink-0" />
               <span>Профиль</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('sla')}
+              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
+                activeTab === 'sla'
+                  ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>Сроки</span>
             </button>
 
             <button
@@ -491,7 +505,7 @@ export function SettingsModal({
             <button
               type="button"
               onClick={() => setActiveTab('storage')}
-              className={`ios-pill-btn inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition ${
+              className={`ios-pill-btn col-span-2 inline-flex items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs transition sm:col-span-1 ${
                 activeTab === 'storage'
                   ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                   : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -1528,9 +1542,24 @@ export function SettingsModal({
                 );
               })()}
 
+              <button
+                type="button"
+                onClick={handleSaveWorkspacePrefs}
+                className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-4 text-xs"
+              >
+                <span>Сохранить настройки профиля</span>
+              </button>
+            </>
+          ) : activeTab === 'sla' ? (
+            <>
               <div className="ios-card rounded-2xl p-4 space-y-2.5">
-                <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                  Сроки этапов до напоминания (дней)
+                <div>
+                  <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                    Сроки этапов до напоминания (дней)
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                    Через сколько дней без движения по заявке подсвечивать SLA-индикатор жёлтым или красным цветом.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
@@ -1540,7 +1569,7 @@ export function SettingsModal({
                 </div>
 
                 <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Жду счёт</span>
+                  <span className="text-xs text-[#1C1C1E] dark:text-[#F5F5F7]">Отдел закупок</span>
                   <input
                     type="number"
                     min={0}
@@ -1635,7 +1664,7 @@ export function SettingsModal({
                 onClick={handleSaveWorkspacePrefs}
                 className="ios-btn-blue inline-flex h-9 w-full items-center justify-center rounded-full px-4 text-xs"
               >
-                <span>Сохранить настройки профиля и сроков</span>
+                <span>Сохранить сроки</span>
               </button>
             </>
           ) : (

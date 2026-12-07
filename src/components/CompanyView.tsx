@@ -219,8 +219,8 @@ export function CompanyView({
           Командная работа доступна в облачном аккаунте
         </h2>
         <p className="mx-auto mt-1.5 max-w-lg text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
-          Чтобы управлять компаниями, приглашать снабженцев, руководителей и сотрудников
-          площадок по ссылкам-приглашениям, войдите в облачный аккаунт.
+          Чтобы управлять компаниями, подключать специалистов закупок, руководителей и сотрудников
+          площадок по ключам доступа, войдите в облачный аккаунт.
         </p>
       </section>
     );
@@ -263,7 +263,7 @@ export function CompanyView({
       </div>
       <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
         Созданная компания полностью изолирована от других. Внутри неё вы сможете
-        добавлять нужные площадки, выдавать роли и приглашать сотрудников.
+        добавлять нужные площадки, выдавать роли и выпускать ключи доступа для сотрудников.
       </p>
 
       <div>
@@ -337,12 +337,12 @@ export function CompanyView({
                 </h2>
                 <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
                   {isPlatformAdmin
-                    ? 'Создайте отдельную компанию и настройте внутри неё площадки и сотрудников, или вступите по коду приглашения.'
+                    ? 'Создайте отдельную компанию и настройте внутри неё площадки и сотрудников, или вступите по ключу доступа.'
                     : canCreateOrganization
-                      ? 'Создайте свою компанию (доступна 1 компания на аккаунт) или вступите по коду приглашения от администратора.'
+                      ? 'Создайте свою компанию (доступна 1 компания на аккаунт) или подключитесь по ключу доступа от администратора.'
                       : ownedOrganizationsCount > 0
-                        ? 'Вы уже создали свою компанию (лимит: 1 собственная компания на аккаунт). Выберите её в списке выше или вступите в другую компанию по коду приглашения.'
-                        : 'Присоединитесь к компании по коду или ссылке-приглашению от администратора.'}
+                        ? 'Вы уже создали свою компанию (лимит: 1 собственная компания на аккаунт). Выберите её в списке выше или подключитесь к другой компании по ключу доступа.'
+                        : 'Подключитесь к компании по ключу или ссылке доступа от администратора.'}
                 </p>
               </div>
             </div>
@@ -389,25 +389,26 @@ export function CompanyView({
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-[#248A3D] dark:text-[#30D158]" />
               <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Присоединиться по коду приглашения
+                Подключиться по ключу доступа
               </h3>
             </div>
             <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-              Если администратор прислал вам приглашение вида{' '}
-              <code className="font-mono">PTF-XXXXXX</code>, введите код ниже — ваша роль и
+              Если администратор прислал вам ключ вида{' '}
+              <code className="font-mono">ZVK-XXXXXX</code> (или{' '}
+              <code className="font-mono">PTF-XXXXXX</code>), введите его ниже — ваша роль и
               площадка подключатся автоматически.
             </p>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Код приглашения
+                Ключ доступа
               </label>
               <input
                 type="text"
                 required
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="PTF-XXXXXX"
+                placeholder="ZVK-XXXXXX"
                 className={`${INPUT_CLASS} font-mono uppercase`}
               />
             </div>
@@ -662,13 +663,13 @@ export function CompanyView({
         </form>
       )}
 
-      {/* Приглашения (только Админ компании) */}
+      {/* Ключи доступа (только Админ компании) */}
       {isOrgAdmin && (
         <div className="ios-card space-y-4 rounded-3xl p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
             <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Пригласить сотрудника в «{organization.name}»
+              Доступ сотрудников в «{organization.name}»
             </h3>
           </div>
 
@@ -698,7 +699,7 @@ export function CompanyView({
                 value={inviteRole}
                 onChange={setInviteRole}
                 variant="field"
-                ariaLabel="Роль для приглашения"
+                ariaLabel="Роль для ключа доступа"
                 options={ORG_ROLE_ORDER.map((r) => ({
                   value: r,
                   label: ORG_ROLE_META[r].label,
@@ -714,7 +715,7 @@ export function CompanyView({
                 value={inviteSiteId}
                 onChange={setInviteSiteId}
                 variant="field"
-                ariaLabel="Площадка для приглашения"
+                ariaLabel="Площадка для ключа доступа"
                 options={siteOptionsForSelect}
               />
             </div>
@@ -738,14 +739,14 @@ export function CompanyView({
               className="ios-btn-blue inline-flex h-[38px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Создать ссылку</span>
+              <span>Выпустить ключ</span>
             </button>
           </form>
 
           {invites.length > 0 && (
             <div className="space-y-2 pt-1">
               <div className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Активные приглашения ({invites.length})
+                Активные ключи доступа ({invites.length})
               </div>
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {invites.map((inv) => {
@@ -786,7 +787,7 @@ export function CompanyView({
                           onClick={() =>
                             onCopyText(
                               buildInviteUrl(inv.code),
-                              `Ссылка-приглашение ${inv.code} скопирована`
+                              `Ссылка доступа ${inv.code} скопирована`
                             )
                           }
                           className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
@@ -797,7 +798,7 @@ export function CompanyView({
                         <button
                           type="button"
                           onClick={() => void onDeleteInvite(inv.id)}
-                          aria-label={`Удалить приглашение ${inv.code}`}
+                          aria-label={`Удалить ключ доступа ${inv.code}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1537,7 +1538,7 @@ export function CompanyView({
               <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
                 Безвозвратно удаляет компанию «{organization.name}»,{' '}
                 <strong>{requestsCount}</strong> заявок ({itemsCount} позиций), все
-                прикреплённые счета PDF/Excel в облаке, площадки, цехи, каталог и приглашения.
+                прикреплённые счета PDF/Excel в облаке, площадки, цехи, каталог и ключи доступа.
               </p>
             </div>
             {!showDeleteOrgConfirm && (

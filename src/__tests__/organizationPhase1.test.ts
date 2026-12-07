@@ -74,10 +74,16 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
   });
 
   it('stores, normalizes, clears pending invite codes, saved workspace and builds invite URLs', () => {
+    setPendingInviteCode('  zvk-ab12cd  ');
+    expect(getPendingInviteCode()).toBe('ZVK-AB12CD');
+    clearPendingInviteCode();
+    expect(getPendingInviteCode()).toBeNull();
+    expect(buildInviteUrl('zvk-xy99')).toBe('?invite=ZVK-XY99');
+
+    // Обратная совместимость со старыми кодами формата PTF-
     setPendingInviteCode('  ptf-ab12cd  ');
     expect(getPendingInviteCode()).toBe('PTF-AB12CD');
     clearPendingInviteCode();
-    expect(getPendingInviteCode()).toBeNull();
     expect(buildInviteUrl('ptf-xy99')).toBe('?invite=PTF-XY99');
 
     setSavedWorkspaceId('  org-123  ');

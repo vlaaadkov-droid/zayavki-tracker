@@ -181,7 +181,8 @@ describe('roleGuides onboarding, next actions, delete guard & status labels', ()
 
   it('uses neutral team labels in org mode and keeps personal contact names outside org mode', () => {
     const orgMap = buildStatusMetaMap(DEFAULT_WORKSPACE_PREFERENCES, true);
-    expect(orgMap.waiting_invoice.label).toBe('У снабженца');
+    expect(orgMap.waiting_invoice.label).toBe('В отделе закупок');
+    expect(orgMap.waiting_invoice.shortLabel).toBe('Отдел закупок');
     expect(orgMap.waiting_approval.label).toBe('На согласовании');
 
     const personalMap = buildStatusMetaMap(DEFAULT_WORKSPACE_PREFERENCES, false);

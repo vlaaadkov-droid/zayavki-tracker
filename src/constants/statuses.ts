@@ -50,8 +50,8 @@ export function buildStatusMetaMap(
       dotClass: 'bg-slate-500 dark:bg-zinc-500',
     },
     waiting_invoice: {
-      label: isInOrganization ? 'У снабженца' : `Жду счёт (${supplyName})`,
-      shortLabel: isInOrganization ? 'У снабженца' : 'Жду счёт',
+      label: isInOrganization ? 'В отделе закупок' : `Жду счёт (${supplyName})`,
+      shortLabel: isInOrganization ? 'Отдел закупок' : 'Жду счёт',
       responsible: isInOrganization ? undefined : supplyName,
       badgeClass: NEUTRAL_PILL,
       dotClass: 'bg-[#EA580C] dark:bg-[#FF9F0A]',
@@ -185,7 +185,7 @@ export const PIPELINE_STAGES: readonly PipelineStageMeta[] = [
   },
   {
     key: 'supply',
-    title: 'У снабженца',
+    title: 'Отдел закупок',
     subtitle: 'счета и сверка',
     dotClass: 'bg-[#F59E0B] dark:bg-[#FF9F0A]',
   },

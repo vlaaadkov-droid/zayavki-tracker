@@ -319,4 +319,34 @@ describe('applyToggleAllItemsReceived & email templates', () => {
     );
     expect(replaceLeadingSalutation(bodyForAdmin, '')).toMatch(/^Добрый день!/);
   });
+
+  it('формирует шаблоны запроса КП поставщикам с перечнем позиций', () => {
+    const kpTemplates = EMAIL_TEMPLATES.filter((t) => t.id.startsWith('supplier_kp_'));
+    expect(kpTemplates.map((t) => t.id)).toEqual([
+      'supplier_kp_request',
+      'supplier_kp_urgent',
+      'supplier_kp_invoice',
+    ]);
+
+    const reqTpl = kpTemplates[0];
+    expect(reqTpl.recipient).toBe('other');
+    expect(reqTpl.buildSubject(BASE_REQUEST)).toContain('Запрос КП и проверка позиций');
+
+    const body = reqTpl.buildBody(BASE_REQUEST, Date.now(), DEFAULT_WORKSPACE_PREFERENCES, 'Коллеги');
+    expect(body).toContain('Коллеги, добрый день!');
+    expect(body).toContain('Клемма PT 4 — 20 шт');
+    expect(body).toContain('коммерческое предложение (КП)');
+
+    const urgentBody = kpTemplates[1].buildBody(
+      BASE_REQUEST,
+      Date.now(),
+      DEFAULT_WORKSPACE_PREFERENCES,
+      'Иван Петрович'
+    );
+    expect(urgentBody).toContain('Иван Петрович, добрый день!');
+    expect(urgentBody).toContain('наличие позиций на складе');
+
+    const invoiceBody = kpTemplates[2].buildBody(BASE_REQUEST);
+    expect(invoiceBody).toContain('выставить счёт на оплату');
+  });
 });

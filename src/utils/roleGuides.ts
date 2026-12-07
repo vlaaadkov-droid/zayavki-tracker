@@ -337,8 +337,8 @@ export function getNextActionForRequest(
             isMyTurn: false,
             shortTag: 'У другого снабженца',
             title: request.assignedBuyerName
-              ? `В работе у снабженца: ${request.assignedBuyerName}`
-              : 'Заявка закреплена за другим снабженцем',
+              ? `В работе у специалиста: ${request.assignedBuyerName}`
+              : 'Заявка закреплена за другим специалистом закупок',
             description: hasInvoices
               ? 'Счёт уже загружен — ожидается отправка на согласование.'
               : 'Снабженец подбирает поставщика и готовит счёт.',
@@ -379,10 +379,10 @@ export function getNextActionForRequest(
       return {
         kind: 'waiting_other',
         isMyTurn: false,
-        shortTag: request.assignedBuyerName ? 'У снабженца' : 'Ждёт снабженца',
+        shortTag: request.assignedBuyerName ? 'В отделе закупок' : 'Отдел закупок',
         title: request.assignedBuyerName
-          ? `В работе у снабженца: ${request.assignedBuyerName}`
-          : 'Заявка в очереди у снабженцев',
+          ? `В отделе закупок: ${request.assignedBuyerName}`
+          : 'Заявка в отделе закупок',
         description: hasInvoices
           ? 'Счёт уже загружен — ждём передачи на согласование руководителю.'
           : 'Сейчас снабженец запрашивает счёт у поставщика.',
@@ -674,7 +674,7 @@ export function resolveAutoStatusAfterEmailSend(
       createApprovalTarget: null,
       directApprove: false,
       notifyEvent: isOrg ? 'sent_to_supply' : null,
-      toastMessage: 'Заявка отправлена снабженцу — статус «У снабженца»',
+      toastMessage: 'Заявка отправлена в отдел закупок — статус «В отделе закупок»',
     };
   }
 

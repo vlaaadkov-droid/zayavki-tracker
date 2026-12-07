@@ -424,6 +424,54 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     getMissingFields: () => [],
   },
   {
+    id: 'supplier_kp_request',
+    recipient: 'other',
+    title: 'Запрос КП и проверка позиций',
+    description: 'Поставщику или дилеру: проверить позиции, наличие и прислать КП',
+    buildSubject: (req) => `Запрос КП и проверка позиций: ${req.title}`,
+    buildBody: (req, _now = Date.now(), _prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, 'Коллеги');
+      const itemsList = buildPendingItemsListText(req);
+      const listBlock = itemsList
+        ? `\n\nПеречень позиций для проверки:\n${itemsList}`
+        : '';
+      return `${salutation} Просим рассмотреть нашу заявку «${req.title}», проверить указанные позиции, подтвердить наличие (либо предложить актуальные аналоги) и направить коммерческое предложение (КП) с ценами и сроками поставки.${listBlock}\n\nБудем признательны за ответ и КП в удобном для вас формате (PDF/Excel).`;
+    },
+    getMissingFields: () => [],
+  },
+  {
+    id: 'supplier_kp_urgent',
+    recipient: 'other',
+    title: 'Срочный запрос КП и наличия',
+    description: 'Оперативная проверка наличия на складе и актуальной цены',
+    buildSubject: (req) => `Срочный запрос КП и наличия: ${req.title}`,
+    buildBody: (req, _now = Date.now(), _prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, 'Коллеги');
+      const itemsList = buildPendingItemsListText(req);
+      const listBlock = itemsList
+        ? `\n\nПозиции по заявке:\n${itemsList}`
+        : '';
+      return `${salutation} По заявке «${req.title}» просим в приоритетном порядке проверить наличие позиций на складе, сообщить ближайший возможный срок отгрузки и прислать КП с актуальной стоимостью.${listBlock}`;
+    },
+    getMissingFields: () => [],
+  },
+  {
+    id: 'supplier_kp_invoice',
+    recipient: 'other',
+    title: 'Запрос счёта и сроков поставки',
+    description: 'Подтверждение позиций из КП и запрос счёта на оплату',
+    buildSubject: (req) => `Запрос счёта и сроков поставки: ${req.title}`,
+    buildBody: (req, _now = Date.now(), _prefs = getWorkspacePreferences(), greetingOverride) => {
+      const salutation = resolveTemplateSalutation(greetingOverride, 'Коллеги');
+      const itemsList = buildPendingItemsListText(req);
+      const listBlock = itemsList
+        ? `\n\nСогласуемые позиции:\n${itemsList}`
+        : '';
+      return `${salutation} Просим подтвердить итоговые цены, уточнить точный срок поставки и выставить счёт на оплату по заявке «${req.title}».${listBlock}\n\nПри необходимости корректировки артикулов или аналогов просим указать это в ответном письме.`;
+    },
+    getMissingFields: () => [],
+  },
+  {
     id: 'other_info',
     recipient: 'other',
     title: 'Информационное письмо по заявке',

@@ -1753,7 +1753,7 @@ export function EmailTemplatesModal({
                     : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                Общие
+                Поставщикам / Общие
               </button>
             </div>
           </div>
