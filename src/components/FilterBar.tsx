@@ -5,6 +5,7 @@ import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type {
   ListTab,
   OrganizationSite,
+  OrganizationWorkshop,
   RequestStatus,
   RequestUrgency,
 } from '../types/procurement';
@@ -28,6 +29,9 @@ interface FilterBarProps {
   sites?: OrganizationSite[];
   siteFilter?: string;
   onSiteFilterChange?: (siteId: string) => void;
+  workshops?: OrganizationWorkshop[];
+  workshopFilter?: string;
+  onWorkshopFilterChange?: (workshopId: string) => void;
   urgencyFilter?: RequestUrgency | 'all';
   onUrgencyFilterChange?: (urgency: RequestUrgency | 'all') => void;
   showBuyerFilter?: boolean;
@@ -51,6 +55,9 @@ export function FilterBar({
   sites = [],
   siteFilter = 'all',
   onSiteFilterChange,
+  workshops = [],
+  workshopFilter = 'all',
+  onWorkshopFilterChange,
   urgencyFilter = 'all',
   onUrgencyFilterChange,
   showBuyerFilter = false,
@@ -67,7 +74,15 @@ export function FilterBar({
 
   const isGlobalSearch = searchQuery.trim().length > 0;
   const activeSites = sites.filter((s) => !s.isArchived);
-  const hasOrgFilters = activeSites.length > 0 || showBuyerFilter || Boolean(onUrgencyFilterChange);
+  const filteredWorkshops =
+    siteFilter !== 'all'
+      ? workshops.filter((w) => w.siteId === siteFilter)
+      : workshops;
+  const hasOrgFilters =
+    activeSites.length > 0 ||
+    filteredWorkshops.length > 0 ||
+    showBuyerFilter ||
+    Boolean(onUrgencyFilterChange);
 
   return (
     <div className="space-y-2.5">
@@ -190,6 +205,22 @@ export function FilterBar({
                 ...activeSites.map((s) => ({
                   value: s.id,
                   label: s.name,
+                })),
+              ]}
+            />
+          )}
+
+          {filteredWorkshops.length > 0 && onWorkshopFilterChange && (
+            <CustomSelect<string>
+              value={workshopFilter}
+              onChange={onWorkshopFilterChange}
+              ariaLabel="Фильтр по цеху"
+              variant="pill"
+              options={[
+                { value: 'all', label: 'Все цехи' },
+                ...filteredWorkshops.map((w) => ({
+                  value: w.id,
+                  label: w.name,
                 })),
               ]}
             />

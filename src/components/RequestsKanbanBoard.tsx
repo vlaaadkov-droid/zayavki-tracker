@@ -15,6 +15,7 @@ interface RequestsKanbanBoardProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   selectedId: string | null;
   sitesMap?: Record<string, string>;
+  workshopsMap?: Record<string, string>;
   currentUserRole?: OrgRole | null;
   currentUserId?: string | null;
   isInOrganization?: boolean;
@@ -28,6 +29,7 @@ export function RequestsKanbanBoard({
   items,
   selectedId,
   sitesMap = {},
+  workshopsMap = {},
   currentUserRole = null,
   currentUserId = null,
   isInOrganization = false,
@@ -126,7 +128,8 @@ export function RequestsKanbanBoard({
           (isInOrganization && nextAction.isMyTurn) ||
           request.urgency === 'emergency' ||
           request.urgency === 'urgent' ||
-          (request.siteId && sitesMap[request.siteId])) && (
+          (request.siteId && sitesMap[request.siteId]) ||
+          (request.workshopId && workshopsMap[request.workshopId])) && (
           <div className="flex flex-wrap items-center gap-1">
             {matchedItemsCount > 0 && (
               <span className="ios-btn-blue rounded-full px-2 py-0.5 text-xs">
@@ -153,6 +156,9 @@ export function RequestsKanbanBoard({
             {request.siteId && sitesMap[request.siteId] && (
               <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#334155] dark:bg-white/[0.08] dark:text-[#CBD5E1]">
                 {sitesMap[request.siteId]}
+                {request.workshopId && workshopsMap[request.workshopId]
+                  ? ` · ${workshopsMap[request.workshopId]}`
+                  : ''}
               </span>
             )}
           </div>

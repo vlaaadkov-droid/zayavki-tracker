@@ -7,13 +7,17 @@ import {
   consumePendingJoinProfile,
   createOrgInvite,
   createOrgSite,
+  createOrgWorkshop,
   createOrganization,
   deleteOrgInvite,
+  deleteOrgWorkshop,
   deleteOrganization,
   fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
   migrateMyRequestsToOrg,
+  renameOrgWorkshop,
+  renameOrganization,
   setSavedWorkspaceId,
   updateMyOrgProfile,
   updateOrgMember,
@@ -35,6 +39,7 @@ const EMPTY_CONTEXT: OrganizationContextData = {
   membership: null,
   members: [],
   sites: [],
+  workshops: [],
   invites: [],
   personalRequestsCount: 0,
 };
@@ -494,9 +499,15 @@ export function useOrganization({
     async (orgId: string, confirmName: string): Promise<boolean> => {
       try {
         const res = await deleteOrganization(orgId, confirmName);
-        clearSavedWorkspaceId(authUserId);
-        setActiveWorkspaceId('personal');
-        await refreshOrganization('personal');
+        const nextOrg = context.organizations.find((o) => o.id !== orgId);
+        const nextWorkspace = nextOrg ? nextOrg.id : 'personal';
+        if (nextOrg) {
+          setSavedWorkspaceId(nextOrg.id, authUserId);
+        } else {
+          clearSavedWorkspaceId(authUserId);
+        }
+        setActiveWorkspaceId(nextWorkspace);
+        await refreshOrganization(nextWorkspace);
         await onOrgRequestsChanged?.();
         onShowToast(`Компания «${res.name}» удалена`, 'info');
         return true;
@@ -508,7 +519,82 @@ export function useOrganization({
         return false;
       }
     },
-    [authUserId, onOrgRequestsChanged, onShowToast, refreshOrganization]
+    [authUserId, context.organizations, onOrgRequestsChanged, onShowToast, refreshOrganization]
+  );
+
+  const handleRenameOrganization = useCallback(
+    async (orgId: string, name: string, settings?: Record<string, unknown>): Promise<boolean> => {
+      try {
+        const updated = await renameOrganization({ orgId, name, settings });
+        await refreshOrganization(orgId);
+        onShowToast(`Настройки компании «${updated.name}» сохранены`, 'success');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось обновить компанию',
+          'error'
+        );
+        return false;
+      }
+    },
+    [onShowToast, refreshOrganization]
+  );
+
+  const handleAddWorkshop = useCallback(
+    async (siteId: string, name: string): Promise<boolean> => {
+      if (!context.organization) return false;
+      try {
+        await createOrgWorkshop({ orgId: context.organization.id, siteId, name });
+        await refreshOrganization(context.organization.id);
+        onShowToast(`Цех «${name.trim()}» добавлен`, 'success');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось добавить цех',
+          'error'
+        );
+        return false;
+      }
+    },
+    [context.organization, onShowToast, refreshOrganization]
+  );
+
+  const handleRenameWorkshop = useCallback(
+    async (workshopId: string, name: string): Promise<boolean> => {
+      if (!context.organization) return false;
+      try {
+        await renameOrgWorkshop(workshopId, name);
+        await refreshOrganization(context.organization.id);
+        onShowToast('Название цеха обновлено', 'success');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось переименовать цех',
+          'error'
+        );
+        return false;
+      }
+    },
+    [context.organization, onShowToast, refreshOrganization]
+  );
+
+  const handleDeleteWorkshop = useCallback(
+    async (workshopId: string): Promise<boolean> => {
+      if (!context.organization) return false;
+      try {
+        await deleteOrgWorkshop(workshopId);
+        await refreshOrganization(context.organization.id);
+        onShowToast('Цех удалён', 'info');
+        return true;
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось удалить цех',
+          'error'
+        );
+        return false;
+      }
+    },
+    [context.organization, onShowToast, refreshOrganization]
   );
 
   const isPersonalMode =
@@ -517,6 +603,7 @@ export function useOrganization({
   const activeMembership = isPersonalMode ? null : context.membership;
   const activeMembers = isPersonalMode ? [] : context.members;
   const activeSites = isPersonalMode ? [] : context.sites;
+  const activeWorkshops = isPersonalMode ? [] : (context.workshops ?? []);
   const activeInvites = isPersonalMode ? [] : context.invites;
 
   return {
@@ -530,6 +617,7 @@ export function useOrganization({
     membership: activeMembership,
     members: activeMembers,
     sites: activeSites,
+    workshops: activeWorkshops,
     invites: activeInvites,
     personalRequestsCount: context.personalRequestsCount,
     isOrgAdmin: activeMembership?.role === 'admin',
@@ -537,6 +625,7 @@ export function useOrganization({
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
+    handleRenameOrganization,
     handleDeleteOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,
@@ -546,6 +635,9 @@ export function useOrganization({
     handleAddSite,
     handleRenameSite,
     handleToggleSiteArchive,
+    handleAddWorkshop,
+    handleRenameWorkshop,
+    handleDeleteWorkshop,
     handleMigratePersonalRequests,
     handleAssignBuyer,
   };

@@ -10,6 +10,7 @@ interface RequestsTableProps {
   items: { request: ProcurementRequest; matchedItemsCount: number }[];
   selectedId: string | null;
   sitesMap?: Record<string, string>;
+  workshopsMap?: Record<string, string>;
   currentUserRole?: OrgRole | null;
   currentUserId?: string | null;
   isInOrganization?: boolean;
@@ -24,6 +25,7 @@ export function RequestsTable({
   items,
   selectedId,
   sitesMap = {},
+  workshopsMap = {},
   currentUserRole = null,
   currentUserId = null,
   isInOrganization = false,
@@ -135,6 +137,7 @@ export function RequestsTable({
                   {(request.urgency === 'emergency' ||
                     request.urgency === 'urgent' ||
                     (request.siteId && sitesMap[request.siteId]) ||
+                    (request.workshopId && workshopsMap[request.workshopId]) ||
                     request.assignedBuyerName ||
                     (isInOrganization && nextAction.isMyTurn)) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -162,6 +165,14 @@ export function RequestsTable({
                       {request.siteId && sitesMap[request.siteId] && (
                         <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
                           {sitesMap[request.siteId]}
+                          {request.workshopId && workshopsMap[request.workshopId]
+                            ? ` · ${workshopsMap[request.workshopId]}`
+                            : ''}
+                        </span>
+                      )}
+                      {!request.siteId && request.workshopId && workshopsMap[request.workshopId] && (
+                        <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#3A3A3C] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
+                          {workshopsMap[request.workshopId]}
                         </span>
                       )}
                       {request.assignedBuyerName && (

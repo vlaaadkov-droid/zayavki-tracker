@@ -554,6 +554,7 @@ export interface ApprovalNotificationEmailPayload {
 export function buildApprovalNotificationEmail(params: {
   request: ProcurementRequest;
   siteName?: string;
+  workshopName?: string;
   orgMembers?: OrganizationMember[];
   currentUserId?: string | null;
   workspacePrefs?: WorkspacePreferences;
@@ -563,6 +564,7 @@ export function buildApprovalNotificationEmail(params: {
   const {
     request,
     siteName,
+    workshopName,
     orgMembers = [],
     currentUserId = null,
     workspacePrefs = getWorkspacePreferences(),
@@ -647,8 +649,9 @@ export function buildApprovalNotificationEmail(params: {
     lines.push(`Расчётная сумма заявки: ${formatCurrency(request.totalAmount)}.`);
   }
 
-  if (siteName?.trim()) {
-    lines.push(`Площадка: ${siteName.trim()}.`);
+  if (siteName?.trim() || workshopName?.trim()) {
+    const location = [siteName?.trim(), workshopName?.trim()].filter(Boolean).join(' · ');
+    lines.push(`Подразделение: ${location}.`);
   }
 
   if (decisionComment.trim()) {

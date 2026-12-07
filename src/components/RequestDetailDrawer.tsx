@@ -43,6 +43,7 @@ import type {
   Organization,
   OrganizationMember,
   OrganizationSite,
+  OrganizationWorkshop,
   OrgRole,
   ProcurementRequest,
   RequestApproval,
@@ -142,6 +143,7 @@ interface RequestDetailDrawerProps {
   onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
   organization?: Organization | null;
   orgSites?: OrganizationSite[];
+  orgWorkshops?: OrganizationWorkshop[];
   orgMembers?: OrganizationMember[];
   currentUserId?: string | null;
   currentUserRole?: OrgRole | null;
@@ -241,6 +243,7 @@ export function RequestDetailDrawer({
   onNotify,
   organization = null,
   orgSites = [],
+  orgWorkshops = [],
   orgMembers = [],
   currentUserId = null,
   currentUserRole = null,
@@ -1155,6 +1158,7 @@ export function RequestDetailDrawer({
                       void onUpdateRequestMeta({
                         ...request,
                         siteId: nextSite === 'none' ? null : nextSite,
+                        workshopId: null,
                       });
                     }}
                     options={[
@@ -1173,6 +1177,37 @@ export function RequestDetailDrawer({
                 )}
               </div>
             )}
+
+            {organization &&
+              request.siteId &&
+              orgWorkshops.filter((w) => w.siteId === request.siteId).length > 0 && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                    Цех
+                  </label>
+                  <CustomSelect<string>
+                    variant="field"
+                    value={request.workshopId || 'none'}
+                    ariaLabel="Цех"
+                    onChange={(nextWorkshop) => {
+                      flushAllDrafts();
+                      void onUpdateRequestMeta({
+                        ...request,
+                        workshopId: nextWorkshop === 'none' ? null : nextWorkshop,
+                      });
+                    }}
+                    options={[
+                      { value: 'none', label: 'Без привязки к цеху' },
+                      ...orgWorkshops
+                        .filter((w) => w.siteId === request.siteId)
+                        .map((w) => ({
+                          value: w.id,
+                          label: w.name,
+                        })),
+                    ]}
+                  />
+                </div>
+              )}
 
             {organization && request.orgId && (
               <div>
@@ -1349,9 +1384,14 @@ export function RequestDetailDrawer({
                             request.siteId
                               ? orgSites.find((s) => s.id === request.siteId)?.name
                               : undefined;
+                          const workshopName =
+                            request.workshopId
+                              ? orgWorkshops.find((w) => w.id === request.workshopId)?.name
+                              : undefined;
                           const emailDraft = buildApprovalNotificationEmail({
                             request,
                             siteName,
+                            workshopName,
                             orgMembers,
                             currentUserId,
                             workspacePrefs,

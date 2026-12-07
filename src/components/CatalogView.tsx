@@ -13,9 +13,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CATALOG_CATEGORIES, countCatalogDuplicates } from '../services/catalogService';
-import type { CatalogItem, RequestItem } from '../types/procurement';
+import type {
+  CatalogItem,
+  OrganizationSite,
+  OrganizationWorkshop,
+  RequestItem,
+} from '../types/procurement';
 import { CatalogItemEditModal } from './CatalogItemEditModal';
 import { CustomSelect } from './CustomSelect';
 import { createUuid, formatCurrency, formatDate, roundMoney } from '../utils/formatters';
@@ -23,6 +28,10 @@ import { createUuid, formatCurrency, formatDate, roundMoney } from '../utils/for
 interface CatalogViewProps {
   items: CatalogItem[];
   requestsCount: number;
+  sites?: OrganizationSite[];
+  workshops?: OrganizationWorkshop[];
+  defaultSiteId?: string | null;
+  isInOrganization?: boolean;
   onSyncFromRequests: () => Promise<void>;
   onAutoCategorize: () => Promise<void>;
   onMergeDuplicates: () => Promise<void>;
@@ -31,6 +40,8 @@ interface CatalogViewProps {
   onCreateRequestFromBasket: (payload: {
     title: string;
     items: RequestItem[];
+    siteId?: string | null;
+    workshopId?: string | null;
   }) => Promise<void>;
   onCopyText: (text: string, label: string) => void;
 }
@@ -41,6 +52,10 @@ type SortMode = 'frequency' | 'recent' | 'price' | 'name';
 export function CatalogView({
   items,
   requestsCount,
+  sites = [],
+  workshops = [],
+  defaultSiteId = null,
+  isInOrganization = false,
   onSyncFromRequests,
   onAutoCategorize,
   onMergeDuplicates,
@@ -59,8 +74,25 @@ export function CatalogView({
 
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [draftTitle, setDraftTitle] = useState('');
+  const [basketSiteId, setBasketSiteId] = useState<string>('none');
+  const [basketWorkshopId, setBasketWorkshopId] = useState<string>('none');
   const [isCreating, setIsCreating] = useState(false);
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
+
+  const activeSites = useMemo(() => sites.filter((s) => !s.isArchived), [sites]);
+  const basketSiteWorkshops = useMemo(
+    () => (basketSiteId !== 'none' ? workshops.filter((w) => w.siteId === basketSiteId) : []),
+    [basketSiteId, workshops]
+  );
+
+  useEffect(() => {
+    if (defaultSiteId) {
+      setBasketSiteId(defaultSiteId);
+    } else if (activeSites.length > 0 && basketSiteId === 'none') {
+      setBasketSiteId(activeSites[0].id);
+    }
+    setBasketWorkshopId('none');
+  }, [activeSites, defaultSiteId]);
 
   const duplicateCount = useMemo(() => countCatalogDuplicates(items), [items]);
 
@@ -175,7 +207,16 @@ export function CatalogView({
 
     setIsCreating(true);
     try {
-      await onCreateRequestFromBasket({ title, items: builtItems });
+      await onCreateRequestFromBasket({
+        title,
+        items: builtItems,
+        ...(isInOrganization && activeSites.length > 0
+          ? {
+              siteId: basketSiteId === 'none' ? null : basketSiteId,
+              workshopId: basketWorkshopId === 'none' ? null : basketWorkshopId,
+            }
+          : {}),
+      });
       setBasket({});
       setDraftTitle('');
     } finally {
@@ -592,7 +633,36 @@ export function CatalogView({
             </div>
           </div>
 
-          <div className="flex flex-1 flex-wrap items-center gap-2 sm:max-w-lg sm:justify-end">
+          <div className="flex flex-1 flex-wrap items-center gap-2 sm:max-w-xl sm:justify-end">
+            {isInOrganization && activeSites.length > 0 && (
+              <>
+                <CustomSelect<string>
+                  value={basketSiteId}
+                  onChange={(nextSite) => {
+                    setBasketSiteId(nextSite);
+                    setBasketWorkshopId('none');
+                  }}
+                  ariaLabel="Площадка для заявки"
+                  variant="pill"
+                  options={[
+                    { value: 'none', label: 'Без площадки' },
+                    ...activeSites.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                />
+                {basketSiteWorkshops.length > 0 && (
+                  <CustomSelect<string>
+                    value={basketWorkshopId}
+                    onChange={setBasketWorkshopId}
+                    ariaLabel="Цех для заявки"
+                    variant="pill"
+                    options={[
+                      { value: 'none', label: 'Без цеха' },
+                      ...basketSiteWorkshops.map((w) => ({ value: w.id, label: w.name })),
+                    ]}
+                  />
+                )}
+              </>
+            )}
             <input
               type="text"
               value={draftTitle}

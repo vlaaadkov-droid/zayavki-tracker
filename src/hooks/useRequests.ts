@@ -55,6 +55,7 @@ export interface PendingExcelImport {
 export interface ConfirmExcelImportOptions {
   title: string;
   siteId?: string | null;
+  workshopId?: string | null;
   urgency: RequestUrgency;
   assignedBuyerId?: string | null;
   assignedBuyerName?: string;
@@ -568,6 +569,7 @@ export function useRequests({
           totalAmount: parsed.totalAmount,
           excelFileName: fileName,
           siteId: options.siteId,
+          workshopId: options.workshopId,
           urgency: options.urgency,
           ...(options.assignedBuyerId
             ? {
@@ -680,6 +682,7 @@ export function useRequests({
       notes: string;
       items: RequestItem[];
       siteId?: string | null;
+      workshopId?: string | null;
       urgency?: RequestUrgency;
     }) => {
       try {
@@ -689,6 +692,7 @@ export function useRequests({
           notes: payload.notes,
           items: payload.items,
           ...(payload.siteId !== undefined ? { siteId: payload.siteId } : {}),
+          ...(payload.workshopId !== undefined ? { workshopId: payload.workshopId } : {}),
           ...(payload.urgency ? { urgency: payload.urgency } : {}),
         });
         setRequests((prev) => [created, ...prev]);
@@ -703,13 +707,20 @@ export function useRequests({
   );
 
   const handleCreateRequestFromCatalog = useCallback(
-    async (payload: { title: string; items: RequestItem[] }) => {
+    async (payload: {
+      title: string;
+      items: RequestItem[];
+      siteId?: string | null;
+      workshopId?: string | null;
+    }) => {
       try {
         const created = await storageService.create({
           title: payload.title,
           status: 'draft',
           notes: 'Сформировано из каталога позиций',
           items: payload.items,
+          ...(payload.siteId !== undefined ? { siteId: payload.siteId } : {}),
+          ...(payload.workshopId !== undefined ? { workshopId: payload.workshopId } : {}),
         });
         setRequests((prev) => [created, ...prev]);
         setSelectedId(created.id);

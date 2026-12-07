@@ -5,6 +5,7 @@ import type {
   OrganizationContextData,
   OrganizationInvite,
   OrganizationSite,
+  OrganizationWorkshop,
 } from '../types/procurement';
 import { triggerPushForNotification } from './pushService';
 import { supabaseClient } from './supabaseClient';
@@ -22,6 +23,7 @@ const EMPTY_ORG_CONTEXT: OrganizationContextData = {
   membership: null,
   members: [],
   sites: [],
+  workshops: [],
   invites: [],
   personalRequestsCount: 0,
 };
@@ -172,12 +174,130 @@ export async function fetchMyOrganizationContext(
     membership: payload.membership ?? null,
     members: Array.isArray(payload.members) ? payload.members : [],
     sites: Array.isArray(payload.sites) ? payload.sites : [],
+    workshops: Array.isArray(payload.workshops) ? payload.workshops : [],
     invites: Array.isArray(payload.invites) ? payload.invites : [],
     personalRequestsCount:
       typeof payload.personalRequestsCount === 'number'
         ? payload.personalRequestsCount
         : 0,
   };
+}
+
+export async function cleanupOrgStorageFiles(
+  orgId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client || !orgId) return;
+  try {
+    const { data, error } = await client
+      .from('requests')
+      .select('excel_storage_path, invoice_storage_path, invoices')
+      .eq('org_id', orgId);
+    if (error || !data) return;
+
+    const paths = new Set<string>();
+    for (const row of data as Array<{
+      excel_storage_path?: string | null;
+      invoice_storage_path?: string | null;
+      invoices?: Array<{ storagePath?: string }> | null;
+    }>) {
+      if (row.excel_storage_path) paths.add(row.excel_storage_path);
+      if (row.invoice_storage_path) paths.add(row.invoice_storage_path);
+      if (Array.isArray(row.invoices)) {
+        for (const inv of row.invoices) {
+          if (inv?.storagePath) paths.add(inv.storagePath);
+        }
+      }
+    }
+
+    const list = Array.from(paths).filter(Boolean);
+    for (let i = 0; i < list.length; i += 100) {
+      await client.storage.from('invoices').remove(list.slice(i, i + 100)).catch(() => {});
+    }
+  } catch {
+    // Ошибка чистки Storage не должна блокировать удаление компании из БД
+  }
+}
+
+export async function renameOrganization(
+  params: {
+    orgId: string;
+    name: string;
+    settings?: Record<string, unknown>;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<{ id: string; name: string; settings?: Record<string, unknown> }> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('rename_organization', {
+    p_org_id: params.orgId,
+    p_name: params.name.trim(),
+    p_settings: params.settings ?? null,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось обновить компанию');
+  }
+  const payload = (data ?? {}) as {
+    id?: string;
+    name?: string;
+    settings?: Record<string, unknown>;
+  };
+  return {
+    id: payload.id ?? params.orgId,
+    name: payload.name ?? params.name.trim(),
+    settings: payload.settings,
+  };
+}
+
+export async function createOrgWorkshop(
+  params: { orgId: string; siteId: string; name: string },
+  client: SupabaseClient | null = supabaseClient
+): Promise<OrganizationWorkshop> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { data, error } = await client.rpc('create_org_workshop', {
+    p_org_id: params.orgId,
+    p_site_id: params.siteId,
+    p_name: params.name.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось добавить цех');
+  }
+  return data as OrganizationWorkshop;
+}
+
+export async function renameOrgWorkshop(
+  workshopId: string,
+  name: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { error } = await client.rpc('rename_org_workshop', {
+    p_workshop_id: workshopId,
+    p_name: name.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось переименовать цех');
+  }
+}
+
+export async function deleteOrgWorkshop(
+  workshopId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) {
+    throw new Error('Требуется вход в облачный аккаунт');
+  }
+  const { error } = await client.rpc('delete_org_workshop', {
+    p_workshop_id: workshopId,
+  });
+  if (error) {
+    throw new Error(error.message || 'Не удалось удалить цех');
+  }
 }
 
 export async function deleteOrganization(
@@ -188,6 +308,7 @@ export async function deleteOrganization(
   if (!client) {
     throw new Error('Требуется вход в облачный аккаунт');
   }
+  await cleanupOrgStorageFiles(orgId, client);
   const { data, error } = await client.rpc('delete_organization', {
     p_org_id: orgId,
     p_confirm_name: confirmName.trim(),

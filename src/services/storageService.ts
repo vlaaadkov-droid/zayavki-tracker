@@ -232,6 +232,7 @@ export function normalizeRequest(raw: Partial<ProcurementRequest>): ProcurementR
     ownerId: raw.ownerId || undefined,
     orgId: raw.orgId ?? null,
     siteId: raw.siteId ?? null,
+    workshopId: raw.workshopId ?? null,
     urgency,
     assignedBuyerId: raw.assignedBuyerId ?? null,
     assignedBuyerName: raw.assignedBuyerName?.trim() || undefined,
@@ -355,6 +356,7 @@ interface DbRequestRow {
   user_id?: string;
   org_id?: string | null;
   site_id?: string | null;
+  workshop_id?: string | null;
   urgency?: RequestUrgency | null;
   assigned_buyer_id?: string | null;
   assigned_buyer_name?: string | null;
@@ -479,6 +481,7 @@ export function mapDbRequestRow(row: DbRequestRow): ProcurementRequest {
     ownerId: row.user_id ?? undefined,
     orgId: row.org_id ?? null,
     siteId: row.site_id ?? null,
+    workshopId: row.workshop_id ?? null,
     urgency: row.urgency ?? 'normal',
     assignedBuyerId: row.assigned_buyer_id ?? null,
     assignedBuyerName: row.assigned_buyer_name ?? undefined,
@@ -616,6 +619,7 @@ export class SupabaseAdapter implements StorageAdapter {
       notes: normalized.notes,
       status_history: normalized.statusHistory,
       site_id: normalized.siteId || null,
+      workshop_id: normalized.workshopId || null,
       urgency: normalized.urgency || 'normal',
     };
   }
@@ -658,6 +662,7 @@ export class SupabaseAdapter implements StorageAdapter {
       ownerId: userId,
       orgId,
       siteId,
+      workshopId: input.workshopId ?? null,
       urgency: input.urgency ?? 'normal',
       createdByName,
       createdAt,

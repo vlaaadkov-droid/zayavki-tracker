@@ -5,6 +5,7 @@ import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
 import type {
   OrganizationSite,
+  OrganizationWorkshop,
   RequestItem,
   RequestStatus,
   RequestUrgency,
@@ -16,6 +17,7 @@ interface QuickDraftModalProps {
   isOpen: boolean;
   onClose: () => void;
   sites?: OrganizationSite[];
+  workshops?: OrganizationWorkshop[];
   defaultSiteId?: string | null;
   canChooseSite?: boolean;
   isInOrganization?: boolean;
@@ -25,6 +27,7 @@ interface QuickDraftModalProps {
     notes: string;
     items: RequestItem[];
     siteId?: string | null;
+    workshopId?: string | null;
     urgency?: RequestUrgency;
   }) => Promise<void>;
 }
@@ -41,6 +44,7 @@ export function QuickDraftModal({
   isOpen,
   onClose,
   sites = [],
+  workshops = [],
   defaultSiteId = null,
   canChooseSite = false,
   isInOrganization = false,
@@ -51,6 +55,7 @@ export function QuickDraftModal({
   const [status, setStatus] = useState<RequestStatus>('draft');
   const [urgency, setUrgency] = useState<RequestUrgency>('normal');
   const [siteId, setSiteId] = useState<string>(defaultSiteId ?? '');
+  const [workshopId, setWorkshopId] = useState<string>('');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([]);
 
@@ -58,6 +63,7 @@ export function QuickDraftModal({
     if (!isOpen) return;
     const activeSites = sites.filter((s) => !s.isArchived);
     setSiteId(defaultSiteId || activeSites[0]?.id || '');
+    setWorkshopId('');
   }, [defaultSiteId, isOpen, sites]);
 
   const [itemName, setItemName] = useState('');
@@ -140,6 +146,7 @@ export function QuickDraftModal({
         items,
         urgency,
         ...(sites.length > 0 ? { siteId: siteId || null } : {}),
+        ...(workshopId ? { workshopId } : {}),
       });
       setTitle('');
       setStatus('draft');
@@ -241,7 +248,10 @@ export function QuickDraftModal({
                 </label>
                 <CustomSelect<string>
                   value={siteId || 'none'}
-                  onChange={(val) => setSiteId(val === 'none' ? '' : val)}
+                  onChange={(val) => {
+                    setSiteId(val === 'none' ? '' : val);
+                    setWorkshopId('');
+                  }}
                   ariaLabel="Площадка"
                   variant="field"
                   className="mt-1 w-full"
@@ -252,6 +262,30 @@ export function QuickDraftModal({
                       .map((s) => ({
                         value: s.id,
                         label: s.name,
+                      })),
+                  ]}
+                />
+              </div>
+            )}
+
+            {siteId && workshops.filter((w) => w.siteId === siteId).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
+                  Цех (опционально)
+                </label>
+                <CustomSelect<string>
+                  value={workshopId || 'none'}
+                  onChange={(val) => setWorkshopId(val === 'none' ? '' : val)}
+                  ariaLabel="Цех"
+                  variant="field"
+                  className="mt-1 w-full"
+                  options={[
+                    { value: 'none', label: 'Без привязки к цеху' },
+                    ...workshops
+                      .filter((w) => w.siteId === siteId)
+                      .map((w) => ({
+                        value: w.id,
+                        label: w.name,
                       })),
                   ]}
                 />

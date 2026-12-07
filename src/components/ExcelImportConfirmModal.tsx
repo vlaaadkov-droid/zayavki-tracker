@@ -2,13 +2,20 @@ import { useEffect, useState } from 'react';
 import { FileSpreadsheet, Loader2, Send, X } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import type { ConfirmExcelImportOptions, PendingExcelImport } from '../hooks/useRequests';
-import type { OrganizationMember, OrganizationSite, RequestUrgency } from '../types/procurement';
+import type {
+  OrganizationMember,
+  OrganizationSite,
+  OrganizationWorkshop,
+  RequestUrgency,
+} from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { matchSiteAndWorkshopFromFileName } from '../utils/organizationMatch';
 import { CustomSelect } from './CustomSelect';
 
 interface ExcelImportConfirmModalProps {
   pendingImport: PendingExcelImport | null;
   sites: OrganizationSite[];
+  workshops?: OrganizationWorkshop[];
   members: OrganizationMember[];
   defaultSiteId?: string | null;
   isInOrganization: boolean;
@@ -22,6 +29,7 @@ const INPUT_CLASS =
 export function ExcelImportConfirmModal({
   pendingImport,
   sites,
+  workshops = [],
   members,
   defaultSiteId = null,
   isInOrganization,
@@ -37,6 +45,8 @@ export function ExcelImportConfirmModal({
 
   const [title, setTitle] = useState('');
   const [siteId, setSiteId] = useState<string>('none');
+  const [workshopId, setWorkshopId] = useState<string>('none');
+  const [autoMatchedFromFile, setAutoMatchedFromFile] = useState(false);
   const [urgency, setUrgency] = useState<RequestUrgency>('normal');
   const [buyerId, setBuyerId] = useState<string>('none');
   const [isSaving, setIsSaving] = useState(false);
@@ -44,13 +54,21 @@ export function ExcelImportConfirmModal({
   useEffect(() => {
     if (!pendingImport) return;
     setTitle(pendingImport.parsed.title);
-    setSiteId(defaultSiteId || activeSites[0]?.id || 'none');
+    const matched = isInOrganization
+      ? matchSiteAndWorkshopFromFileName(pendingImport.fileName, sites, workshops)
+      : { siteId: null, workshopId: null };
+    setAutoMatchedFromFile(Boolean(matched.siteId || matched.workshopId));
+    setSiteId(matched.siteId || defaultSiteId || activeSites[0]?.id || 'none');
+    setWorkshopId(matched.workshopId || 'none');
     setUrgency('normal');
     setBuyerId(defaultBuyer?.userId || 'none');
     setIsSaving(false);
   }, [pendingImport]);
 
   if (!pendingImport) return null;
+
+  const siteWorkshops =
+    siteId !== 'none' ? workshops.filter((w) => w.siteId === siteId) : [];
 
   const selectedBuyer = buyerMembers.find((b) => b.userId === buyerId) ?? null;
   const buyerDisplayName = selectedBuyer
@@ -66,6 +84,12 @@ export function ExcelImportConfirmModal({
       await onConfirm({
         title: title.trim(),
         siteId: isInOrganization ? (siteId === 'none' ? null : siteId) : undefined,
+        workshopId:
+          isInOrganization && siteWorkshops.length > 0
+            ? workshopId === 'none'
+              ? null
+              : workshopId
+            : undefined,
         urgency,
         assignedBuyerId: isInOrganization ? (buyerId === 'none' ? null : buyerId) : undefined,
         assignedBuyerName: buyerDisplayName,
@@ -157,14 +181,24 @@ export function ExcelImportConfirmModal({
 
             {isInOrganization && activeSites.length > 0 && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                  Площадка
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                    Площадка
+                  </label>
+                  {autoMatchedFromFile && (
+                    <span className="text-xs font-medium text-[#1B7A34] dark:text-[#30D158]">
+                      Определено по файлу
+                    </span>
+                  )}
+                </div>
                 <CustomSelect<string>
                   variant="field"
                   value={siteId}
                   ariaLabel="Площадка"
-                  onChange={setSiteId}
+                  onChange={(nextSite) => {
+                    setSiteId(nextSite);
+                    setWorkshopId('none');
+                  }}
                   options={[
                     { value: 'none', label: 'Без привязки к площадке' },
                     ...activeSites.map((s) => ({ value: s.id, label: s.name })),
@@ -173,6 +207,24 @@ export function ExcelImportConfirmModal({
               </div>
             )}
           </div>
+
+          {isInOrganization && siteWorkshops.length > 0 && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Цех (опционально)
+              </label>
+              <CustomSelect<string>
+                variant="field"
+                value={workshopId}
+                ariaLabel="Цех"
+                onChange={setWorkshopId}
+                options={[
+                  { value: 'none', label: 'Без привязки к цеху' },
+                  ...siteWorkshops.map((w) => ({ value: w.id, label: w.name })),
+                ]}
+              />
+            </div>
+          )}
 
           {isInOrganization && buyerMembers.length > 0 && (
             <div>

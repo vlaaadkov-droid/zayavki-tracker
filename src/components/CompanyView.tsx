@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Store,
   Trash2,
@@ -36,6 +37,7 @@ import type {
   OrganizationSite,
   OrganizationSummary,
   OrganizationSupplier,
+  OrganizationWorkshop,
   OrgRole,
 } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
@@ -54,14 +56,22 @@ interface CompanyViewProps {
   membership: OrganizationMember | null;
   members: OrganizationMember[];
   sites: OrganizationSite[];
+  workshops?: OrganizationWorkshop[];
   invites: OrganizationInvite[];
   personalRequestsCount: number;
+  requestsCount?: number;
+  itemsCount?: number;
   currentUserId: string | null;
   onRefresh: () => void;
   onCreateOrganization: (
     name: string,
     fullName: string,
     position: string
+  ) => Promise<boolean>;
+  onRenameOrganization?: (
+    orgId: string,
+    name: string,
+    settings?: Record<string, unknown>
   ) => Promise<boolean>;
   onDeleteOrganization?: (orgId: string, confirmName: string) => Promise<boolean>;
   onJoinByInviteCode: (
@@ -89,6 +99,9 @@ interface CompanyViewProps {
   onAddSite: (name: string, code: string) => Promise<boolean>;
   onRenameSite?: (siteId: string, name: string) => Promise<boolean>;
   onToggleSiteArchive: (siteId: string, isArchived: boolean) => Promise<void>;
+  onAddWorkshop?: (siteId: string, name: string) => Promise<boolean>;
+  onRenameWorkshop?: (workshopId: string, name: string) => Promise<boolean>;
+  onDeleteWorkshop?: (workshopId: string) => Promise<boolean>;
   suppliers?: OrganizationSupplier[];
   onAddSupplier?: (params: {
     name: string;
@@ -117,11 +130,15 @@ export function CompanyView({
   membership,
   members,
   sites,
+  workshops = [],
   invites,
   personalRequestsCount,
+  requestsCount = 0,
+  itemsCount = 0,
   currentUserId,
   onRefresh,
   onCreateOrganization,
+  onRenameOrganization,
   onDeleteOrganization,
   onJoinByInviteCode,
   onCreateInvite,
@@ -131,6 +148,9 @@ export function CompanyView({
   onAddSite,
   onRenameSite,
   onToggleSiteArchive,
+  onAddWorkshop,
+  onRenameWorkshop,
+  onDeleteWorkshop,
   suppliers = [],
   onAddSupplier,
   onDeleteSupplier,
@@ -159,6 +179,17 @@ export function CompanyView({
   const [editingSiteId, setEditingSiteId] = useState<string | null>(null);
   const [editingSiteName, setEditingSiteName] = useState('');
   const [isSavingSiteName, setIsSavingSiteName] = useState(false);
+
+  const [workshopDraftBySite, setWorkshopDraftBySite] = useState<Record<string, string>>({});
+  const [addingWorkshopSiteId, setAddingWorkshopSiteId] = useState<string | null>(null);
+  const [editingWorkshopId, setEditingWorkshopId] = useState<string | null>(null);
+  const [editingWorkshopName, setEditingWorkshopName] = useState('');
+  const [isSavingWorkshop, setIsSavingWorkshop] = useState(false);
+
+  const [showOrgSettings, setShowOrgSettings] = useState(false);
+  const [editOrgNameDraft, setEditOrgNameDraft] = useState('');
+  const [editOrgSupplyEmailDraft, setEditOrgSupplyEmailDraft] = useState('');
+  const [isSavingOrgSettings, setIsSavingOrgSettings] = useState(false);
 
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [editingProfileUserId, setEditingProfileUserId] = useState<string | null>(null);
@@ -507,6 +538,25 @@ export function CompanyView({
             </button>
           )}
 
+          {(isOrgAdmin || organization.canDelete || isPlatformAdmin) && onRenameOrganization && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditOrgNameDraft(organization.name);
+                setEditOrgSupplyEmailDraft(
+                  typeof organization.settings?.supplyEmail === 'string'
+                    ? organization.settings.supplyEmail
+                    : ''
+                );
+                setShowOrgSettings((prev) => !prev);
+              }}
+              className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-semibold text-[#0F172A] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span>Настройки компании</span>
+            </button>
+          )}
+
           {personalRequestsCount > 0 && (
             <button
               type="button"
@@ -543,6 +593,74 @@ export function CompanyView({
       </div>
 
       {canCreateOrganization && showNewOrgForm && createCompanyForm}
+
+      {showOrgSettings && onRenameOrganization && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (isSavingOrgSettings || editOrgNameDraft.trim().length < 2) return;
+            setIsSavingOrgSettings(true);
+            try {
+              const ok = await onRenameOrganization(organization.id, editOrgNameDraft, {
+                supplyEmail: editOrgSupplyEmailDraft.trim().toLowerCase(),
+              });
+              if (ok) setShowOrgSettings(false);
+            } finally {
+              setIsSavingOrgSettings(false);
+            }
+          }}
+          className="ios-card space-y-3 rounded-3xl p-4 sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+              Настройки компании
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowOrgSettings(false)}
+              className="text-xs text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white"
+            >
+              Свернуть
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Название компании
+              </label>
+              <input
+                type="text"
+                required
+                value={editOrgNameDraft}
+                onChange={(e) => setEditOrgNameDraft(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Общий email снабжения (опционально)
+              </label>
+              <input
+                type="email"
+                value={editOrgSupplyEmailDraft}
+                onChange={(e) => setEditOrgSupplyEmailDraft(e.target.value)}
+                placeholder="snab@company.ru"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={isSavingOrgSettings || editOrgNameDraft.trim().length < 2}
+              className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+            >
+              {isSavingOrgSettings && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>Сохранить настройки</span>
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Приглашения (только Админ компании) */}
       {isOrgAdmin && (
@@ -1032,16 +1150,19 @@ export function CompanyView({
               компании и закрепляет за ними сотрудников.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {sites.map((site) => {
                 const isEditingThisSite = editingSiteId === site.id;
+                const siteWorkshops = workshops.filter((w) => w.siteId === site.id);
+                const workshopDraft = workshopDraftBySite[site.id] ?? '';
                 return (
                   <div
                     key={site.id}
-                    className={`flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
+                    className={`space-y-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2.5 text-xs dark:border-white/[0.09] dark:bg-white/[0.035] ${
                       site.isArchived ? 'opacity-55' : ''
                     }`}
                   >
+                    <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       {isEditingThisSite ? (
                         <form
@@ -1099,7 +1220,7 @@ export function CompanyView({
                         </form>
                       ) : (
                         <>
-                          <div className="truncate font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                          <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                             {site.name}
                           </div>
                           {site.code && (
@@ -1142,6 +1263,134 @@ export function CompanyView({
                             <Archive className="h-3.5 w-3.5" />
                           )}
                         </button>
+                      </div>
+                    )}
+                    </div>
+
+                    {(siteWorkshops.length > 0 || (isOrgAdmin && !site.isArchived && onAddWorkshop)) && (
+                      <div className="space-y-1.5 border-t border-slate-900/[0.07] pt-2 dark:border-white/[0.08]">
+                        {siteWorkshops.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {siteWorkshops.map((w) => {
+                              const isEditingW = editingWorkshopId === w.id;
+                              if (isEditingW && onRenameWorkshop) {
+                                return (
+                                  <form
+                                    key={w.id}
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      if (isSavingWorkshop || !editingWorkshopName.trim()) return;
+                                      setIsSavingWorkshop(true);
+                                      try {
+                                        const ok = await onRenameWorkshop(w.id, editingWorkshopName);
+                                        if (ok) {
+                                          setEditingWorkshopId(null);
+                                          setEditingWorkshopName('');
+                                        }
+                                      } finally {
+                                        setIsSavingWorkshop(false);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={editingWorkshopName}
+                                      onChange={(e) => setEditingWorkshopName(e.target.value)}
+                                      className="h-6 w-28 rounded-full border border-slate-900/[0.2] bg-white px-2.5 text-xs text-[#0F172A] dark:border-white/[0.15] dark:bg-zinc-900 dark:text-white"
+                                      autoFocus
+                                    />
+                                    <button
+                                      type="submit"
+                                      disabled={isSavingWorkshop}
+                                      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#34C759]/15 text-[#1B7A34] dark:text-[#30D158]"
+                                    >
+                                      <Check className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingWorkshopId(null)}
+                                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1]"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </form>
+                                );
+                              }
+                              return (
+                                <span
+                                  key={w.id}
+                                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-0.5 text-xs text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                                >
+                                  <span>{w.name}</span>
+                                  {isOrgAdmin && onRenameWorkshop && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingWorkshopId(w.id);
+                                        setEditingWorkshopName(w.name);
+                                      }}
+                                      title="Переименовать цех"
+                                      className="opacity-65 hover:opacity-100"
+                                    >
+                                      <Pencil className="h-2.5 w-2.5" />
+                                    </button>
+                                  )}
+                                  {isOrgAdmin && onDeleteWorkshop && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void onDeleteWorkshop(w.id)}
+                                      title="Удалить цех"
+                                      className="text-[#D70015] opacity-70 hover:opacity-100 dark:text-[#FF6961]"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {isOrgAdmin && !site.isArchived && onAddWorkshop && (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              if (!workshopDraft.trim() || addingWorkshopSiteId === site.id) return;
+                              setAddingWorkshopSiteId(site.id);
+                              try {
+                                const ok = await onAddWorkshop(site.id, workshopDraft);
+                                if (ok) {
+                                  setWorkshopDraftBySite((prev) => ({ ...prev, [site.id]: '' }));
+                                }
+                              } finally {
+                                setAddingWorkshopSiteId(null);
+                              }
+                            }}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={workshopDraft}
+                              onChange={(e) =>
+                                setWorkshopDraftBySite((prev) => ({
+                                  ...prev,
+                                  [site.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="+ Цех (напр. Цех 11)"
+                              className="h-7 flex-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                            />
+                            <button
+                              type="submit"
+                              disabled={!workshopDraft.trim() || addingWorkshopSiteId === site.id}
+                              className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-xs font-semibold text-[#0062CC] disabled:opacity-45 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Цех</span>
+                            </button>
+                          </form>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1286,8 +1535,9 @@ export function CompanyView({
                 Удаление компании
               </h3>
               <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                Безвозвратно удаляет компанию «{organization.name}», все её заявки, счета,
-                площадки, каталог и приглашения.
+                Безвозвратно удаляет компанию «{organization.name}»,{' '}
+                <strong>{requestsCount}</strong> заявок ({itemsCount} позиций), все
+                прикреплённые счета PDF/Excel в облаке, площадки, цехи, каталог и приглашения.
               </p>
             </div>
             {!showDeleteOrgConfirm && (

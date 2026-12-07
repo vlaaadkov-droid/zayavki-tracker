@@ -66,6 +66,15 @@ export interface OrganizationSite {
   createdAt: string;
 }
 
+export interface OrganizationWorkshop {
+  id: string;
+  orgId: string;
+  siteId: string;
+  name: string;
+  sortOrder: number;
+  createdAt: string;
+}
+
 export interface OrganizationMember {
   orgId: string;
   userId: string;
@@ -109,6 +118,7 @@ export interface OrganizationContextData {
   membership: OrganizationMember | null;
   members: OrganizationMember[];
   sites: OrganizationSite[];
+  workshops?: OrganizationWorkshop[];
   invites: OrganizationInvite[];
   personalRequestsCount: number;
 }
@@ -128,6 +138,7 @@ export interface ProcurementRequest {
   ownerId?: string;
   orgId?: string | null;
   siteId?: string | null;
+  workshopId?: string | null;
   urgency?: RequestUrgency;
   assignedBuyerId?: string | null;
   assignedBuyerName?: string;

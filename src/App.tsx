@@ -88,6 +88,7 @@ export function App() {
   const [dashboardFilter, setDashboardFilter] = useState<DashboardFilter>('all');
   const [statusFilter, setStatusFilter] = useState<RequestStatus | 'all'>('all');
   const [siteFilter, setSiteFilter] = useState<string>('all');
+  const [workshopFilter, setWorkshopFilter] = useState<string>('all');
   const [urgencyFilter, setUrgencyFilter] = useState<RequestUrgency | 'all'>('all');
   const [buyerFilter, setBuyerFilter] = useState<BuyerQueueFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -347,12 +348,14 @@ export function App() {
     membership,
     members,
     sites,
+    workshops,
     invites,
     personalRequestsCount,
     isLoadingOrg,
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
+    handleRenameOrganization,
     handleDeleteOrganization,
     handleJoinByInviteCode,
     handleCreateInvite,
@@ -362,6 +365,9 @@ export function App() {
     handleAddSite,
     handleRenameSite,
     handleToggleSiteArchive,
+    handleAddWorkshop,
+    handleRenameWorkshop,
+    handleDeleteWorkshop,
     handleMigratePersonalRequests,
     handleAssignBuyer,
   } = useOrganization({
@@ -378,6 +384,14 @@ export function App() {
     }
     return map;
   }, [sites]);
+
+  const workshopsMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const w of workshops) {
+      map[w.id] = w.name;
+    }
+    return map;
+  }, [workshops]);
 
   const visibilityContext = useMemo(
     () => ({
@@ -717,6 +731,9 @@ export function App() {
           if (siteFilter !== 'all' && request.siteId !== siteFilter) {
             return false;
           }
+          if (workshopFilter !== 'all' && request.workshopId !== workshopFilter) {
+            return false;
+          }
           if (urgencyFilter !== 'all' && (request.urgency ?? 'normal') !== urgencyFilter) {
             return false;
           }
@@ -747,6 +764,7 @@ export function App() {
     dashboardFilter,
     searchQuery,
     siteFilter,
+    workshopFilter,
     statusFilter,
     urgencyFilter,
     visibleRequests,
@@ -1091,7 +1109,13 @@ export function App() {
                 onStatusFilterChange={setStatusFilter}
                 sites={sites}
                 siteFilter={siteFilter}
-                onSiteFilterChange={setSiteFilter}
+                onSiteFilterChange={(nextSite) => {
+                  setSiteFilter(nextSite);
+                  setWorkshopFilter('all');
+                }}
+                workshops={workshops}
+                workshopFilter={workshopFilter}
+                onWorkshopFilterChange={setWorkshopFilter}
                 urgencyFilter={urgencyFilter}
                 onUrgencyFilterChange={setUrgencyFilter}
                 showBuyerFilter={Boolean(
@@ -1150,6 +1174,7 @@ export function App() {
                         setStatusFilter('all');
                         setDashboardFilter('all');
                         setSiteFilter('all');
+                        setWorkshopFilter('all');
                         setUrgencyFilter('all');
                         setBuyerFilter('all');
                       }}
@@ -1164,6 +1189,7 @@ export function App() {
                   items={filteredMatches}
                   selectedId={selectedId}
                   sitesMap={sitesMap}
+                  workshopsMap={workshopsMap}
                   currentUserRole={membership?.role ?? null}
                   currentUserId={authUser?.id ?? null}
                   isInOrganization={Boolean(organization)}
@@ -1185,6 +1211,7 @@ export function App() {
                     items={filteredMatches}
                     selectedId={selectedId}
                     sitesMap={sitesMap}
+                    workshopsMap={workshopsMap}
                     currentUserRole={membership?.role ?? null}
                     currentUserId={authUser?.id ?? null}
                     isInOrganization={Boolean(organization)}
@@ -1204,6 +1231,7 @@ export function App() {
                   <RequestsCardList
                     items={filteredMatches}
                     sitesMap={sitesMap}
+                    workshopsMap={workshopsMap}
                     currentUserRole={membership?.role ?? null}
                     currentUserId={authUser?.id ?? null}
                     isInOrganization={Boolean(organization)}
@@ -1275,11 +1303,15 @@ export function App() {
               membership={membership}
               members={members}
               sites={sites}
+              workshops={workshops}
               invites={invites}
               personalRequestsCount={personalRequestsCount}
+              requestsCount={visibleRequests.length}
+              itemsCount={visibleRequests.reduce((acc, r) => acc + r.items.length, 0)}
               currentUserId={authUser?.id ?? null}
               onRefresh={() => void refreshOrganization()}
               onCreateOrganization={handleCreateOrganization}
+              onRenameOrganization={handleRenameOrganization}
               onDeleteOrganization={handleDeleteOrganization}
               onJoinByInviteCode={handleJoinByInviteCode}
               onCreateInvite={handleCreateInvite}
@@ -1289,6 +1321,9 @@ export function App() {
               onAddSite={handleAddSite}
               onRenameSite={handleRenameSite}
               onToggleSiteArchive={handleToggleSiteArchive}
+              onAddWorkshop={handleAddWorkshop}
+              onRenameWorkshop={handleRenameWorkshop}
+              onDeleteWorkshop={handleDeleteWorkshop}
               suppliers={suppliers}
               onAddSupplier={async (params) => Boolean(await handleAddOrgSupplier(params))}
               onDeleteSupplier={handleDeleteOrgSupplier}
@@ -1299,6 +1334,10 @@ export function App() {
             <CatalogView
               items={catalogItems}
               requestsCount={visibleRequests.length}
+              sites={sites}
+              workshops={workshops}
+              defaultSiteId={membership?.siteId ?? null}
+              isInOrganization={Boolean(organization)}
               onSyncFromRequests={() => handleSyncCatalogFromRequests(visibleRequests)}
               onAutoCategorize={handleAutoCategorizeCatalog}
               onMergeDuplicates={handleMergeCatalogDuplicates}
@@ -1359,6 +1398,7 @@ export function App() {
           onNotify={showToast}
           organization={organization}
           orgSites={sites}
+          orgWorkshops={workshops}
           orgMembers={members}
           currentUserId={authUser?.id ?? null}
           currentUserRole={membership?.role ?? null}
@@ -1379,6 +1419,7 @@ export function App() {
         <ExcelImportConfirmModal
           pendingImport={pendingExcelImport}
           sites={sites}
+          workshops={workshops}
           members={members}
           defaultSiteId={membership?.siteId ?? null}
           isInOrganization={Boolean(organization)}
@@ -1395,6 +1436,7 @@ export function App() {
           isOpen={isQuickDraftOpen}
           onClose={() => setIsQuickDraftOpen(false)}
           sites={sites}
+          workshops={workshops}
           defaultSiteId={membership?.siteId ?? null}
           canChooseSite={membership?.role === 'admin'}
           isInOrganization={Boolean(organization)}
