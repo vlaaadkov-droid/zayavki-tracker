@@ -77,7 +77,7 @@ export function Header({
     : null;
 
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-slate-900/[0.12] bg-white/60 backdrop-blur-md p-0.5 dark:border-white/[0.12] dark:bg-white/[0.07]">
+    <div className="inline-flex w-full md:w-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-0.5 dark:border-white/[0.12] dark:bg-white/[0.08]">
       <button
         type="button"
         onClick={() => onChangeView('requests')}
@@ -136,7 +136,7 @@ export function Header({
   );
 
   return (
-    <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-slate-900/[0.12] dark:border-white/[0.1]">
+    <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-[#2563EB]/[0.16] dark:border-white/[0.1]">
       <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
@@ -186,7 +186,7 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
               >
                 <HelpCircle className="h-4 w-4" />
               </button>
@@ -197,7 +197,7 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -211,7 +211,7 @@ export function Header({
                   ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white/80 backdrop-blur-md text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
               <Settings className="h-4 w-4" />
               {storageMode === 'supabase' && (
