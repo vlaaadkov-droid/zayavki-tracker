@@ -63,7 +63,14 @@ import { ItemsMobileList } from './ItemsMobileList';
 import { RequestCommentsSection } from './RequestCommentsSection';
 import { RequestStepper } from './RequestStepper';
 import { StatusBadge } from './StatusBadge';
-import { fetchRequestEmails } from '../services/mailService';
+import {
+  fetchRequestEmails,
+  getEmailSignature,
+  hasYandexMailAutoConfig,
+  logRequestEmail,
+  sendYandexSmtpEmail,
+} from '../services/mailService';
+import { buildApprovalNotificationEmail } from '../utils/templates';
 import type { RequestEmailLog } from '../types/procurement';
 
 interface RequestDetailDrawerProps {
@@ -259,6 +266,12 @@ export function RequestDetailDrawer({
   const [showExtraLink, setShowExtraLink] = useState(false);
   const [showOwnerStatusOverride, setShowOwnerStatusOverride] = useState(false);
   const [emailLogs, setEmailLogs] = useState<RequestEmailLog[]>([]);
+  const [approvalEmailFallback, setApprovalEmailFallback] = useState<{
+    requestId: string;
+    reason: string;
+    subject: string;
+    body: string;
+  } | null>(null);
 
   const allContacts = getContactsList(workspacePrefs);
   const orgDirectorLoginChips = orgMembers
@@ -1233,6 +1246,41 @@ export function RequestDetailDrawer({
             )}
           </section>
 
+          {/* Запасной вариант копирования письма, если статус согласован, но автоотправка не сработала */}
+          {approvalEmailFallback && approvalEmailFallback.requestId === request.id && (
+            <section className="ios-card rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/[0.08] p-3.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/[0.12]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 text-[#9A5200] dark:text-[#FFD60A]">
+                  <strong>Заявка согласована</strong>, но письмо не отправлено:{' '}
+                  {approvalEmailFallback.reason}.
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCopyText(
+                        `Тема: ${approvalEmailFallback.subject}\n\n${approvalEmailFallback.body}`,
+                        'Текст письма о согласовании'
+                      )
+                    }
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FF9500]/40 bg-white px-3 text-xs font-semibold text-[#9A5200] transition hover:bg-amber-50 dark:border-[#FF9F0A]/40 dark:bg-white/[0.1] dark:text-[#FFD60A]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>Скопировать текст письма</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApprovalEmailFallback(null)}
+                    aria-label="Скрыть уведомление о письме"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#9A5200] hover:bg-black/5 dark:text-[#FFD60A] dark:hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Единый блок «Следующий шаг» / прямое согласование руководителем */}
           {canDirectApproveInCard && onDirectDecideApproval ? (
             <section className="ios-card space-y-3 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/[0.04] p-4 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/[0.08]">
@@ -1288,15 +1336,94 @@ export function RequestDetailDrawer({
                       if (!ownerId) return;
                       setIsSubmittingDirectDecision(true);
                       try {
+                        const commentSnapshot = directApprovalComment;
                         const ok = await onDirectDecideApproval(
                           ownerId,
                           request.id,
                           'approved',
-                          directApprovalComment
+                          commentSnapshot
                         );
                         if (ok) {
                           setDirectApprovalComment('');
-                          onOpenEmailTemplates(request, { templateId: 'director_approved' });
+                          const siteName =
+                            request.siteId
+                              ? orgSites.find((s) => s.id === request.siteId)?.name
+                              : undefined;
+                          const emailDraft = buildApprovalNotificationEmail({
+                            request,
+                            siteName,
+                            orgMembers,
+                            currentUserId,
+                            workspacePrefs,
+                            decisionComment: commentSnapshot,
+                            signature: getEmailSignature(),
+                          });
+
+                          if (emailDraft.toEmails.length === 0) {
+                            setApprovalEmailFallback({
+                              requestId: request.id,
+                              reason: 'не найдены email снабженца или автора заявки в компании',
+                              subject: emailDraft.subject,
+                              body: emailDraft.body,
+                            });
+                            onNotify?.(
+                              'Заявка согласована, но письмо не отправлено: не найдены email получателей',
+                              'info'
+                            );
+                          } else if (!hasYandexMailAutoConfig()) {
+                            setApprovalEmailFallback({
+                              requestId: request.id,
+                              reason: 'Яндекс.Почта не настроена в Настройках → Почта',
+                              subject: emailDraft.subject,
+                              body: emailDraft.body,
+                            });
+                            onNotify?.(
+                              'Заявка согласована, но письмо не отправлено: Яндекс.Почта не настроена',
+                              'info'
+                            );
+                          } else {
+                            try {
+                              const currentMember = orgMembers.find(
+                                (m) => m.userId === currentUserId
+                              );
+                              await sendYandexSmtpEmail({
+                                to: emailDraft.toEmails,
+                                subject: emailDraft.subject,
+                                text: emailDraft.body,
+                                senderName: currentMember?.fullName || undefined,
+                              });
+                              await logRequestEmail({
+                                requestOwnerId: ownerId,
+                                requestId: request.id,
+                                toEmails: emailDraft.toEmails,
+                                ccEmails: [],
+                                subject: emailDraft.subject,
+                                body: emailDraft.body,
+                                attachments: [],
+                                deliveryMode: 'smtp_auto',
+                              }).catch(() => null);
+                              setApprovalEmailFallback(null);
+                              onNotify?.(
+                                'Заявка согласована и письмо отправлено по почте',
+                                'success'
+                              );
+                            } catch (mailErr) {
+                              const reason =
+                                mailErr instanceof Error
+                                  ? mailErr.message
+                                  : 'ошибка отправки письма';
+                              setApprovalEmailFallback({
+                                requestId: request.id,
+                                reason,
+                                subject: emailDraft.subject,
+                                body: emailDraft.body,
+                              });
+                              onNotify?.(
+                                `Заявка согласована, но письмо не отправлено: ${reason}`,
+                                'info'
+                              );
+                            }
+                          }
                         }
                       } finally {
                         setIsSubmittingDirectDecision(false);
@@ -1309,7 +1436,7 @@ export function RequestDetailDrawer({
                     ) : (
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
-                    <span>Согласовать оплату</span>
+                    <span>Согласовать заявку</span>
                   </button>
 
                   <button

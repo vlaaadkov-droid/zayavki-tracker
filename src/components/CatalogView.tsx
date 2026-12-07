@@ -3,6 +3,7 @@ import {
   Copy,
   ExternalLink,
   Layers,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -15,6 +16,7 @@ import {
 import { useMemo, useState } from 'react';
 import { CATALOG_CATEGORIES, countCatalogDuplicates } from '../services/catalogService';
 import type { CatalogItem, RequestItem } from '../types/procurement';
+import { CatalogItemEditModal } from './CatalogItemEditModal';
 import { CustomSelect } from './CustomSelect';
 import { createUuid, formatCurrency, formatDate, roundMoney } from '../utils/formatters';
 
@@ -58,6 +60,7 @@ export function CatalogView({
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [draftTitle, setDraftTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
 
   const duplicateCount = useMemo(() => countCatalogDuplicates(items), [items]);
 
@@ -455,6 +458,15 @@ export function CatalogView({
                     </button>
                     <button
                       type="button"
+                      onClick={() => setEditingItem(item)}
+                      aria-label={`Редактировать ${item.name}`}
+                      title="Редактировать позицию"
+                      className="rounded-full p-1.5 text-[#475569] transition hover:bg-black/[0.05] hover:text-[#0062CC] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#60A5FA]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void onDeleteCatalogItem(item.id)}
                       aria-label={`Удалить ${item.name} из каталога`}
                       className="rounded-full p-1.5 text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF3B30]"
@@ -606,6 +618,13 @@ export function CatalogView({
           </div>
         </div>
       )}
+      <CatalogItemEditModal
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={async (updated) => {
+          await onUpdateCatalogItem(updated);
+        }}
+      />
     </div>
   );
 }

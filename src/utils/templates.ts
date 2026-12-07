@@ -541,3 +541,128 @@ export function getDefaultTemplateIdForRequest(
       return 'anton_new';
   }
 }
+
+export interface ApprovalNotificationEmailPayload {
+  toEmails: string[];
+  subject: string;
+  body: string;
+}
+
+/**
+ * Формирует получателей, тему и текст письма о согласовании заявки руководителем.
+ */
+export function buildApprovalNotificationEmail(params: {
+  request: ProcurementRequest;
+  siteName?: string;
+  orgMembers?: OrganizationMember[];
+  currentUserId?: string | null;
+  workspacePrefs?: WorkspacePreferences;
+  decisionComment?: string;
+  signature?: string;
+}): ApprovalNotificationEmailPayload {
+  const {
+    request,
+    siteName,
+    orgMembers = [],
+    currentUserId = null,
+    workspacePrefs = getWorkspacePreferences(),
+    decisionComment = '',
+    signature = '',
+  } = params;
+
+  const recipientMembers: OrganizationMember[] = [];
+  const emailSet = new Set<string>();
+  const addEmail = (rawEmail?: string | null, member?: OrganizationMember) => {
+    const clean = (rawEmail ?? '').trim().toLowerCase();
+    if (!clean || !clean.includes('@') || emailSet.has(clean)) return;
+    emailSet.add(clean);
+    if (member) recipientMembers.push(member);
+  };
+
+  if (request.assignedBuyerId) {
+    const assigned = orgMembers.find(
+      (m) => m.isActive && m.userId === request.assignedBuyerId
+    );
+    if (assigned?.email) addEmail(assigned.email, assigned);
+  } else {
+    for (const m of orgMembers) {
+      if (m.isActive && m.role === 'buyer' && m.email) {
+        addEmail(m.email, m);
+      }
+    }
+  }
+
+  if (request.ownerId && request.ownerId !== currentUserId) {
+    const owner = orgMembers.find((m) => m.isActive && m.userId === request.ownerId);
+    if (owner?.email) addEmail(owner.email, owner);
+  }
+
+  if (emailSet.size === 0 && workspacePrefs.emailContacts?.length) {
+    const supplyContact =
+      workspacePrefs.emailContacts.find((c) => c.id === workspacePrefs.supplyContactId) ??
+      workspacePrefs.emailContacts.find((c) => c.rolePreset === 'supply');
+    if (supplyContact?.email) addEmail(supplyContact.email);
+  }
+
+  const toEmails = Array.from(emailSet);
+  const greeting = resolveGreetingForOrgRecipients({
+    toEmails,
+    orgMembers,
+    orgSuppliers: [],
+    recipientGroup: 'anton',
+    currentUserId,
+  });
+  const salutation = formatSalutation(
+    greeting || workspacePrefs.supplyGreeting?.trim() || 'Коллеги'
+  );
+
+  const invShort = formatInvoiceNumbersShort(request);
+  const subjectBase = invShort
+    ? `Согласовано в работу: ${request.title} (${invShort})`
+    : `Согласовано в работу: ${request.title}`;
+  const subject = subjectBase.includes(`[${request.id}]`)
+    ? subjectBase
+    : `${subjectBase} [${request.id}]`;
+
+  const lines: string[] = [
+    `${salutation} Заявка ${request.id} «${request.title}» согласована и переведена в статус «Согласовано / В пути».`,
+  ];
+
+  const invoiceAmount =
+    request.invoiceAmount !== undefined
+      ? request.invoiceAmount
+      : request.invoices?.reduce((acc, inv) => acc + (inv.amount ?? 0), 0);
+
+  if (invShort || (invoiceAmount !== undefined && invoiceAmount > 0)) {
+    const invText = [
+      invShort ? `счёт ${invShort}` : 'счёт приложен',
+      invoiceAmount !== undefined && invoiceAmount > 0
+        ? `на сумму ${formatCurrency(invoiceAmount)}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    lines.push(`Данные по счёту: ${invText}.`);
+  } else if (request.totalAmount > 0) {
+    lines.push(`Расчётная сумма заявки: ${formatCurrency(request.totalAmount)}.`);
+  }
+
+  if (siteName?.trim()) {
+    lines.push(`Площадка: ${siteName.trim()}.`);
+  }
+
+  if (decisionComment.trim()) {
+    lines.push(`Комментарий руководителя: ${decisionComment.trim()}`);
+  }
+
+  lines.push('Можно запускать в оплату и указывать плановый срок поставки.');
+
+  const cleanSig = signature.replace(/\r\n/g, '\n').trim();
+  const body = cleanSig ? `${lines.join('\n')}\n\n${cleanSig}` : lines.join('\n');
+
+  return {
+    toEmails: Array.from(emailSet),
+    subject,
+    body,
+  };
+}

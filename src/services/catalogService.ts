@@ -570,15 +570,31 @@ export class LocalCatalogAdapter implements CatalogAdapter {
   }
 
   async update(item: CatalogItem): Promise<CatalogItem> {
-    const normalized = normalizeCatalogItem(item);
+    const normalizedBase = normalizeCatalogItem(item);
+    const nextDedupeKey = buildCatalogDedupeKey(normalizedBase);
+    let normalized: CatalogItem = { ...normalizedBase, dedupeKey: nextDedupeKey };
     const list = readLocalCatalog();
-    const idx = list.findIndex((c) => c.id === normalized.id);
-    if (idx >= 0) {
-      list[idx] = normalized;
-    } else {
-      list.unshift(normalized);
+    const conflict = list.find(
+      (c) => c.dedupeKey === nextDedupeKey && c.id !== normalized.id
+    );
+    if (conflict) {
+      normalized = {
+        ...normalized,
+        usageCount: Math.max(normalized.usageCount, 1) + Math.max(conflict.usageCount, 1),
+        totalQuantityOrdered: roundMoney(
+          (normalized.totalQuantityOrdered || 0) + (conflict.totalQuantityOrdered || 0)
+        ),
+        favorite: Boolean(normalized.favorite || conflict.favorite),
+      };
     }
-    writeLocalCatalog(list);
+    const filtered = list.filter((c) => !conflict || c.id !== conflict.id);
+    const idx = filtered.findIndex((c) => c.id === normalized.id);
+    if (idx >= 0) {
+      filtered[idx] = normalized;
+    } else {
+      filtered.unshift(normalized);
+    }
+    writeLocalCatalog(filtered);
     return normalized;
   }
 
@@ -854,9 +870,37 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
   async update(item: CatalogItem): Promise<CatalogItem> {
     const userId = await this.requireUserId();
     const orgId = item.orgId ?? getActiveOrgContext().orgId;
-    const normalized = normalizeCatalogItem({ ...item, orgId });
+    const normalizedBase = normalizeCatalogItem({ ...item, orgId });
+    const nextDedupeKey = buildCatalogDedupeKey(normalizedBase);
+    let normalized: CatalogItem = { ...normalizedBase, dedupeKey: nextDedupeKey };
+
     const existing = await this.getAll();
-    await this.saveCatalogRows([normalized], existing, userId, orgId ?? null);
+    const conflict = existing.find(
+      (c) => c.dedupeKey === nextDedupeKey && c.id !== normalized.id
+    );
+
+    let remainingExisting = existing;
+    if (conflict) {
+      normalized = {
+        ...normalized,
+        usageCount: Math.max(normalized.usageCount, 1) + Math.max(conflict.usageCount, 1),
+        totalQuantityOrdered: roundMoney(
+          (normalized.totalQuantityOrdered || 0) + (conflict.totalQuantityOrdered || 0)
+        ),
+        favorite: Boolean(normalized.favorite || conflict.favorite),
+      };
+
+      let delQuery = this.client.from('catalog_items').delete().eq('id', conflict.id);
+      delQuery = orgId
+        ? delQuery.eq('org_id', orgId)
+        : delQuery.eq('user_id', userId).is('org_id', null);
+      const { error: delErr } = await delQuery;
+      if (delErr) throw new Error(`Supabase catalog: ${delErr.message}`);
+
+      remainingExisting = existing.filter((c) => c.id !== conflict.id);
+    }
+
+    await this.saveCatalogRows([normalized], remainingExisting, userId, orgId ?? null);
     return normalized;
   }
 

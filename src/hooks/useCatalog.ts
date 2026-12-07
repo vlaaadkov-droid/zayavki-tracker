@@ -109,15 +109,20 @@ export function useCatalog({ onShowToast }: UseCatalogOptions) {
       setCatalogItems((prev) => prev.map((c) => (c.id === item.id ? item : c)));
       try {
         const saved = await catalogService.update(item);
-        setCatalogItems((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+        setCatalogItems((prev) =>
+          prev
+            .filter((c) => c.id === saved.id || c.dedupeKey !== saved.dedupeKey)
+            .map((c) => (c.id === saved.id ? saved : c))
+        );
       } catch (err) {
         onShowToast(
           err instanceof Error ? err.message : 'Ошибка обновления каталога',
           'error'
         );
+        await loadCatalog().catch(() => {});
       }
     },
-    [onShowToast]
+    [loadCatalog, onShowToast]
   );
 
   const handleDeleteCatalogItem = useCallback(
