@@ -319,12 +319,15 @@ export function App() {
     isPushSubscribed,
     isPushBusy,
     isTestingPush,
+    pushDiagnostics,
     refreshApprovalsAndNotifications,
+    refreshPushDiagnostics,
     handleSendForApproval,
     handleDecideApproval,
     handleDirectDecideApproval,
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
+    handleArchiveAllNotifications,
     handleTogglePush,
     handleSendTestPush,
   } = useApprovalsAndNotifications({
@@ -913,6 +916,7 @@ export function App() {
           onSendTestPush={handleSendTestPush}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+          onArchiveAllNotifications={handleArchiveAllNotifications}
           onOpenNotificationTarget={handleOpenNotificationTarget}
           onOpenSettings={() => {
             setSettingsTab('profile');
@@ -1498,6 +1502,15 @@ export function App() {
           onLoadDemoData={handleLoadDemoData}
           onKeyChanged={bumpAiKeyVersion}
           onNotify={showToast}
+          pushSupported={pushSupported}
+          needsIosPwaInstall={needsIosPwaInstall}
+          isPushSubscribed={isPushSubscribed}
+          isPushBusy={isPushBusy}
+          isTestingPush={isTestingPush}
+          pushDiagnostics={pushDiagnostics}
+          onTogglePush={handleTogglePush}
+          onSendTestPush={handleSendTestPush}
+          onRefreshPushDiagnostics={refreshPushDiagnostics}
         />
 
         <WelcomeModal

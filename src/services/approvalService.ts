@@ -38,6 +38,7 @@ interface DbNotificationRow {
   title: string;
   body: string;
   read_at: string | null;
+  archived_at?: string | null;
   created_at: string;
 }
 
@@ -70,6 +71,7 @@ function mapNotificationRow(row: DbNotificationRow): AppNotification {
     title: row.title,
     body: row.body ?? '',
     readAt: row.read_at ?? null,
+    archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -318,17 +320,43 @@ export async function fetchNotifications(
   const userId = await getCurrentUserId();
   if (!userId) return [];
 
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
   const { data, error } = await client
     .from('app_notifications')
     .select('*')
     .eq('user_id', userId)
+    .gte('created_at', thirtyDaysAgoIso)
     .order('created_at', { ascending: false })
-    .limit(40);
+    .limit(100);
 
   if (error) {
     throw new Error(`Уведомления: ${error.message}`);
   }
   return ((data ?? []) as DbNotificationRow[]).map(mapNotificationRow);
+}
+
+export async function archiveAllMyNotifications(
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const { error: rpcError } = await client.rpc('archive_my_notifications');
+  if (!rpcError) return;
+
+  // Fallback если миграция v4 ещё не применена
+  const userId = await getCurrentUserId();
+  if (!userId) return;
+  const nowIso = new Date().toISOString();
+  await client
+    .from('app_notifications')
+    .update({ read_at: nowIso })
+    .eq('user_id', userId)
+    .is('read_at', null);
+  await client
+    .from('app_notifications')
+    .update({ archived_at: nowIso })
+    .eq('user_id', userId)
+    .is('archived_at', null);
 }
 
 export async function markNotificationRead(

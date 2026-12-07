@@ -152,6 +152,13 @@ export async function subscribeToWebPush(): Promise<void> {
 
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const existingKey = arrayBufferToBase64Url(subscription.options?.applicationServerKey ?? null);
+    if (existingKey && existingKey !== vapidData.publicKey) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+  }
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
@@ -172,6 +179,7 @@ export async function subscribeToWebPush(): Promise<void> {
       p256dh,
       auth,
       user_agent: (navigator.userAgent || '').slice(0, 180),
+      updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id,endpoint' }
   );
@@ -222,9 +230,75 @@ export async function triggerPushForNotification(notificationId?: string | null)
   }
 }
 
+export interface PushDeliveryItemResult {
+  host: string;
+  status: number;
+  ok: boolean;
+  removed?: boolean;
+  error?: string;
+}
+
+export interface PushDiagnosticsReport {
+  supported: boolean;
+  needsIosPwaInstall: boolean;
+  permission: NotificationPermission | 'unsupported';
+  localSubscribed: boolean;
+  localHost?: string;
+  cloudDevicesCount: number;
+  lastTestSent?: number;
+  lastTestRemoved?: number;
+  lastTestResults?: PushDeliveryItemResult[];
+  lastError?: string;
+  checkedAt: string;
+}
+
+export async function getPushDiagnostics(
+  client: SupabaseClient | null = supabaseClient
+): Promise<PushDiagnosticsReport> {
+  const support = getPushSupportStatus();
+  const localState = await getPushSubscriptionState();
+  let localHost: string | undefined;
+  if (localState.endpoint) {
+    try {
+      localHost = new URL(localState.endpoint).hostname;
+    } catch {
+      localHost = undefined;
+    }
+  }
+
+  let cloudDevicesCount = 0;
+  if (client) {
+    const userId = await getCurrentUserId();
+    if (userId) {
+      const { count } = await client
+        .from('push_subscriptions')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId);
+      if (typeof count === 'number') {
+        cloudDevicesCount = count;
+      }
+    }
+  }
+
+  return {
+    supported: support.supported,
+    needsIosPwaInstall: support.needsIosPwaInstall,
+    permission: support.permission,
+    localSubscribed: localState.subscribed,
+    localHost,
+    cloudDevicesCount,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 export async function sendTestPushNotification(
   client: SupabaseClient | null = supabaseClient
-): Promise<{ sent: number }> {
+): Promise<{
+  sent: number;
+  removed: number;
+  totalSubscriptions: number;
+  results: PushDeliveryItemResult[];
+}> {
   if (!client) {
     throw new Error('Для проверки Push требуется вход в облачный аккаунт');
   }
@@ -254,6 +328,9 @@ export async function sendTestPushNotification(
   const payload = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     sent?: number;
+    removed?: number;
+    totalSubscriptions?: number;
+    results?: PushDeliveryItemResult[];
     reason?: string;
     error?: string;
   };
@@ -264,5 +341,11 @@ export async function sendTestPushNotification(
   if (payload.ok === false && payload.reason) {
     throw new Error(`Push пропущен: ${payload.reason}`);
   }
-  return { sent: typeof payload.sent === 'number' ? payload.sent : 0 };
+  return {
+    sent: typeof payload.sent === 'number' ? payload.sent : 0,
+    removed: typeof payload.removed === 'number' ? payload.removed : 0,
+    totalSubscriptions:
+      typeof payload.totalSubscriptions === 'number' ? payload.totalSubscriptions : 0,
+    results: Array.isArray(payload.results) ? payload.results : [],
+  };
 }

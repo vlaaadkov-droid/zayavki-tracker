@@ -240,6 +240,7 @@ export interface AppNotification {
   title: string;
   body: string;
   readAt?: string | null;
+  archivedAt?: string | null;
   createdAt: string;
 }
 

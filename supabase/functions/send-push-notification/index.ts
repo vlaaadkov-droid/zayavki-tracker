@@ -100,6 +100,19 @@ interface PushSubRow {
   auth: string;
 }
 
+const DEFAULT_VAPID_SUBJECT = 'https://vlaaadkov-droid.github.io/zayavki-tracker/';
+
+function resolveVapidSubject(): string {
+  const raw = (Deno.env.get('VAPID_SUBJECT') || '').trim();
+  if (!raw || raw.endsWith('.local')) {
+    return DEFAULT_VAPID_SUBJECT;
+  }
+  if (raw.startsWith('mailto:') || raw.startsWith('https://')) {
+    return raw;
+  }
+  return DEFAULT_VAPID_SUBJECT;
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
   const normalizedOrigin = origin ? origin.replace(/\/$/, '') : null;
@@ -117,13 +130,13 @@ Deno.serve(async (req: Request) => {
 
   const vapidPublicKey = (Deno.env.get('VAPID_PUBLIC_KEY') || '').trim();
   const vapidPrivateKey = (Deno.env.get('VAPID_PRIVATE_KEY') || '').trim();
-  const vapidSubject = (Deno.env.get('VAPID_SUBJECT') || 'mailto:noreply@zayavki-tracker.local').trim();
+  const vapidSubject = resolveVapidSubject();
 
   if (req.method === 'GET') {
     if (!vapidPublicKey || !vapidPrivateKey) {
-      return jsonResponse({ configured: false, publicKey: null }, 200, corsHeaders);
+      return jsonResponse({ configured: false, publicKey: null, subject: vapidSubject }, 200, corsHeaders);
     }
-    return jsonResponse({ configured: true, publicKey: vapidPublicKey }, 200, corsHeaders);
+    return jsonResponse({ configured: true, publicKey: vapidPublicKey, subject: vapidSubject }, 200, corsHeaders);
   }
 
   if (req.method !== 'POST') {
@@ -243,7 +256,11 @@ Deno.serve(async (req: Request) => {
 
   const subs = (await subsRes.json()) as PushSubRow[];
   if (subs.length === 0) {
-    return jsonResponse({ ok: true, sent: 0 }, 200, corsHeaders);
+    return jsonResponse(
+      { ok: true, sent: 0, removed: 0, totalSubscriptions: 0, results: [] },
+      200,
+      corsHeaders
+    );
   }
 
   const targetUrl =
@@ -261,8 +278,22 @@ Deno.serve(async (req: Request) => {
 
   let sent = 0;
   let removed = 0;
+  const results: {
+    host: string;
+    status: number;
+    ok: boolean;
+    removed?: boolean;
+    error?: string;
+  }[] = [];
 
   for (const row of subs) {
+    let endpointHost = 'unknown';
+    try {
+      endpointHost = new URL(row.endpoint).hostname;
+    } catch {
+      endpointHost = 'invalid-url';
+    }
+
     const subscription: WebPushSubscription = {
       endpoint: row.endpoint,
       keys: {
@@ -297,17 +328,45 @@ Deno.serve(async (req: Request) => {
 
       if (pushRes.ok) {
         sent += 1;
-      } else if (pushRes.status === 404 || pushRes.status === 410) {
-        await fetch(
-          `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(row.id)}`,
-          { method: 'DELETE', headers: adminHeaders }
-        );
-        removed += 1;
+        results.push({ host: endpointHost, status: pushRes.status, ok: true });
+      } else {
+        const errText = (await pushRes.text().catch(() => '')).trim().slice(0, 180);
+        const isDead = pushRes.status === 404 || pushRes.status === 410;
+        if (isDead) {
+          await fetch(
+            `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(row.id)}`,
+            { method: 'DELETE', headers: adminHeaders }
+          );
+          removed += 1;
+        }
+        results.push({
+          host: endpointHost,
+          status: pushRes.status,
+          ok: false,
+          removed: isDead,
+          error: errText || `HTTP ${pushRes.status}`,
+        });
       }
-    } catch {
-      // Не прерываем отправку остальным устройствам при ошибке одного endpoint
+    } catch (err) {
+      results.push({
+        host: endpointHost,
+        status: 0,
+        ok: false,
+        error: err instanceof Error ? err.message : 'Network or payload error',
+      });
     }
   }
 
-  return jsonResponse({ ok: true, sent, removed }, 200, corsHeaders);
+  return jsonResponse(
+    {
+      ok: true,
+      sent,
+      removed,
+      totalSubscriptions: subs.length,
+      vapidSubject,
+      results,
+    },
+    200,
+    corsHeaders
+  );
 });

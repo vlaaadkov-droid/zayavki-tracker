@@ -1,6 +1,8 @@
 import {
   AlertCircle,
   ArrowRightLeft,
+  BellOff,
+  BellRing,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -42,6 +44,7 @@ import {
   saveYandexMailConfig,
   testYandexMailConnection,
 } from '../services/mailService';
+import type { PushDiagnosticsReport } from '../services/pushService';
 import type { UserCloudSettings } from '../services/userSettingsService';
 import type {
   ContactRolePreset,
@@ -128,6 +131,15 @@ interface SettingsModalProps {
   onLoadDemoData: () => Promise<void>;
   onKeyChanged?: () => void;
   onNotify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  pushSupported?: boolean;
+  needsIosPwaInstall?: boolean;
+  isPushSubscribed?: boolean;
+  isPushBusy?: boolean;
+  isTestingPush?: boolean;
+  pushDiagnostics?: PushDiagnosticsReport | null;
+  onTogglePush?: () => Promise<void>;
+  onSendTestPush?: () => Promise<void>;
+  onRefreshPushDiagnostics?: () => Promise<unknown>;
 }
 
 export function SettingsModal({
@@ -156,6 +168,15 @@ export function SettingsModal({
   onLoadDemoData,
   onKeyChanged,
   onNotify,
+  pushSupported = false,
+  needsIosPwaInstall = false,
+  isPushSubscribed = false,
+  isPushBusy = false,
+  isTestingPush = false,
+  pushDiagnostics = null,
+  onTogglePush,
+  onSendTestPush,
+  onRefreshPushDiagnostics,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
@@ -1104,6 +1125,159 @@ export function SettingsModal({
                       <span>Сохранить ФИО и должность</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {storageMode === 'supabase' && userEmail && (
+                <div className="ios-card rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <BellRing className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                      <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                        Push-уведомления и диагностика
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        isPushSubscribed
+                          ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                          : 'bg-slate-900/[0.07] text-[#475569] dark:bg-white/[0.1] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      {isPushSubscribed ? 'Включены на устройстве' : 'Не включены'}
+                    </span>
+                  </div>
+
+                  {needsIosPwaInstall ? (
+                    <div className="rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 p-3 text-xs leading-relaxed text-[#9A5200] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                      Для пушей на iPhone добавьте сайт на экран «Домой» (Поделиться → На экран «Домой») и включите уведомления уже внутри него.
+                    </div>
+                  ) : !pushSupported ? (
+                    <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      Этот браузер не поддерживает системные Web Push уведомления.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onTogglePush && (
+                        <button
+                          type="button"
+                          disabled={isPushBusy}
+                          onClick={() => void onTogglePush()}
+                          className={
+                            isPushSubscribed
+                              ? 'ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
+                              : 'ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold'
+                          }
+                        >
+                          {isPushBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : isPushSubscribed ? (
+                            <BellOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <BellRing className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {isPushSubscribed ? 'Отключить на этом устройстве' : 'Включить Push'}
+                          </span>
+                        </button>
+                      )}
+
+                      {onSendTestPush && (
+                        <button
+                          type="button"
+                          disabled={isTestingPush || isPushBusy}
+                          onClick={() => void onSendTestPush()}
+                          className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 disabled:opacity-50 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                        >
+                          {isTestingPush && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          <span>Отправить тестовое push-уведомление</span>
+                        </button>
+                      )}
+
+                      {onRefreshPushDiagnostics && (
+                        <button
+                          type="button"
+                          onClick={() => void onRefreshPushDiagnostics()}
+                          className="text-xs font-medium text-[#475569] underline-offset-2 hover:underline dark:text-[#CBD5E1]"
+                        >
+                          Проверить статус
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {pushDiagnostics && (
+                    <div className="rounded-xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-3 space-y-1.5 text-xs dark:border-white/[0.1] dark:bg-white/[0.04]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[#475569] dark:text-[#CBD5E1]">
+                          Разрешение браузера:{' '}
+                          <strong className="text-[#0F172A] dark:text-[#F5F5F7]">
+                            {pushDiagnostics.permission === 'granted'
+                              ? 'Разрешено'
+                              : pushDiagnostics.permission === 'denied'
+                                ? 'Запрещено в настройках'
+                                : pushDiagnostics.permission === 'default'
+                                  ? 'Не запрошено'
+                                  : 'Недоступно'}
+                          </strong>
+                        </span>
+                        <span className="text-[#475569] dark:text-[#CBD5E1]">
+                          Устройств в облаке:{' '}
+                          <strong className="font-mono text-[#0F172A] dark:text-[#F5F5F7]">
+                            {pushDiagnostics.cloudDevicesCount}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {pushDiagnostics.localHost && (
+                        <div className="text-[#475569] dark:text-[#CBD5E1]">
+                          Текущий шлюз устройства:{' '}
+                          <span className="font-mono text-[#0F172A] dark:text-[#F5F5F7]">
+                            {pushDiagnostics.localHost}
+                          </span>
+                        </div>
+                      )}
+
+                      {typeof pushDiagnostics.lastTestSent === 'number' && (
+                        <div className="text-[#0F172A] dark:text-[#F5F5F7]">
+                          Последний тест: доставлено{' '}
+                          <strong>{pushDiagnostics.lastTestSent}</strong>
+                          {pushDiagnostics.lastTestRemoved
+                            ? `, удалено устаревших: ${pushDiagnostics.lastTestRemoved}`
+                            : ''}
+                          .
+                        </div>
+                      )}
+
+                      {pushDiagnostics.lastTestResults &&
+                        pushDiagnostics.lastTestResults.length > 0 && (
+                          <div className="space-y-1 pt-1">
+                            {pushDiagnostics.lastTestResults.map((res, idx) => (
+                              <div
+                                key={`${res.host}-${idx}`}
+                                className={`flex flex-wrap items-center justify-between gap-1 rounded-lg px-2 py-1 font-mono text-xs ${
+                                  res.ok
+                                    ? 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/15 dark:text-[#30D158]'
+                                    : 'bg-[#FF3B30]/10 text-[#D70015] dark:bg-[#FF453A]/15 dark:text-[#FF6961]'
+                                }`}
+                              >
+                                <span>{res.host}</span>
+                                <span>
+                                  HTTP {res.status}
+                                  {res.ok ? ' OK' : res.error ? ` · ${res.error}` : ''}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                      {pushDiagnostics.lastError && (
+                        <div className="text-[#D70015] dark:text-[#FF6961]">
+                          Ошибка: {pushDiagnostics.lastError}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

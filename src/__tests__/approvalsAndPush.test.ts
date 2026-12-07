@@ -23,6 +23,7 @@ vi.mock('../services/supabaseClient', () => ({
 }));
 
 import {
+  archiveAllMyNotifications,
   decideRequestApproval,
   fetchIncomingApprovals,
   fetchNotifications,
@@ -318,7 +319,8 @@ describe('approvals, Excel sharing and Web Push', () => {
       error: null,
     });
     const orderSpy = vi.fn(() => ({ limit: limitSpy }));
-    const eqSpy = vi.fn(() => ({ order: orderSpy }));
+    const gteSpy = vi.fn(() => ({ order: orderSpy }));
+    const eqSpy = vi.fn(() => ({ gte: gteSpy }));
     const selectSpy = vi.fn(() => ({ eq: eqSpy }));
 
     const client = {
@@ -327,9 +329,19 @@ describe('approvals, Excel sharing and Web Push', () => {
 
     const notifications = await fetchNotifications(client);
     expect(eqSpy).toHaveBeenCalledWith('user_id', 'user-123');
+    expect(gteSpy).toHaveBeenCalledWith('created_at', expect.any(String));
     expect(notifications).toHaveLength(1);
     expect(notifications[0].type).toBe('approval_approved');
     expect(notifications[0].readAt).toBeNull();
+    expect(notifications[0].archivedAt).toBeNull();
+  });
+
+  it('archiveAllMyNotifications invokes archive_my_notifications RPC', async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({ data: 3, error: null });
+    const client = { rpc: rpcSpy } as unknown as SupabaseClient;
+
+    await archiveAllMyNotifications(client);
+    expect(rpcSpy).toHaveBeenCalledWith('archive_my_notifications');
   });
 
   it('validates and formats Login ID and approval target/owner display labels', () => {

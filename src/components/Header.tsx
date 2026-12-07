@@ -28,6 +28,7 @@ interface HeaderProps {
   onSendTestPush?: () => Promise<void>;
   onMarkNotificationRead: (id: string) => Promise<void>;
   onMarkAllNotificationsRead: () => Promise<void>;
+  onArchiveAllNotifications?: () => Promise<void>;
   onOpenNotificationTarget: (notification: AppNotification) => void;
   onOpenSettings: () => void;
   onTriggerExcelUpload: () => void;
@@ -58,6 +59,7 @@ export function Header({
   onSendTestPush,
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
+  onArchiveAllNotifications,
   onOpenNotificationTarget,
   onOpenSettings,
   onTriggerExcelUpload,
@@ -176,6 +178,7 @@ export function Header({
                 onSendTestPush={onSendTestPush}
                 onMarkRead={onMarkNotificationRead}
                 onMarkAllRead={onMarkAllNotificationsRead}
+                onArchiveAll={onArchiveAllNotifications}
                 onOpenNotificationTarget={onOpenNotificationTarget}
               />
             )}

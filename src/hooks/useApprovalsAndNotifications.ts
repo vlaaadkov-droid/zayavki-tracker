@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  archiveAllMyNotifications,
   claimPendingApprovals,
   decideOrgRequestDirectly,
   decideRequestApproval,
@@ -11,11 +12,13 @@ import {
   sendRequestForApproval,
 } from '../services/approvalService';
 import {
+  getPushDiagnostics,
   getPushSubscriptionState,
   getPushSupportStatus,
   sendTestPushNotification,
   subscribeToWebPush,
   unsubscribeFromWebPush,
+  type PushDiagnosticsReport,
 } from '../services/pushService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import type {
@@ -51,10 +54,28 @@ export function useApprovalsAndNotifications({
   const [isPushSubscribed, setIsPushSubscribed] = useState(false);
   const [isPushBusy, setIsPushBusy] = useState(false);
   const [isTestingPush, setIsTestingPush] = useState(false);
+  const [pushDiagnostics, setPushDiagnostics] = useState<PushDiagnosticsReport | null>(null);
 
   const refreshPushState = useCallback(async () => {
     const state = await getPushSubscriptionState();
     setIsPushSubscribed(state.subscribed);
+  }, []);
+
+  const refreshPushDiagnostics = useCallback(async () => {
+    try {
+      const report = await getPushDiagnostics();
+      setPushDiagnostics((prev) => ({
+        ...report,
+        lastTestSent: prev?.lastTestSent,
+        lastTestRemoved: prev?.lastTestRemoved,
+        lastTestResults: prev?.lastTestResults,
+        lastError: prev?.lastError,
+      }));
+      setIsPushSubscribed(report.localSubscribed);
+      return report;
+    } catch {
+      return null;
+    }
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -121,7 +142,7 @@ export function useApprovalsAndNotifications({
   );
 
   const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.readAt).length,
+    () => notifications.filter((n) => !n.archivedAt && !n.readAt).length,
     [notifications]
   );
 
@@ -231,9 +252,28 @@ export function useApprovalsAndNotifications({
 
   const handleMarkAllNotificationsRead = useCallback(async () => {
     const nowIso = new Date().toISOString();
-    setNotifications((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })));
+    setNotifications((prev) =>
+      prev.map((n) => (!n.archivedAt && !n.readAt ? { ...n, readAt: nowIso } : n))
+    );
     await markAllNotificationsRead().catch(() => {});
   }, []);
+
+  const handleArchiveAllNotifications = useCallback(async () => {
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => ({
+        ...n,
+        readAt: n.readAt ?? nowIso,
+        archivedAt: n.archivedAt ?? nowIso,
+      }))
+    );
+    try {
+      await archiveAllMyNotifications();
+      onShowToast('Уведомления перенесены в архив', 'info');
+    } catch {
+      // Если БД недоступна — состояние уже обновлено локально
+    }
+  }, [onShowToast]);
 
   const handleTogglePush = useCallback(async () => {
     setIsPushBusy(true);
@@ -241,40 +281,56 @@ export function useApprovalsAndNotifications({
       if (isPushSubscribed) {
         await unsubscribeFromWebPush();
         setIsPushSubscribed(false);
+        await refreshPushDiagnostics();
         onShowToast('Push-уведомления на этом устройстве отключены', 'info');
       } else {
         await subscribeToWebPush();
         setIsPushSubscribed(true);
+        await refreshPushDiagnostics();
         onShowToast('Push-уведомления включены на этом устройстве!', 'success');
       }
     } catch (err) {
-      onShowToast(
-        err instanceof Error ? err.message : 'Не удалось переключить Push-уведомления',
-        'error'
+      const msg = err instanceof Error ? err.message : 'Не удалось переключить Push-уведомления';
+      setPushDiagnostics((prev) =>
+        prev ? { ...prev, lastError: msg, checkedAt: new Date().toISOString() } : prev
       );
+      onShowToast(msg, 'error');
     } finally {
       setIsPushBusy(false);
     }
-  }, [isPushSubscribed, onShowToast]);
+  }, [isPushSubscribed, onShowToast, refreshPushDiagnostics]);
 
   const handleSendTestPush = useCallback(async () => {
     setIsTestingPush(true);
     try {
-      const { sent } = await sendTestPushNotification();
+      const diagBefore = await getPushDiagnostics().catch(() => null);
+      const { sent, removed, results } = await sendTestPushNotification();
+      const diagAfter = await getPushDiagnostics().catch(() => diagBefore);
+      if (diagAfter) {
+        setPushDiagnostics({
+          ...diagAfter,
+          lastTestSent: sent,
+          lastTestRemoved: removed,
+          lastTestResults: results,
+          lastError: undefined,
+        });
+      }
       await refreshAll();
       if (sent > 0) {
-        onShowToast('Тестовый Push отправлен на это устройство!', 'success');
+        onShowToast(`Тестовый Push отправлен (доставлено устройств: ${sent})`, 'success');
       } else {
         onShowToast(
-          'Подписка активна, но сервер вернул 0 доставок — нажмите «Выключить» и «Включить» Push заново',
+          'Сервер вернул 0 доставок — проверьте диагностику Push в Настройках',
           'info'
         );
       }
     } catch (err) {
-      onShowToast(
-        err instanceof Error ? err.message : 'Не удалось отправить тестовый Push',
-        'error'
-      );
+      const msg = err instanceof Error ? err.message : 'Не удалось отправить тестовый Push';
+      const diag = await getPushDiagnostics().catch(() => null);
+      if (diag) {
+        setPushDiagnostics({ ...diag, lastError: msg });
+      }
+      onShowToast(msg, 'error');
     } finally {
       setIsTestingPush(false);
     }
@@ -292,12 +348,15 @@ export function useApprovalsAndNotifications({
     isPushSubscribed,
     isPushBusy,
     isTestingPush,
+    pushDiagnostics,
     refreshApprovalsAndNotifications: refreshAll,
+    refreshPushDiagnostics,
     handleSendForApproval,
     handleDecideApproval,
     handleDirectDecideApproval,
     handleMarkNotificationRead,
     handleMarkAllNotificationsRead,
+    handleArchiveAllNotifications,
     handleTogglePush,
     handleSendTestPush,
   };

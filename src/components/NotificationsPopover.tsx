@@ -1,4 +1,4 @@
-import { Bell, BellOff, BellRing, CheckCheck, Loader2, ShieldCheck, X } from 'lucide-react';
+import { Archive, Bell, BellOff, BellRing, CheckCheck, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AppNotification } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
@@ -15,6 +15,7 @@ interface NotificationsPopoverProps {
   onSendTestPush?: () => Promise<void>;
   onMarkRead: (id: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
+  onArchiveAll?: () => Promise<void>;
   onOpenNotificationTarget: (notification: AppNotification) => void;
 }
 
@@ -30,10 +31,16 @@ export function NotificationsPopover({
   onSendTestPush,
   onMarkRead,
   onMarkAllRead,
+  onArchiveAll,
   onOpenNotificationTarget,
 }: NotificationsPopoverProps) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'active' | 'archive'>('active');
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const activeNotifications = notifications.filter((n) => !n.archivedAt);
+  const archivedNotifications = notifications.filter((n) => Boolean(n.archivedAt));
+  const displayedNotifications = tab === 'active' ? activeNotifications : archivedNotifications;
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +97,7 @@ export function NotificationsPopover({
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              {unreadCount > 0 && (
+              {tab === 'active' && unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={() => void onMarkAllRead()}
@@ -100,6 +107,17 @@ export function NotificationsPopover({
                   <span>Прочитать все</span>
                 </button>
               )}
+              {tab === 'active' && activeNotifications.length > 0 && onArchiveAll && (
+                <button
+                  type="button"
+                  onClick={() => void onArchiveAll()}
+                  title="Перенести все текущие уведомления в архив"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Очистить список</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -107,6 +125,41 @@ export function NotificationsPopover({
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Вкладки Актуальные / Архив */}
+          <div className="shrink-0 border-b border-slate-900/[0.08] px-4 py-2 dark:border-white/[0.08]">
+            <div className="grid grid-cols-2 rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-0.5 text-xs dark:border-white/[0.12] dark:bg-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => setTab('active')}
+                className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-full transition ${
+                  tab === 'active'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <span>Актуальные</span>
+                <span className="font-mono text-xs opacity-75 tabular-nums">
+                  {activeNotifications.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('archive')}
+                className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-full transition ${
+                  tab === 'archive'
+                    ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                    : 'font-medium text-[#334155] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <Archive className="h-3 w-3" />
+                <span>Архив</span>
+                <span className="font-mono text-xs opacity-75 tabular-nums">
+                  {archivedNotifications.length}
+                </span>
               </button>
             </div>
           </div>
@@ -171,18 +224,20 @@ export function NotificationsPopover({
           </div>
 
           <div className="min-h-0 flex-1 divide-y divide-slate-900/[0.06] overflow-y-auto dark:divide-white/[0.08]">
-            {notifications.length === 0 ? (
+            {displayedNotifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
                 <ShieldCheck className="h-7 w-7 text-[#475569] dark:text-[#CBD5E1] opacity-70" />
                 <p className="mt-2 text-[13px] font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                  Пока нет уведомлений
+                  {tab === 'active' ? 'Нет актуальных уведомлений' : 'Архив пуст'}
                 </p>
                 <p className="mt-0.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-                  Здесь появятся входящие заявки на согласование и ответы руководителя.
+                  {tab === 'active'
+                    ? 'Здесь появятся входящие заявки на согласование и ответы коллег.'
+                    : 'Очищенные уведомления попадают сюда.'}
                 </p>
               </div>
             ) : (
-              notifications.map((item) => {
+              displayedNotifications.map((item) => {
                 const isUnread = !item.readAt;
                 return (
                   <button
@@ -226,6 +281,12 @@ export function NotificationsPopover({
               })
             )}
           </div>
+
+          {tab === 'archive' && (
+            <div className="shrink-0 border-t border-slate-900/[0.08] px-4 py-2 text-center text-xs text-[#64748B] dark:border-white/[0.08] dark:text-[#94A3B8]">
+              История хранится 30 дней
+            </div>
+          )}
         </div>
       )}
     </div>
