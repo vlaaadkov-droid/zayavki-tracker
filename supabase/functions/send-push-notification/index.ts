@@ -178,18 +178,27 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Server misconfigured' }, 500, corsHeaders);
   }
 
-  const adminHeaders = {
-    Authorization: `Bearer ${serviceKey}`,
+  const adminHeaders: Record<string, string> = {
     apikey: serviceKey,
     'Content-Type': 'application/json',
   };
+  if (!serviceKey.startsWith('sb_secret_')) {
+    adminHeaders.Authorization = `Bearer ${serviceKey}`;
+  }
 
   const notifRes = await fetch(
     `${supabaseUrl}/rest/v1/app_notifications?id=eq.${encodeURIComponent(notificationId)}&select=id,user_id,type,request_id,request_owner_id,title,body`,
     { headers: adminHeaders }
   );
   if (!notifRes.ok) {
-    return jsonResponse({ error: 'Failed to load notification' }, 500, corsHeaders);
+    const errSnippet = (await notifRes.text().catch(() => '')).trim().slice(0, 160);
+    return jsonResponse(
+      {
+        error: `Failed to load notification (HTTP ${notifRes.status}${errSnippet ? `: ${errSnippet}` : ''})`,
+      },
+      500,
+      corsHeaders
+    );
   }
   const notifs = (await notifRes.json()) as NotificationRow[];
   const notif = notifs[0];
@@ -251,7 +260,14 @@ Deno.serve(async (req: Request) => {
     { headers: adminHeaders }
   );
   if (!subsRes.ok) {
-    return jsonResponse({ error: 'Failed to load push subscriptions' }, 500, corsHeaders);
+    const errSnippet = (await subsRes.text().catch(() => '')).trim().slice(0, 160);
+    return jsonResponse(
+      {
+        error: `Failed to load push subscriptions (HTTP ${subsRes.status}${errSnippet ? `: ${errSnippet}` : ''})`,
+      },
+      500,
+      corsHeaders
+    );
   }
 
   const subs = (await subsRes.json()) as PushSubRow[];
