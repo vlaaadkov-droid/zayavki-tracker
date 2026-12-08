@@ -236,8 +236,28 @@ export function SettingsModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    interface SettingsResumeState {
+      open?: boolean;
+      tab?: SettingsTab;
+      guideMode?: SetupGuideMode | null;
+      mailProvider?: MailProvider;
+      ts?: number;
+    }
+    let resumeState: SettingsResumeState | null = null;
+    try {
+      const raw = localStorage.getItem('procurement_settings_resume_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as SettingsResumeState;
+        if (parsed?.open && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
+          resumeState = parsed;
+        }
+      }
+    } catch {
+      resumeState = null;
+    }
+
     const savedAlice = getAliceConfig();
-    setActiveTab(initialTab);
+    setActiveTab(resumeState?.tab ?? initialTab);
     setAliceFolderInput(savedAlice.folderId);
     setAliceKeyInput(savedAlice.apiKey);
     setHasSavedAlice(hasAliceConfig());
@@ -251,7 +271,8 @@ export function SettingsModal({
         ? { provider: null, isCorporateDomain: false }
         : detectMailProviderByEmail(initialEmail);
     const initialProvider = normalizeMailProvider(
-      savedMail.address ? savedMail.provider : (detected.provider ?? savedMail.provider)
+      resumeState?.mailProvider ??
+        (savedMail.address ? savedMail.provider : (detected.provider ?? savedMail.provider))
     );
     const preset = MAIL_PROVIDER_PRESETS[initialProvider];
     const initialPort = normalizeSmtpPort(savedMail.smtpPort ?? preset.port);
@@ -273,7 +294,7 @@ export function SettingsModal({
     setShowMailPass(false);
     setShowMailAdvanced(false);
     setMailTestResult(null);
-    setGuideMode(null);
+    setGuideMode(resumeState?.guideMode ?? null);
     setPrefsDraft(
       normalizeWorkspacePreferences(workspacePrefs ?? getWorkspacePreferences())
     );
@@ -285,6 +306,24 @@ export function SettingsModal({
     setProfilePositionDraft((userPosition ?? '').trim());
     setSignatureInput(emailSignature ?? getEmailSignature());
   }, [isOpen, initialTab, userLoginId, userFullName, userPosition, workspacePrefs, emailSignature, userEmail]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      localStorage.setItem(
+        'procurement_settings_resume_v1',
+        JSON.stringify({
+          open: true,
+          tab: activeTab,
+          guideMode,
+          mailProvider: mailProviderInput,
+          ts: Date.now(),
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [isOpen, activeTab, guideMode, mailProviderInput]);
 
   if (!isOpen) return null;
 

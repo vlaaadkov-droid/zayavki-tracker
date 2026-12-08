@@ -124,8 +124,29 @@ export function App() {
     }
   }, [requestsViewMode]);
 
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('profile');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(() => {
+    try {
+      const raw = localStorage.getItem('procurement_settings_resume_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as { open?: boolean; ts?: number };
+      return Boolean(parsed.open && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000);
+    } catch {
+      return false;
+    }
+  });
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
+    try {
+      const raw = localStorage.getItem('procurement_settings_resume_v1');
+      if (!raw) return 'profile';
+      const parsed = JSON.parse(raw) as { tab?: SettingsTab; ts?: number };
+      if (parsed.tab && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
+        return parsed.tab;
+      }
+      return 'profile';
+    } catch {
+      return 'profile';
+    }
+  });
   const [isQuickDraftOpen, setIsQuickDraftOpen] = useState(false);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RequestItem | null>(null);
@@ -1727,7 +1748,14 @@ export function App() {
         <SettingsModal
           isOpen={isSettingsOpen}
           initialTab={settingsTab}
-          onClose={() => setIsSettingsOpen(false)}
+          onClose={() => {
+            try {
+              localStorage.removeItem('procurement_settings_resume_v1');
+            } catch {
+              // ignore storage errors
+            }
+            setIsSettingsOpen(false);
+          }}
           storageMode={storageService.mode}
           requestsCount={visibleRequests.length}
           localBackupCount={localBackupCount}
