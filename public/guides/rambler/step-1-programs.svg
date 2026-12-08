@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" rx="16" fill="#0F172A"/>
+  <rect x="24" y="24" width="752" height="402" rx="12" fill="#1E293B" stroke="#334155"/>
+  <text x="52" y="66" fill="#F8FAFC" font-family="sans-serif" font-size="18" font-weight="700">Рамблер/почта — Настройки → Программы</text>
+  <rect x="52" y="96" width="696" height="116" rx="12" fill="#005FF9" fill-opacity="0.14" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="74" y="130" fill="#FFFFFF" font-family="sans-serif" font-size="15" font-weight="700">Доступ к почтовому ящику с помощью почтовых клиентов</text>
+  <text x="74" y="156" fill="#CBD5E1" font-family="sans-serif" font-size="13">Включите тумблер для работы по SMTP / IMAP (потребуется ввести капчу)</text>
+  <rect x="640" y="118" width="76" height="36" rx="18" fill="#22C55E"/>
+  <circle cx="698" cy="136" r="13" fill="#FFFFFF"/>
+  <text x="652" y="141" fill="#052E16" font-family="sans-serif" font-size="12" font-weight="700">ВКЛ</text>
+  <rect x="52" y="234" width="696" height="156" rx="12" fill="#0F172A" stroke="#334155"/>
+  <text x="74" y="268" fill="#E2E8F0" font-family="sans-serif" font-size="14" font-weight="600">Какой пароль использовать?</text>
+  <text x="74" y="298" fill="#94A3B8" font-family="sans-serif" font-size="13">• Обычный вход: основной пароль от почты Рамблера</text>
+  <text x="74" y="324" fill="#93C5FD" font-family="sans-serif" font-size="13">• Если включена 2FA: создайте «Пароль приложения» в id.rambler.ru/account/security</text>
+  <text x="74" y="358" fill="#4ADE80" font-family="monospace" font-size="13">SMTP: smtp.rambler.ru · порт 465 SSL</text>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" rx="16" fill="#0F172A"/>
+  <rect x="60" y="45" width="680" height="360" rx="16" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+  <text x="96" y="92" fill="#F8FAFC" font-family="sans-serif" font-size="18" font-weight="700">Свой SMTP-сервер (корпоративная почта)</text>
+  <rect x="96" y="120" width="380" height="46" rx="10" fill="#0F172A" stroke="#475569"/>
+  <text x="114" y="148" fill="#93C5FD" font-family="monospace" font-size="14">SMTP-хост: mail.yourcompany.ru</text>
+  <rect x="492" y="120" width="212" height="46" rx="10" fill="#0F172A" stroke="#475569"/>
+  <text x="510" y="148" fill="#4ADE80" font-family="monospace" font-size="14">Порт: 465 / 587</text>
+  <rect x="96" y="184" width="608" height="46" rx="10" fill="#0F172A" stroke="#475569"/>
+  <text x="114" y="212" fill="#CBD5E1" font-family="sans-serif" font-size="14">Логин: ваш рабочий email · Пароль: от почты или пароль приложения</text>
+  <rect x="96" y="248" width="608" height="60" rx="10" fill="#0F172A" stroke="#334155"/>
+  <text x="114" y="274" fill="#FBBF24" font-family="sans-serif" font-size="13" font-weight="600">Шифрование:</text>
+  <text x="114" y="296" fill="#94A3B8" font-family="sans-serif" font-size="13">Порт 465 → SSL/TLS  |  Порт 587 или 2525 → STARTTLS</text>
+  <rect x="96" y="330" width="290" height="42" rx="21" fill="#2563EB"/>
+  <text x="128" y="356" fill="#FFFFFF" font-family="sans-serif" font-size="13" font-weight="700">Проверить и отправить тест себе</text>
+</svg>

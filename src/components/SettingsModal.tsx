@@ -840,40 +840,37 @@ export function SettingsModal({
                     )}
                   </div>
 
-                  {mailProviderInput === 'yandex' ? (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setGuideMode('yandex_mail')}
+                      onClick={() =>
+                        setGuideMode(
+                          mailProviderInput === 'yandex' ? 'yandex_mail' : mailProviderInput
+                        )
+                      }
                       className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-xs font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                     >
                       <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                      <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
+                      <span>
+                        Пошаговая инструкция: как подключить{' '}
+                        {mailProviderInput === 'yandex'
+                          ? 'Яндекс.Почту'
+                          : MAIL_PROVIDER_PRESETS[mailProviderInput].label}{' '}
+                        с первого раза
+                      </span>
                     </button>
-                  ) : (
-                    <div className="rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.03]">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                          Шпаргалка: {MAIL_PROVIDER_PRESETS[mailProviderInput].label}
-                        </span>
-                        {MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl && (
-                          <a
-                            href={MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
-                          >
-                            <span>Создать пароль приложения</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                      <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[#475569] dark:text-[#CBD5E1]">
-                        {MAIL_PROVIDER_PRESETS[mailProviderInput].guideSteps.map((step, idx) => (
-                          <li key={idx}>{step}</li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
+                    {MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl && (
+                      <a
+                        href={MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-3 py-1.5 text-xs font-medium text-[#0062CC] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#64D2FF] dark:hover:bg-white/[0.12]"
+                      >
+                        <span>Получить пароль</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">

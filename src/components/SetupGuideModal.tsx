@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-export type SetupGuideMode = 'alice' | 'yandex_mail';
+export type MailGuideProvider = 'yandex_mail' | 'mailru' | 'gmail' | 'rambler' | 'custom';
+export type SetupGuideMode = 'alice' | MailGuideProvider;
 
 interface SetupGuideModalProps {
   isOpen: boolean;
@@ -34,12 +35,16 @@ export interface GuideStep {
   imageCaption?: string;
 }
 
-const GUIDE_PROGRESS_STORAGE_KEY = 'procurement_ymail_guide_done_v1';
+function getGuideStorageKey(provider: MailGuideProvider): string {
+  return provider === 'yandex_mail'
+    ? 'procurement_ymail_guide_done_v1'
+    : `procurement_mail_guide_done_${provider}_v1`;
+}
 
-function readSavedDoneSteps(): number[] {
+function readSavedDoneSteps(provider: MailGuideProvider): number[] {
   try {
     if (typeof window === 'undefined' || !window.sessionStorage) return [];
-    const raw = window.sessionStorage.getItem(GUIDE_PROGRESS_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(getGuideStorageKey(provider));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -49,13 +54,14 @@ function readSavedDoneSteps(): number[] {
   }
 }
 
-function saveDoneSteps(indices: number[]): void {
+function saveDoneSteps(provider: MailGuideProvider, indices: number[]): void {
   try {
     if (typeof window === 'undefined' || !window.sessionStorage) return;
+    const key = getGuideStorageKey(provider);
     if (indices.length === 0) {
-      window.sessionStorage.removeItem(GUIDE_PROGRESS_STORAGE_KEY);
+      window.sessionStorage.removeItem(key);
     } else {
-      window.sessionStorage.setItem(GUIDE_PROGRESS_STORAGE_KEY, JSON.stringify(indices));
+      window.sessionStorage.setItem(key, JSON.stringify(indices));
     }
   } catch {
     // ignore storage quota / privacy mode errors
@@ -151,11 +157,155 @@ export const YANDEX_MAIL_STEPS: GuideStep[] = [
   },
 ];
 
+export const MAILRU_STEPS: GuideStep[] = [
+  {
+    title: 'Откройте раздел «Безопасность» в Mail.ru / VK WorkMail',
+    body: 'Войдите в свой почтовый ящик Mail.ru (или VK WorkMail) в браузере → нажмите значок шестерёнки «Настройки» слева внизу → «Все настройки» → «Безопасность» (или перейдите по прямой ссылке).',
+    linkLabel: 'Открыть настройки безопасности Mail.ru',
+    linkUrl: 'https://e.mail.ru/settings/security',
+    imageSrc: './guides/mailru/step-1-settings.svg',
+    imageAlt: 'Шаг 1: раздел Настройки и Безопасность в Mail.ru',
+    imageCaption: 'Настройки ⚙ → «Все настройки» → «Безопасность»',
+  },
+  {
+    title: 'Создайте пароль для внешнего приложения',
+    body: 'Откройте блок «Пароли для внешних приложений» в ID Mail.ru → нажмите «Добавить», введите название (например, «Трекер заявок») → выберите «Полный доступ к Почте» и нажмите «Продолжить».',
+    tip: 'Для создания пароля к аккаунту Mail.ru должен быть привязан актуальный номер телефона.',
+    linkLabel: 'Открыть ID Mail.ru (Пароли приложений)',
+    linkUrl: 'https://account.mail.ru/user/2-step-auth/passwords/',
+    imageSrc: './guides/mailru/step-2-app-password.svg',
+    imageAlt: 'Шаг 2: создание пароля для внешнего приложения в ID Mail.ru',
+    imageCaption: 'ID Mail.ru → «Пароли для внешних приложений» → «+ Добавить»',
+  },
+  {
+    title: 'Скопируйте пароль и проверьте в приложении',
+    body: 'Скопируйте сгенерированный пароль (он показывается один раз!), вернитесь в «Настройки → Почта», выберите провайдер «Mail.ru / VK WorkMail», вставьте адрес и пароль приложения, нажмите «Сохранить» и «Проверить подключение».',
+    imageSrc: './guides/mailru/step-3-copy-and-test.svg',
+    imageAlt: 'Шаг 3: копирование одноразового пароля Mail.ru и вставка в приложение',
+    imageCaption: 'Скопируйте пароль → вставьте в «Настройки → Почта» → тест отправки',
+  },
+];
+
+export const GMAIL_STEPS: GuideStep[] = [
+  {
+    title: 'Убедитесь, что включена двухэтапная аутентификация (2FA)',
+    body: 'Google разрешает создавать пароли приложений только при включённой двухэтапной аутентификации. Откройте раздел «Безопасность» Google Аккаунта и проверьте статус 2FA.',
+    tip: 'Если у вас корпоративный Google Workspace, администратор домена должен разрешить пароли приложений в консоли.',
+    linkLabel: 'Открыть безопасность Google Аккаунта',
+    linkUrl: 'https://myaccount.google.com/security',
+    imageSrc: './guides/gmail/step-1-2fa.svg',
+    imageAlt: 'Шаг 1: включение двухэтапной аутентификации в Google Аккаунте',
+    imageCaption: 'Google Аккаунт → «Безопасность» → «Двухэтапная аутентификация»',
+  },
+  {
+    title: 'Создайте 16-значный пароль приложения и вставьте в настройки',
+    body: 'Откройте страницу «Пароли приложений» по прямой ссылке ниже, введите название «Трекер заявок» и нажмите «Создать». Скопируйте 16-буквенный код и вставьте его в «Настройки → Почта» (провайдер «Gmail / Google Workspace»).',
+    tip: 'Пробелы внутри 16-значного кода можно не удалять — приложение очистит их автоматически.',
+    linkLabel: 'Открыть Пароли приложений Google',
+    linkUrl: 'https://myaccount.google.com/apppasswords',
+    imageSrc: './guides/gmail/step-2-app-password.svg',
+    imageAlt: 'Шаг 2: создание 16-значного пароля приложения в Google',
+    imageCaption: 'myaccount.google.com/apppasswords → введите имя → скопируйте 16-значный код',
+  },
+];
+
+export const RAMBLER_STEPS: GuideStep[] = [
+  {
+    title: 'Включите доступ для почтовых программ и проверьте пароль',
+    body: 'Откройте настройки Рамблер/почты → раздел «Программы» и переведите тумблер «Доступ к почтовому ящику с помощью почтовых клиентов» в положение «Вкл.» (подтвердите капчей). После этого укажите в нашем приложении обычный пароль от почты (или пароль приложения из id.rambler.ru, если включена 2FA).',
+    linkLabel: 'Настройки почтовых программ Rambler',
+    linkUrl: 'https://mail.rambler.ru/settings/mailapps',
+    imageSrc: './guides/rambler/step-1-programs.svg',
+    imageAlt: 'Шаг 1: включение доступа для почтовых программ в Рамблер/почте',
+    imageCaption: 'Настройки → «Программы» → включить доступ (и пароль 2FA при наличии)',
+  },
+  {
+    title: 'Если включена 2FA — создайте пароль приложения в Rambler ID',
+    body: 'При включённой двухфакторной защите откройте раздел безопасности Rambler ID по ссылке ниже, выпустите пароль для внешнего приложения и вставьте его в «Настройки → Почта» (провайдер «Rambler», smtp.rambler.ru · порт 465 SSL).',
+    linkLabel: 'Открыть безопасность Rambler ID',
+    linkUrl: 'https://id.rambler.ru/account/security',
+  },
+];
+
+export const CUSTOM_SMTP_STEPS: GuideStep[] = [
+  {
+    title: 'Запросите параметры SMTP у системного администратора',
+    body: 'Для корпоративной почты на своём домене выберите провайдер «Свой SMTP-сервер» и укажите: адрес SMTP-сервера (например, mail.company.ru), порт (465 для SSL/TLS или 587 / 2525 для STARTTLS), ваш рабочий email и пароль.',
+    tip: 'После сохранения обязательно нажмите «Проверить и отправить тест себе», чтобы убедиться, что сервер принимает подключения.',
+    imageSrc: './guides/custom/step-1-smtp.svg',
+    imageAlt: 'Параметры подключения своего корпоративного SMTP-сервера',
+    imageCaption: 'SMTP-хост + порт 465/587 + рабочий email и пароль → тест отправки',
+  },
+];
+
+export const MAIL_GUIDE_PROVIDERS: {
+  id: MailGuideProvider;
+  tabLabel: string;
+  modalTitle: string;
+  bannerTitle: string;
+  steps: GuideStep[];
+}[] = [
+  {
+    id: 'yandex_mail',
+    tabLabel: 'Яндекс / 360',
+    modalTitle: 'Пошаговая инструкция: подключение Яндекс.Почты',
+    bannerTitle: 'Отправка идёт строго с вашего рабочего ящика на Яндексе — письма не теряются и видны коллегам.',
+    steps: YANDEX_MAIL_STEPS,
+  },
+  {
+    id: 'mailru',
+    tabLabel: 'Mail.ru / VK',
+    modalTitle: 'Пошаговая инструкция: подключение Mail.ru / VK WorkMail',
+    bannerTitle: 'Для Mail.ru и корпоративного VK WorkMail нужен одноразовый пароль внешнего приложения (обычный пароль не подойдёт).',
+    steps: MAILRU_STEPS,
+  },
+  {
+    id: 'gmail',
+    tabLabel: 'Gmail',
+    modalTitle: 'Пошаговая инструкция: подключение Gmail / Google Workspace',
+    bannerTitle: 'Для Gmail требуется включённая двухэтапная аутентификация (2FA) и 16-значный пароль приложения.',
+    steps: GMAIL_STEPS,
+  },
+  {
+    id: 'rambler',
+    tabLabel: 'Rambler',
+    modalTitle: 'Пошаговая инструкция: подключение Рамблер/почты',
+    bannerTitle: 'Включите доступ для почтовых программ в настройках Rambler и используйте пароль от почты (или пароль 2FA).',
+    steps: RAMBLER_STEPS,
+  },
+  {
+    id: 'custom',
+    tabLabel: 'Свой SMTP',
+    modalTitle: 'Пошаговая инструкция: свой корпоративный SMTP',
+    bannerTitle: 'Подключите любой корпоративный почтовый сервер по портам 465 (SSL/TLS) или 587/2525 (STARTTLS).',
+    steps: CUSTOM_SMTP_STEPS,
+  },
+];
+
 export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps) {
   const isAlice = mode === 'alice';
-  const steps = isAlice ? ALICE_STEPS : YANDEX_MAIL_STEPS;
+  const [activeMailProvider, setActiveMailProvider] = useState<MailGuideProvider>(
+    mode === 'alice' ? 'yandex_mail' : mode
+  );
 
-  const [doneSteps, setDoneSteps] = useState<number[]>(() => readSavedDoneSteps());
+  useEffect(() => {
+    if (mode !== 'alice') {
+      setActiveMailProvider(mode);
+    }
+  }, [mode]);
+
+  const mailMeta =
+    MAIL_GUIDE_PROVIDERS.find((p) => p.id === activeMailProvider) ?? MAIL_GUIDE_PROVIDERS[0];
+  const steps = isAlice ? ALICE_STEPS : mailMeta.steps;
+
+  const [doneByProvider, setDoneByProvider] = useState<Record<MailGuideProvider, number[]>>(() => ({
+    yandex_mail: readSavedDoneSteps('yandex_mail'),
+    mailru: readSavedDoneSteps('mailru'),
+    gmail: readSavedDoneSteps('gmail'),
+    rambler: readSavedDoneSteps('rambler'),
+    custom: readSavedDoneSteps('custom'),
+  }));
+  const doneSteps = doneByProvider[activeMailProvider] ?? [];
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -163,6 +313,10 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
       setLightboxIndex(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    setLightboxIndex(null);
+  }, [activeMailProvider]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -192,18 +346,19 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
   const progressPercent = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
 
   const toggleStepDone = (index: number) => {
-    setDoneSteps((prev) => {
-      const next = prev.includes(index)
-        ? prev.filter((item) => item !== index)
-        : [...prev, index].sort((a, b) => a - b);
-      saveDoneSteps(next);
-      return next;
+    setDoneByProvider((prev) => {
+      const current = prev[activeMailProvider] ?? [];
+      const next = current.includes(index)
+        ? current.filter((item) => item !== index)
+        : [...current, index].sort((a, b) => a - b);
+      saveDoneSteps(activeMailProvider, next);
+      return { ...prev, [activeMailProvider]: next };
     });
   };
 
   const resetDoneSteps = () => {
-    setDoneSteps([]);
-    saveDoneSteps([]);
+    setDoneByProvider((prev) => ({ ...prev, [activeMailProvider]: [] }));
+    saveDoneSteps(activeMailProvider, []);
   };
 
   const activeLightboxStep = lightboxIndex !== null ? steps[lightboxIndex] : undefined;
@@ -231,7 +386,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
               <h2 className="min-w-0 text-[13px] font-semibold leading-snug text-[#0F172A] sm:text-sm dark:text-[#F5F5F7]">
                 {isAlice
                   ? 'Пошаговая инструкция: как подключить Алису AI'
-                  : 'Пошаговая инструкция: подключение Яндекс.Почты'}
+                  : mailMeta.modalTitle}
               </h2>
             </div>
             <button
@@ -245,13 +400,35 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[13px] sm:p-5">
+            {!isAlice && (
+              <div className="flex flex-wrap gap-1.5">
+                {MAIL_GUIDE_PROVIDERS.map((p) => {
+                  const isActive = p.id === activeMailProvider;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setActiveMailProvider(p.id)}
+                      className={`ios-pill-btn inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
+                        isActive
+                          ? 'border-[#0062CC]/40 bg-[#0062CC]/15 text-[#0062CC] dark:border-[#0A84FF]/50 dark:bg-[#0A84FF]/25 dark:text-[#64D2FF]'
+                          : 'border-slate-900/[0.12] bg-slate-900/[0.03] text-[#475569] hover:bg-slate-900/[0.07] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      {p.tabLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="rounded-2xl border border-[#0062CC]/20 bg-[#0062CC]/[0.06] px-4 py-3 text-[#0F172A] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/[0.12] dark:text-[#F5F5F7]">
               <div className="flex items-start gap-2 font-semibold">
                 <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
                 <span>
                   {isAlice
                     ? 'Подключение занимает 3–5 минут и делается один раз для вашего аккаунта.'
-                    : 'Отправка идёт строго с вашего рабочего ящика на Яндексе — письма не теряются и видны коллегам.'}
+                    : mailMeta.bannerTitle}
                 </span>
               </div>
               <p className="mt-1 text-[13px] leading-relaxed text-[#475569] dark:text-[#D1D1D6]">
