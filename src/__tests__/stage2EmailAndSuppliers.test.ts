@@ -136,10 +136,14 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
       functionUrl: 'https://functions.yandexcloud.net/fn123/',
     });
     expect(hasYandexMailAutoConfig()).toBe(true);
-    expect(getYandexMailConfig()).toEqual({
+    expect(getYandexMailConfig()).toMatchObject({
       address: 'vlad@yandex.ru',
       appPassword: 'app-pass-16chars',
       functionUrl: 'https://functions.yandexcloud.net/fn123',
+      provider: 'yandex',
+      smtpHost: 'smtp.yandex.ru',
+      smtpPort: 465,
+      smtpSecure: true,
     });
 
     const upsertSpy = vi.fn().mockResolvedValue({ error: null });

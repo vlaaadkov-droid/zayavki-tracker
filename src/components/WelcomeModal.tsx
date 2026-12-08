@@ -269,7 +269,7 @@ export function WelcomeModal({
                 className="ios-pill-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
               >
                 <Mail className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                <span>Подключить Яндекс.Почту (1 мин)</span>
+                <span>Подключить почту (1 мин)</span>
               </button>
             )}
           </div>

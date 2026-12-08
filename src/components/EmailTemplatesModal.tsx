@@ -777,7 +777,7 @@ export function EmailTemplatesModal({
       }
 
       onNotify?.(
-        `Письмо отправлено через Яндекс.Почту (${finalTo.join(', ')})`,
+        `Письмо отправлено (${finalTo.join(', ')})`,
         'success'
       );
       onRememberEmails?.([...finalTo, ...finalCc]);
@@ -2199,8 +2199,8 @@ export function EmailTemplatesModal({
               onClick={() => void handleSendViaYandexAuto()}
               title={
                 hasMailAutoReady
-                  ? 'Отправить письмо с вложениями прямо через Яндекс.Почту'
-                  : 'Настроить автоотправку через Яндекс.Почту'
+                  ? 'Отправить письмо с вложениями через настроенную почту'
+                  : 'Настроить почту для отправки'
               }
               className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
             >

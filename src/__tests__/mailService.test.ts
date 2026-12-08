@@ -20,10 +20,16 @@ vi.mock('../services/pushService', () => ({
 
 import {
   clearLocalKnownEmails,
+  detectMailProviderByEmail,
   getKnownEmails,
+  getYandexMailConfig,
+  MAIL_PROVIDER_PRESETS,
   rememberKnownEmails,
+  resolveEffectiveSmtpSettings,
+  saveYandexMailConfig,
   searchEmailSuggestions,
 } from '../services/mailService';
+import { exportRequestsJson } from '../services/storageService';
 import { updateMyOrgProfile } from '../services/organizationService';
 import { clearCrossUserBrowserState } from '../services/userSettingsService';
 import type {
@@ -321,5 +327,60 @@ describe('Email directory, autocomplete & self profile update', () => {
       p_position: 'Инженер КИПиА',
       p_is_active: true,
     });
+  });
+
+  it('detects email provider by domain, resolves presets & keeps passwords out of JSON backup', () => {
+    expect(detectMailProviderByEmail('user@yandex.ru')).toEqual({
+      provider: 'yandex',
+      isCorporateDomain: false,
+    });
+    expect(detectMailProviderByEmail('user@bk.ru')).toEqual({
+      provider: 'mailru',
+      isCorporateDomain: false,
+    });
+    expect(detectMailProviderByEmail('user@gmail.com')).toEqual({
+      provider: 'gmail',
+      isCorporateDomain: false,
+    });
+    expect(detectMailProviderByEmail('user@rambler.ru')).toEqual({
+      provider: 'rambler',
+      isCorporateDomain: false,
+    });
+    expect(detectMailProviderByEmail('supply@agrolip.ru')).toEqual({
+      provider: null,
+      isCorporateDomain: true,
+    });
+
+    expect(MAIL_PROVIDER_PRESETS.mailru.defaultBccSelf).toBe(true);
+    expect(MAIL_PROVIDER_PRESETS.custom.defaultBccSelf).toBe(true);
+    expect(MAIL_PROVIDER_PRESETS.yandex.defaultBccSelf).toBe(false);
+
+    saveYandexMailConfig({
+      address: 'supply@agrolip.ru',
+      appPassword: 'super-secret-smtp-password',
+      provider: 'custom',
+      smtpHost: 'mail.agrolip.ru',
+      smtpPort: 587,
+      smtpLogin: 'smtp-user',
+      senderName: 'Отдел закупок',
+      bccSelf: true,
+    });
+
+    const loaded = getYandexMailConfig();
+    const effective = resolveEffectiveSmtpSettings(loaded);
+    expect(effective).toEqual({
+      provider: 'custom',
+      host: 'mail.agrolip.ru',
+      port: 587,
+      secure: false,
+      login: 'smtp-user',
+      fromEmail: 'supply@agrolip.ru',
+      fromName: 'Отдел закупок',
+      bccSelf: true,
+    });
+
+    const backupJson = exportRequestsJson([]);
+    expect(backupJson).not.toContain('super-secret-smtp-password');
+    expect(backupJson).not.toContain('mailAppPassword');
   });
 });

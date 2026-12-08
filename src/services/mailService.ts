@@ -3,9 +3,11 @@ import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import type {
   EmailContact,
   EmailDeliveryMode,
+  MailProvider,
   OrganizationMember,
   OrganizationSupplier,
   RequestEmailLog,
+  SmtpPort,
   YandexMailConfig,
 } from '../types/procurement';
 import { triggerPushForNotification } from './pushService';
@@ -14,6 +16,7 @@ import { getCurrentAccessToken, supabaseClient } from './supabaseClient';
 export const YANDEX_MAIL_ADDRESS_KEY = 'procurement_ymail_addr_v1';
 export const YANDEX_MAIL_PASSWORD_KEY = 'procurement_ymail_pass_v1';
 export const YANDEX_MAIL_FN_URL_KEY = 'procurement_ymail_fn_v1';
+export const YANDEX_MAIL_SMTP_META_KEY = 'procurement_mail_smtp_meta_v1';
 export const EMAIL_SIGNATURE_KEY = 'procurement_email_signature_v1';
 export const EMAIL_DRAFTS_KEY = 'procurement_email_drafts_v1';
 export const KNOWN_EMAILS_KEY = 'procurement_known_emails_v1';
@@ -38,8 +41,213 @@ function getStorage(): Storage | null {
   }
 }
 
+export interface MailProviderPreset {
+  id: MailProvider;
+  label: string;
+  host: string;
+  port: SmtpPort;
+  secure: boolean;
+  defaultBccSelf: boolean;
+  appPasswordUrl?: string;
+  guideSteps: string[];
+}
+
+export const MAIL_PROVIDER_ORDER: MailProvider[] = [
+  'yandex',
+  'mailru',
+  'gmail',
+  'rambler',
+  'custom',
+];
+
+export const MAIL_PROVIDER_PRESETS: Record<MailProvider, MailProviderPreset> = {
+  yandex: {
+    id: 'yandex',
+    label: 'Яндекс / Яндекс 360',
+    host: 'smtp.yandex.ru',
+    port: 465,
+    secure: true,
+    defaultBccSelf: false,
+    appPasswordUrl: 'https://id.yandex.ru/security/app-passwords',
+    guideSteps: [
+      'Откройте Яндекс ID → Безопасность → Пароли приложений.',
+      'Создайте пароль для приложения типа «Почта».',
+      'В настройках Яндекс.Почты включите доступ «С сервера imap.yandex.ru по протоколу IMAP».',
+    ],
+  },
+  mailru: {
+    id: 'mailru',
+    label: 'Mail.ru / VK WorkMail',
+    host: 'smtp.mail.ru',
+    port: 465,
+    secure: true,
+    defaultBccSelf: true,
+    appPasswordUrl: 'https://id.mail.ru/security',
+    guideSteps: [
+      'Откройте Безопасность Mail.ru (id.mail.ru/security) → Пароли для внешних приложений.',
+      'Нажмите «Добавить», введите название (например, «Трекер заявок») и скопируйте пароль.',
+      'Вставьте этот пароль ниже (обычный пароль от почты Mail.ru не примет).',
+    ],
+  },
+  gmail: {
+    id: 'gmail',
+    label: 'Gmail / Google Workspace',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    defaultBccSelf: false,
+    appPasswordUrl: 'https://myaccount.google.com/apppasswords',
+    guideSteps: [
+      'Включите двухфакторную аутентификацию в аккаунте Google (если ещё не включена).',
+      'Откройте страницу «Пароли приложений» (myaccount.google.com/apppasswords).',
+      'Создайте пароль для «Почты» (16 букв) и вставьте его ниже.',
+    ],
+  },
+  rambler: {
+    id: 'rambler',
+    label: 'Rambler',
+    host: 'smtp.rambler.ru',
+    port: 465,
+    secure: true,
+    defaultBccSelf: false,
+    appPasswordUrl: 'https://id.rambler.ru/account/app-passwords',
+    guideSteps: [
+      'Откройте Настройки безопасности Rambler ID → Почтовые программы (IMAP/SMTP).',
+      'Включите доступ почтовых программ по SMTP и создайте пароль приложения.',
+      'Вставьте созданный пароль ниже.',
+    ],
+  },
+  custom: {
+    id: 'custom',
+    label: 'Свой SMTP-сервер (корпоративная почта)',
+    host: '',
+    port: 465,
+    secure: true,
+    defaultBccSelf: true,
+    guideSteps: [
+      'Уточните у системного администратора адрес SMTP-сервера (например, mail.company.ru) и порт (465 SSL или 587 STARTTLS).',
+      'Если логин для входа на почту отличается от e-mail — укажите его в поле «Логин SMTP».',
+      'После сохранения нажмите «Проверить и отправить тест себе».',
+    ],
+  },
+};
+
+export function normalizeMailProvider(raw: unknown): MailProvider {
+  if (
+    raw === 'yandex' ||
+    raw === 'mailru' ||
+    raw === 'gmail' ||
+    raw === 'rambler' ||
+    raw === 'custom'
+  ) {
+    return raw;
+  }
+  return 'yandex';
+}
+
+export function normalizeSmtpPort(raw: unknown): SmtpPort {
+  const num = Number(raw);
+  if (num === 587) return 587;
+  if (num === 2525) return 2525;
+  return 465;
+}
+
+export function detectMailProviderByEmail(email: string): {
+  provider: MailProvider | null;
+  isCorporateDomain: boolean;
+} {
+  const clean = email.trim().toLowerCase();
+  const atIdx = clean.lastIndexOf('@');
+  if (atIdx < 1) return { provider: null, isCorporateDomain: false };
+  const domain = clean.slice(atIdx + 1).trim();
+  if (!domain || !domain.includes('.')) {
+    return { provider: null, isCorporateDomain: false };
+  }
+  if (
+    domain === 'yandex.ru' ||
+    domain === 'ya.ru' ||
+    domain === 'yandex.com' ||
+    domain === 'yandex.by' ||
+    domain === 'yandex.kz'
+  ) {
+    return { provider: 'yandex', isCorporateDomain: false };
+  }
+  if (
+    domain === 'mail.ru' ||
+    domain === 'bk.ru' ||
+    domain === 'list.ru' ||
+    domain === 'inbox.ru' ||
+    domain === 'internet.ru'
+  ) {
+    return { provider: 'mailru', isCorporateDomain: false };
+  }
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    return { provider: 'gmail', isCorporateDomain: false };
+  }
+  if (
+    domain === 'rambler.ru' ||
+    domain === 'lenta.ru' ||
+    domain === 'myrambler.ru' ||
+    domain === 'ro.ru' ||
+    domain === 'autorambler.ru'
+  ) {
+    return { provider: 'rambler', isCorporateDomain: false };
+  }
+  return { provider: null, isCorporateDomain: true };
+}
+
+export function resolveEffectiveSmtpSettings(config: YandexMailConfig): {
+  provider: MailProvider;
+  host: string;
+  port: SmtpPort;
+  secure: boolean;
+  login: string;
+  fromEmail: string;
+  fromName: string;
+  bccSelf: boolean;
+} {
+  const provider = normalizeMailProvider(config.provider);
+  const preset = MAIL_PROVIDER_PRESETS[provider];
+  const fromEmail = config.address.trim().toLowerCase();
+  const port: SmtpPort =
+    provider === 'custom' ? normalizeSmtpPort(config.smtpPort) : preset.port;
+  const host =
+    provider === 'custom'
+      ? (config.smtpHost ?? '').trim().toLowerCase()
+      : preset.host;
+  const secure = provider === 'custom' ? port === 465 : preset.secure;
+  const login =
+    provider === 'custom' && config.smtpLogin?.trim()
+      ? config.smtpLogin.trim()
+      : fromEmail;
+  const fromName = (config.senderName ?? '').trim();
+  const bccSelf =
+    typeof config.bccSelf === 'boolean' ? config.bccSelf : preset.defaultBccSelf;
+
+  return {
+    provider,
+    host,
+    port,
+    secure,
+    login,
+    fromEmail,
+    fromName,
+    bccSelf,
+  };
+}
+
 export function normalizeYandexAppPassword(raw: string): string {
   return raw.replace(/\s+/g, '');
+}
+
+interface StoredSmtpMeta {
+  provider?: MailProvider;
+  smtpHost?: string;
+  smtpPort?: SmtpPort;
+  smtpSecure?: boolean;
+  smtpLogin?: string;
+  senderName?: string;
+  bccSelf?: boolean;
 }
 
 export function getYandexMailConfig(): YandexMailConfig {
@@ -48,16 +256,42 @@ export function getYandexMailConfig(): YandexMailConfig {
     const storedUrl = (storage?.getItem(YANDEX_MAIL_FN_URL_KEY) ?? '')
       .trim()
       .replace(/\/$/, '');
+    let meta: StoredSmtpMeta = {};
+    const rawMeta = storage?.getItem(YANDEX_MAIL_SMTP_META_KEY);
+    if (rawMeta) {
+      const parsed = JSON.parse(rawMeta) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        meta = parsed as StoredSmtpMeta;
+      }
+    }
+    const provider = normalizeMailProvider(meta.provider);
+    const preset = MAIL_PROVIDER_PRESETS[provider];
+    const smtpPort = normalizeSmtpPort(meta.smtpPort ?? preset.port);
     return {
       address: (storage?.getItem(YANDEX_MAIL_ADDRESS_KEY) ?? '').trim().toLowerCase(),
       appPassword: normalizeYandexAppPassword(storage?.getItem(YANDEX_MAIL_PASSWORD_KEY) ?? ''),
       functionUrl: storedUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL,
+      provider,
+      smtpHost: (meta.smtpHost ?? preset.host).trim().toLowerCase(),
+      smtpPort,
+      smtpSecure: typeof meta.smtpSecure === 'boolean' ? meta.smtpSecure : smtpPort === 465,
+      smtpLogin: (meta.smtpLogin ?? '').trim(),
+      senderName: (meta.senderName ?? '').trim(),
+      bccSelf:
+        typeof meta.bccSelf === 'boolean' ? meta.bccSelf : preset.defaultBccSelf,
     };
   } catch {
     return {
       address: '',
       appPassword: '',
       functionUrl: DEFAULT_YANDEX_MAIL_FUNCTION_URL,
+      provider: 'yandex',
+      smtpHost: 'smtp.yandex.ru',
+      smtpPort: 465,
+      smtpSecure: true,
+      smtpLogin: '',
+      senderName: '',
+      bccSelf: false,
     };
   }
 }
@@ -81,6 +315,40 @@ export function saveYandexMailConfig(config: Partial<YandexMailConfig>): void {
       if (clean) storage.setItem(YANDEX_MAIL_FN_URL_KEY, clean);
       else storage.removeItem(YANDEX_MAIL_FN_URL_KEY);
     }
+    if (
+      config.provider !== undefined ||
+      config.smtpHost !== undefined ||
+      config.smtpPort !== undefined ||
+      config.smtpSecure !== undefined ||
+      config.smtpLogin !== undefined ||
+      config.senderName !== undefined ||
+      config.bccSelf !== undefined
+    ) {
+      const current = getYandexMailConfig();
+      const nextProvider = normalizeMailProvider(config.provider ?? current.provider);
+      const preset = MAIL_PROVIDER_PRESETS[nextProvider];
+      const nextPort = normalizeSmtpPort(config.smtpPort ?? current.smtpPort ?? preset.port);
+      const nextMeta: StoredSmtpMeta = {
+        provider: nextProvider,
+        smtpHost:
+          (config.smtpHost ?? current.smtpHost ?? preset.host).trim().toLowerCase() ||
+          preset.host,
+        smtpPort: nextPort,
+        smtpSecure:
+          typeof config.smtpSecure === 'boolean'
+            ? config.smtpSecure
+            : nextPort === 465,
+        smtpLogin: (config.smtpLogin ?? current.smtpLogin ?? '').trim(),
+        senderName: (config.senderName ?? current.senderName ?? '').trim(),
+        bccSelf:
+          typeof config.bccSelf === 'boolean'
+            ? config.bccSelf
+            : typeof current.bccSelf === 'boolean'
+              ? current.bccSelf
+              : preset.defaultBccSelf,
+      };
+      storage.setItem(YANDEX_MAIL_SMTP_META_KEY, JSON.stringify(nextMeta));
+    }
   } catch {
     // ignore
   }
@@ -93,6 +361,7 @@ export function clearLocalYandexMailConfig(): void {
     storage.removeItem(YANDEX_MAIL_ADDRESS_KEY);
     storage.removeItem(YANDEX_MAIL_PASSWORD_KEY);
     storage.removeItem(YANDEX_MAIL_FN_URL_KEY);
+    storage.removeItem(YANDEX_MAIL_SMTP_META_KEY);
   } catch {
     // ignore
   }
@@ -295,9 +564,11 @@ export function clearAllEmailDrafts(): void {
 }
 
 export function hasYandexMailAutoConfig(config: YandexMailConfig = getYandexMailConfig()): boolean {
+  const effective = resolveEffectiveSmtpSettings(config);
   return Boolean(
-    config.address.trim() &&
-      config.address.includes('@') &&
+    effective.fromEmail &&
+      effective.fromEmail.includes('@') &&
+      effective.host &&
       normalizeYandexAppPassword(config.appPassword) &&
       config.functionUrl.trim()
   );
@@ -337,17 +608,22 @@ export interface EmailAttachmentPayload {
 }
 
 export async function testYandexMailConnection(
-  config: YandexMailConfig = getYandexMailConfig()
+  config: YandexMailConfig = getYandexMailConfig(),
+  options: { sendTestEmail?: boolean } = {}
 ): Promise<string> {
   const normalizedPassword = normalizeYandexAppPassword(config.appPassword);
+  const effective = resolveEffectiveSmtpSettings(config);
   if (!config.functionUrl.trim()) {
-    throw new Error('Укажите URL функции Yandex Cloud (инструкция доступна по кнопке выше)');
+    throw new Error('Укажите URL функции Yandex Cloud');
   }
-  if (!config.address.trim() || !config.address.includes('@')) {
-    throw new Error('Укажите корректный адрес Яндекс.Почты');
+  if (!effective.fromEmail || !effective.fromEmail.includes('@')) {
+    throw new Error('Укажите корректный адрес электронной почты');
+  }
+  if (!effective.host) {
+    throw new Error('Укажите адрес SMTP-сервера (например, mail.company.ru)');
   }
   if (!normalizedPassword) {
-    throw new Error('Укажите пароль приложения Яндекс.Почты');
+    throw new Error('Укажите пароль приложения или SMTP-пароль');
   }
 
   const token = await getCurrentAccessToken();
@@ -358,8 +634,14 @@ export async function testYandexMailConnection(
       ...(token ? { 'X-Supabase-Auth': token } : {}),
     },
     body: JSON.stringify({
-      action: 'test',
-      fromEmail: config.address.trim().toLowerCase(),
+      action: options.sendTestEmail ? 'test_send' : 'test',
+      host: effective.host,
+      port: effective.port,
+      secure: effective.secure,
+      login: effective.login,
+      password: normalizedPassword,
+      fromEmail: effective.fromEmail,
+      fromName: effective.fromName,
       appPassword: normalizedPassword,
     }),
   });
@@ -375,7 +657,7 @@ export async function testYandexMailConnection(
       data.error || data.errorMessage || `Ошибка проверки почты (HTTP ${response.status})`
     );
   }
-  return data.message || 'Яндекс.Почта успешно подключена!';
+  return data.message || 'Подключение к почтовому серверу успешно!';
 }
 
 export async function sendYandexSmtpEmail(params: {
@@ -390,9 +672,12 @@ export async function sendYandexSmtpEmail(params: {
   const cfg = params.config ?? getYandexMailConfig();
   if (!hasYandexMailAutoConfig(cfg)) {
     throw new Error(
-      'Сначала настройте адрес @yandex.ru, пароль приложения и URL Yandex Cloud Function в Настройках → Почта'
+      'Сначала настройте почту для отправки в Настройках → Почта'
     );
   }
+
+  const effective = resolveEffectiveSmtpSettings(cfg);
+  const normalizedPassword = normalizeYandexAppPassword(cfg.appPassword);
 
   const attachments = params.attachments ?? [];
   const totalAttachmentBytes = attachments.reduce(
@@ -414,11 +699,18 @@ export async function sendYandexSmtpEmail(params: {
     },
     body: JSON.stringify({
       action: 'send',
-      fromEmail: cfg.address.trim().toLowerCase(),
-      appPassword: normalizeYandexAppPassword(cfg.appPassword),
-      senderName: params.senderName?.trim() || '',
+      host: effective.host,
+      port: effective.port,
+      secure: effective.secure,
+      login: effective.login,
+      password: normalizedPassword,
+      fromEmail: effective.fromEmail,
+      fromName: params.senderName?.trim() || effective.fromName || '',
+      senderName: params.senderName?.trim() || effective.fromName || '',
+      appPassword: normalizedPassword,
       to: params.to,
       cc: params.cc ?? [],
+      bcc: effective.bccSelf ? [effective.fromEmail] : [],
       subject: params.subject,
       text: params.text,
       attachments: params.attachments ?? [],

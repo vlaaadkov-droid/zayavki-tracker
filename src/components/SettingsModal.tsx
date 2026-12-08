@@ -38,9 +38,14 @@ import {
 } from '../services/aiEmailService';
 import {
   DEFAULT_YANDEX_MAIL_FUNCTION_URL,
+  detectMailProviderByEmail,
   getEmailSignature,
   getYandexMailConfig,
   hasYandexMailAutoConfig,
+  MAIL_PROVIDER_ORDER,
+  MAIL_PROVIDER_PRESETS,
+  normalizeMailProvider,
+  normalizeSmtpPort,
   normalizeYandexAppPassword,
   saveYandexMailConfig,
   testYandexMailConnection,
@@ -50,6 +55,8 @@ import type { UserCloudSettings } from '../services/userSettingsService';
 import type {
   ContactRolePreset,
   EmailContact,
+  MailProvider,
+  SmtpPort,
   StorageMode,
   WorkspacePreferences,
 } from '../types/procurement';
@@ -191,8 +198,15 @@ export function SettingsModal({
     message: string;
   } | null>(null);
 
+  const [mailProviderInput, setMailProviderInput] = useState<MailProvider>('yandex');
   const [mailAddressInput, setMailAddressInput] = useState('');
   const [mailPasswordInput, setMailPasswordInput] = useState('');
+  const [mailSmtpHostInput, setMailSmtpHostInput] = useState('smtp.yandex.ru');
+  const [mailSmtpPortInput, setMailSmtpPortInput] = useState<SmtpPort>(465);
+  const [mailSmtpLoginInput, setMailSmtpLoginInput] = useState('');
+  const [mailSenderNameInput, setMailSenderNameInput] = useState('');
+  const [mailBccSelfInput, setMailBccSelfInput] = useState(false);
+  const [mailCorporateHint, setMailCorporateHint] = useState(false);
   const [mailFnUrlInput, setMailFnUrlInput] = useState('');
   const [hasSavedMail, setHasSavedMail] = useState(false);
   const [showMailPass, setShowMailPass] = useState(false);
@@ -231,8 +245,29 @@ export function SettingsModal({
     setAliceTestResult(null);
 
     const savedMail = getYandexMailConfig();
-    setMailAddressInput(savedMail.address || userEmail || '');
+    const initialEmail = savedMail.address || userEmail || '';
+    const detected =
+      savedMail.address || !initialEmail
+        ? { provider: null, isCorporateDomain: false }
+        : detectMailProviderByEmail(initialEmail);
+    const initialProvider = normalizeMailProvider(
+      savedMail.address ? savedMail.provider : (detected.provider ?? savedMail.provider)
+    );
+    const preset = MAIL_PROVIDER_PRESETS[initialProvider];
+    const initialPort = normalizeSmtpPort(savedMail.smtpPort ?? preset.port);
+    setMailProviderInput(initialProvider);
+    setMailAddressInput(initialEmail);
     setMailPasswordInput(savedMail.appPassword);
+    setMailSmtpHostInput(
+      initialProvider === 'custom' ? (savedMail.smtpHost ?? '') : preset.host
+    );
+    setMailSmtpPortInput(initialPort);
+    setMailSmtpLoginInput(savedMail.smtpLogin ?? '');
+    setMailSenderNameInput(savedMail.senderName ?? '');
+    setMailBccSelfInput(
+      typeof savedMail.bccSelf === 'boolean' ? savedMail.bccSelf : preset.defaultBccSelf
+    );
+    setMailCorporateHint(Boolean(detected.isCorporateDomain && initialProvider !== 'custom'));
     setMailFnUrlInput(savedMail.functionUrl || DEFAULT_YANDEX_MAIL_FUNCTION_URL);
     setHasSavedMail(hasYandexMailAutoConfig(savedMail));
     setShowMailPass(false);
@@ -316,20 +351,68 @@ export function SettingsModal({
     }
   };
 
-  const handleSaveYandexMail = () => {
+  const buildDraftMailConfig = () => {
+    const preset = MAIL_PROVIDER_PRESETS[mailProviderInput];
     const address = mailAddressInput.trim().toLowerCase();
     const appPassword = normalizeYandexAppPassword(mailPasswordInput);
-    const functionUrl = (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, '');
-    saveYandexMailConfig({ address, appPassword, functionUrl });
-    setMailPasswordInput(appPassword);
-    setMailFnUrlInput(functionUrl);
-    const configured = hasYandexMailAutoConfig({ address, appPassword, functionUrl });
+    const functionUrl = (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(
+      /\/$/,
+      ''
+    );
+    const smtpHost =
+      mailProviderInput === 'custom'
+        ? mailSmtpHostInput.trim().toLowerCase()
+        : preset.host;
+    const smtpPort: SmtpPort =
+      mailProviderInput === 'custom' ? normalizeSmtpPort(mailSmtpPortInput) : preset.port;
+    const smtpSecure = mailProviderInput === 'custom' ? smtpPort === 465 : preset.secure;
+    return {
+      address,
+      appPassword,
+      functionUrl,
+      provider: mailProviderInput,
+      smtpHost,
+      smtpPort,
+      smtpSecure,
+      smtpLogin: mailSmtpLoginInput.trim(),
+      senderName: mailSenderNameInput.trim(),
+      bccSelf: mailBccSelfInput,
+    };
+  };
+
+  const handleSelectMailProvider = (nextProvider: MailProvider) => {
+    const preset = MAIL_PROVIDER_PRESETS[nextProvider];
+    setMailProviderInput(nextProvider);
+    if (nextProvider !== 'custom') {
+      setMailSmtpHostInput(preset.host);
+      setMailSmtpPortInput(preset.port);
+    }
+    setMailBccSelfInput(preset.defaultBccSelf);
+    setMailCorporateHint(false);
+    if (mailTestResult) setMailTestResult(null);
+  };
+
+  const handleSaveYandexMail = () => {
+    const cfg = buildDraftMailConfig();
+    saveYandexMailConfig(cfg);
+    setMailPasswordInput(cfg.appPassword);
+    setMailFnUrlInput(cfg.functionUrl);
+    const configured = hasYandexMailAutoConfig(cfg);
     setHasSavedMail(configured);
     setMailTestResult(null);
     onCloudSettingsChange?.({
-      yandexMailAddress: address,
-      yandexMailAppPassword: appPassword,
-      yandexMailFunctionUrl: functionUrl,
+      yandexMailAddress: cfg.address,
+      yandexMailAppPassword: cfg.appPassword,
+      yandexMailFunctionUrl: cfg.functionUrl,
+      mailProvider: cfg.provider,
+      mailEmail: cfg.address,
+      mailSmtpHost: cfg.smtpHost,
+      mailSmtpPort: cfg.smtpPort,
+      mailSmtpSecure: cfg.smtpSecure,
+      mailSmtpLogin: cfg.smtpLogin,
+      mailAppPassword: cfg.appPassword,
+      mailSenderName: cfg.senderName,
+      mailBccSelf: cfg.bccSelf,
     });
     const currentSavedSig = (emailSignature ?? getEmailSignature()).trim();
     const draftSig = signatureInput.replace(/\r\n/g, '\n').trim();
@@ -339,24 +422,43 @@ export function SettingsModal({
     if (configured) {
       onNotify?.(
         userEmail
-          ? 'Настройки Яндекс.Почты сохранены и синхронизированы с аккаунтом'
-          : 'Настройки Яндекс.Почты сохранены в этом браузере',
+          ? 'Настройки почты сохранены и синхронизированы с аккаунтом'
+          : 'Настройки почты сохранены в этом браузере',
         'success'
       );
-    } else if (address || appPassword) {
+    } else if (cfg.address || cfg.appPassword) {
       onNotify?.(
-        'Для автоотправки укажите адрес @yandex.ru и пароль приложения',
+        cfg.provider === 'custom' && !cfg.smtpHost
+          ? 'Укажите адрес SMTP-сервера, e-mail и пароль'
+          : 'Для автоотправки укажите адрес почты и пароль приложения',
         'info'
       );
     } else {
-      onNotify?.('Настройки Яндекс.Почты очищены', 'info');
+      onNotify?.('Настройки почты очищены', 'info');
     }
   };
 
   const handleRemoveYandexMail = () => {
-    saveYandexMailConfig({ address: '', appPassword: '', functionUrl: '' });
+    saveYandexMailConfig({
+      address: '',
+      appPassword: '',
+      functionUrl: '',
+      provider: 'yandex',
+      smtpHost: 'smtp.yandex.ru',
+      smtpPort: 465,
+      smtpSecure: true,
+      smtpLogin: '',
+      senderName: '',
+      bccSelf: false,
+    });
+    setMailProviderInput('yandex');
     setMailAddressInput(userEmail || '');
     setMailPasswordInput('');
+    setMailSmtpHostInput('smtp.yandex.ru');
+    setMailSmtpPortInput(465);
+    setMailSmtpLoginInput('');
+    setMailSenderNameInput('');
+    setMailBccSelfInput(false);
     setMailFnUrlInput(DEFAULT_YANDEX_MAIL_FUNCTION_URL);
     setHasSavedMail(false);
     setMailTestResult(null);
@@ -364,24 +466,31 @@ export function SettingsModal({
       yandexMailAddress: '',
       yandexMailAppPassword: '',
       yandexMailFunctionUrl: '',
+      mailProvider: 'yandex',
+      mailEmail: '',
+      mailSmtpHost: 'smtp.yandex.ru',
+      mailSmtpPort: 465,
+      mailSmtpSecure: true,
+      mailSmtpLogin: '',
+      mailAppPassword: '',
+      mailSenderName: '',
+      mailBccSelf: false,
     });
-    onNotify?.('Настройки Яндекс.Почты удалены', 'info');
+    onNotify?.('Настройки почты удалены', 'info');
   };
 
   const handleTestYandexMail = async () => {
     setIsTestingMail(true);
     setMailTestResult(null);
     try {
-      const msg = await testYandexMailConnection({
-        address: mailAddressInput.trim().toLowerCase(),
-        appPassword: normalizeYandexAppPassword(mailPasswordInput),
-        functionUrl: (mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL).replace(/\/$/, ''),
+      const msg = await testYandexMailConnection(buildDraftMailConfig(), {
+        sendTestEmail: true,
       });
       setMailTestResult({ ok: true, message: msg });
     } catch (err) {
       setMailTestResult({
         ok: false,
-        message: err instanceof Error ? err.message : 'Не удалось подключиться к Яндекс.Почте',
+        message: err instanceof Error ? err.message : 'Не удалось подключиться к почтовому серверу',
       });
     } finally {
       setIsTestingMail(false);
@@ -690,7 +799,7 @@ export function SettingsModal({
               <div className="ios-card rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Яндекс.Почта (отправка заявок и Excel)
+                    Почта (отправка заявок и вложений)
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -704,39 +813,161 @@ export function SettingsModal({
                 </div>
 
                 <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
-                  Укажите свой рабочий ящик (<strong className="text-[#0F172A] dark:text-[#F5F5F7]">@yandex.ru</strong> или корпоративный на Яндексе) и{' '}
-                  <strong className="text-[#0F172A] dark:text-[#F5F5F7]">пароль приложения</strong>, чтобы отправлять письма с прикреплённым Excel и PDF-счетами прямо с сайта. Данные защищены и доступны только вашему аккаунту.
+                  Подключите рабочую почту (<strong className="text-[#0F172A] dark:text-[#F5F5F7]">Яндекс, Mail.ru, Gmail, Rambler</strong> или свой корпоративный SMTP-сервер), чтобы отправлять письма с вложениями прямо с сайта.
                 </p>
-
-                <button
-                  type="button"
-                  onClick={() => setGuideMode('yandex_mail')}
-                  className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-xs font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
-                </button>
 
                 <div className="space-y-2.5">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                      Адрес Яндекс.Почты
+                      Почтовый провайдер
+                    </label>
+                    <CustomSelect<MailProvider>
+                      value={mailProviderInput}
+                      onChange={handleSelectMailProvider}
+                      variant="field"
+                      ariaLabel="Почтовый провайдер"
+                      options={MAIL_PROVIDER_ORDER.map((id) => ({
+                        value: id,
+                        label: MAIL_PROVIDER_PRESETS[id].label,
+                      }))}
+                    />
+                    {mailProviderInput !== 'custom' && (
+                      <div className="mt-1 font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        {MAIL_PROVIDER_PRESETS[mailProviderInput].host} · порт{' '}
+                        {MAIL_PROVIDER_PRESETS[mailProviderInput].port}{' '}
+                        {MAIL_PROVIDER_PRESETS[mailProviderInput].secure ? 'SSL' : 'STARTTLS'}
+                      </div>
+                    )}
+                  </div>
+
+                  {mailProviderInput === 'yandex' ? (
+                    <button
+                      type="button"
+                      onClick={() => setGuideMode('yandex_mail')}
+                      className="ios-pill-btn inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2 text-left text-xs font-semibold leading-snug text-[#0062CC] hover:bg-[#0062CC]/15 sm:rounded-full sm:py-1.5 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      <span>Пошаговая инструкция: как подключить Яндекс.Почту с первого раза</span>
+                    </button>
+                  ) : (
+                    <div className="rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.03]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                          Шпаргалка: {MAIL_PROVIDER_PRESETS[mailProviderInput].label}
+                        </span>
+                        {MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl && (
+                          <a
+                            href={MAIL_PROVIDER_PRESETS[mailProviderInput].appPasswordUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                          >
+                            <span>Создать пароль приложения</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[#475569] dark:text-[#CBD5E1]">
+                        {MAIL_PROVIDER_PRESETS[mailProviderInput].guideSteps.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                      Адрес электронной почты (От кого)
                     </label>
                     <input
                       type="email"
                       value={mailAddressInput}
                       onChange={(e) => {
-                        setMailAddressInput(e.target.value);
+                        const nextEmail = e.target.value;
+                        setMailAddressInput(nextEmail);
+                        const detected = detectMailProviderByEmail(nextEmail);
+                        if (detected.provider && detected.provider !== mailProviderInput) {
+                          const p = MAIL_PROVIDER_PRESETS[detected.provider];
+                          setMailProviderInput(detected.provider);
+                          setMailSmtpHostInput(p.host);
+                          setMailSmtpPortInput(p.port);
+                          setMailBccSelfInput(p.defaultBccSelf);
+                        }
+                        setMailCorporateHint(
+                          Boolean(detected.isCorporateDomain && mailProviderInput !== 'custom')
+                        );
                         if (mailTestResult) setMailTestResult(null);
                       }}
-                      placeholder="name@yandex.ru"
+                      placeholder="name@company.ru"
                       className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
                     />
+                    {mailCorporateHint && (
+                      <p className="mt-1 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                        Корпоративный домен: если почта размещена на Яндекс 360 или VK WorkMail — выберите нужный пресет выше, иначе выберите «Свой SMTP-сервер».
+                      </p>
+                    )}
                   </div>
+
+                  {mailProviderInput === 'custom' && (
+                    <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 sm:grid-cols-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                          Адрес SMTP-сервера
+                        </label>
+                        <input
+                          type="text"
+                          value={mailSmtpHostInput}
+                          onChange={(e) => {
+                            setMailSmtpHostInput(e.target.value);
+                            if (mailTestResult) setMailTestResult(null);
+                          }}
+                          placeholder="mail.company.ru"
+                          spellCheck={false}
+                          className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                          Порт
+                        </label>
+                        <CustomSelect<string>
+                          value={String(mailSmtpPortInput)}
+                          onChange={(v) => {
+                            const nextPort = normalizeSmtpPort(v);
+                            setMailSmtpPortInput(nextPort);
+                            if (mailTestResult) setMailTestResult(null);
+                          }}
+                          variant="field"
+                          ariaLabel="SMTP-порт"
+                          options={[
+                            { value: '465', label: '465 (SSL)' },
+                            { value: '587', label: '587 (STARTTLS)' },
+                            { value: '2525', label: '2525 (STARTTLS)' },
+                          ]}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                          Логин SMTP (опционально, если отличается от e-mail)
+                        </label>
+                        <input
+                          type="text"
+                          value={mailSmtpLoginInput}
+                          onChange={(e) => {
+                            setMailSmtpLoginInput(e.target.value);
+                            if (mailTestResult) setMailTestResult(null);
+                          }}
+                          placeholder="Оставьте пустым, если совпадает с e-mail"
+                          spellCheck={false}
+                          className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                      Пароль приложения Яндекс.Почты (16 символов)
+                      Пароль приложения {mailProviderInput === 'custom' ? 'или SMTP-пароль' : ''}
                     </label>
                     <div className="relative">
                       <input
@@ -761,6 +992,30 @@ export function SettingsModal({
                         {showMailPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       </button>
                     </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:items-end">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                        Имя отправителя (опционально)
+                      </label>
+                      <input
+                        type="text"
+                        value={mailSenderNameInput}
+                        onChange={(e) => setMailSenderNameInput(e.target.value)}
+                        placeholder="Отдел закупок"
+                        className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      />
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
+                      <input
+                        type="checkbox"
+                        checked={mailBccSelfInput}
+                        onChange={(e) => setMailBccSelfInput(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#007AFF]"
+                      />
+                      <span>Скрытая копия (BCC) себе</span>
+                    </label>
                   </div>
 
                   <div className="pt-0.5">
@@ -829,13 +1084,14 @@ export function SettingsModal({
                       isTestingMail ||
                       !mailAddressInput.trim() ||
                       !mailPasswordInput.trim() ||
+                      (mailProviderInput === 'custom' && !mailSmtpHostInput.trim()) ||
                       !(mailFnUrlInput.trim() || DEFAULT_YANDEX_MAIL_FUNCTION_URL)
                     }
                     onClick={() => void handleTestYandexMail()}
                     className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                   >
                     {isTestingMail && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>{isTestingMail ? 'Проверяем...' : 'Проверить подключение'}</span>
+                    <span>{isTestingMail ? 'Отправляем тест...' : 'Проверить и отправить тест себе'}</span>
                   </button>
 
                   {hasSavedMail && (

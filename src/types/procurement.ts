@@ -300,10 +300,20 @@ export interface RequestEmailLog {
   createdAt: string;
 }
 
+export type MailProvider = 'yandex' | 'mailru' | 'gmail' | 'rambler' | 'custom';
+export type SmtpPort = 465 | 587 | 2525;
+
 export interface YandexMailConfig {
   address: string;
   appPassword: string;
   functionUrl: string;
+  provider?: MailProvider;
+  smtpHost?: string;
+  smtpPort?: SmtpPort;
+  smtpSecure?: boolean;
+  smtpLogin?: string;
+  senderName?: string;
+  bccSelf?: boolean;
 }
 
 export interface WorkspacePreferences {

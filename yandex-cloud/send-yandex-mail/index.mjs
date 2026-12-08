@@ -1,3 +1,5 @@
+import dns from 'node:dns';
+import net from 'node:net';
 import nodemailer from 'nodemailer';
 
 const DEFAULT_ALLOWED_ORIGINS = new Set([
@@ -12,6 +14,7 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
 
 // Ограничение JSON-тела Yandex Cloud Functions — 3.5 MB; с учётом Base64 (+33%) потолок вложений ~2,5 МБ
 const MAX_TOTAL_ATTACHMENT_BYTES = 2_500_000;
+export const ALLOWED_SMTP_PORTS = new Set([465, 587, 2525]);
 
 function isAllowedOrigin(origin) {
   if (!origin) {
@@ -55,12 +58,152 @@ function buildCorsHeaders(origin, allowed) {
   return headers;
 }
 
-function formatSmtpError(err, prefix) {
-  const raw = err instanceof Error ? err.message : '';
-  const isAuthError =
-    /\b535\b|5\.7\.8|invalid user or password|authentication failed|auth/i.test(raw);
-  if (isAuthError) {
-    return `${prefix}: Яндекс отклонил логин или пароль (${raw}). Проверьте: 1) указан именно 16-значный пароль приложения (тип «Почта»), а не основной пароль; 2) в настройках Яндекс.Почты включён доступ «С сервера imap.yandex.ru по протоколу IMAP».`;
+function isBlockedIpv4(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = parts;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a >= 224) return true; // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved/broadcast
+  return false;
+}
+
+export function isBlockedIp(rawIp) {
+  const ip = String(rawIp || '').trim().toLowerCase();
+  const zoneIdx = ip.indexOf('%');
+  const cleanIp = zoneIdx >= 0 ? ip.slice(0, zoneIdx) : ip;
+
+  const ipType = net.isIP(cleanIp);
+  if (ipType === 4) {
+    return isBlockedIpv4(cleanIp);
+  }
+  if (ipType !== 6) {
+    return true;
+  }
+
+  // IPv4-mapped IPv6 (::ffff:127.0.0.1 или ::ffff:7f00:0001)
+  if (cleanIp.startsWith('::ffff:')) {
+    const tail = cleanIp.slice('::ffff:'.length);
+    if (net.isIPv4(tail)) {
+      return isBlockedIpv4(tail);
+    }
+    const hexMatch = tail.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (hexMatch) {
+      const hi = parseInt(hexMatch[1], 16);
+      const lo = parseInt(hexMatch[2], 16);
+      const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isBlockedIpv4(v4);
+    }
+  }
+
+  if (cleanIp === '::' || cleanIp === '::1') return true;
+  if (/^0{0,4}(:0{0,4})*:0{0,3}[01]$/.test(cleanIp)) return true;
+
+  const firstHextet = cleanIp.split(':')[0] || '';
+  if (firstHextet) {
+    const val = parseInt(firstHextet, 16);
+    if (!Number.isNaN(val)) {
+      if ((val & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+      if ((val & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+      if ((val & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    }
+  }
+
+  return false;
+}
+
+export function validateSmtpHost(rawHost) {
+  const host = String(rawHost || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '');
+  if (!host) {
+    return { ok: false, error: 'Укажите адрес SMTP-сервера' };
+  }
+  if (host.length > 253 || /[\s/\\@:?#[\]]/.test(host)) {
+    return { ok: false, error: 'Некорректный формат адреса SMTP-сервера' };
+  }
+  if (net.isIP(host) !== 0) {
+    return {
+      ok: false,
+      error: 'Укажите доменное имя SMTP-сервера (например, smtp.mail.ru), а не IP-адрес',
+    };
+  }
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return { ok: false, error: 'Внутренние и локальные адреса SMTP-сервера запрещены' };
+  }
+  if (!host.includes('.')) {
+    return { ok: false, error: 'Укажите полное доменное имя SMTP-сервера (например, mail.company.ru)' };
+  }
+  return { ok: true, host };
+}
+
+export async function validateAndResolveSmtpHost(rawHost, lookupFn = dns.promises.lookup) {
+  const syntax = validateSmtpHost(rawHost);
+  if (!syntax.ok) return syntax;
+
+  let records;
+  try {
+    records = await lookupFn(syntax.host, { all: true, verbatim: true });
+  } catch {
+    return {
+      ok: false,
+      error: `Не удалось найти почтовый сервер «${syntax.host}» — проверьте адрес SMTP-сервера`,
+    };
+  }
+
+  if (!Array.isArray(records) || records.length === 0) {
+    return {
+      ok: false,
+      error: `Не удалось найти почтовый сервер «${syntax.host}» — проверьте адрес SMTP-сервера`,
+    };
+  }
+
+  for (const rec of records) {
+    if (isBlockedIp(rec?.address)) {
+      return {
+        ok: false,
+        error: 'Подключение к внутренним или служебным сетевым адресам запрещено',
+      };
+    }
+  }
+
+  return { ok: true, host: syntax.host };
+}
+
+export function formatSmtpError(err, prefix = 'Ошибка почтового сервера') {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === 'object' && 'message' in err
+        ? String(err.message || '')
+        : String(err || '');
+  const code = err && typeof err === 'object' && 'code' in err ? String(err.code || '') : '';
+  const combined = `${code} ${raw}`;
+
+  if (/\b535\b|5\.7\.8|EAUTH|invalid user or password|authentication failed/i.test(combined)) {
+    return `${prefix}: сервер отклонил логин или пароль. Проверьте, что указан пароль приложения (а не обычный пароль от почты) и в настройках ящика включён доступ по SMTP/IMAP.`;
+  }
+  if (/ENOTFOUND|EAI_AGAIN/i.test(combined)) {
+    return `${prefix}: не удалось найти указанный SMTP-сервер. Проверьте адрес сервера.`;
+  }
+  if (/ETIMEDOUT|ECONNREFUSED|ESOCKET|EHOSTUNREACH|timeout/i.test(combined)) {
+    return `${prefix}: сервер не отвечает или отклонил подключение. Попробуйте сменить порт (465 SSL или 587 STARTTLS).`;
+  }
+  if (/\b553\b|\b550\b|5\.7\.1|sender|recipient/i.test(combined)) {
+    return `${prefix}: почтовый сервер отклонил адрес отправителя или получателя. Проверьте совпадение логина и адреса «От кого».`;
   }
   return raw ? `${prefix}: ${raw}` : prefix;
 }
@@ -148,41 +291,76 @@ export async function handler(event) {
 
   const action = String(payload?.action || 'send').trim();
   const fromEmail = String(payload?.fromEmail || '').trim().toLowerCase();
-  const appPassword = String(payload?.appPassword || '').trim();
+  const smtpLogin = String(payload?.login || fromEmail).trim();
+  const smtpPassword = String(payload?.password || payload?.appPassword || '').trim();
+  const rawHost = String(payload?.host || 'smtp.yandex.ru').trim().toLowerCase();
+  const port = Number(payload?.port ?? 465);
 
   if (!fromEmail || !fromEmail.includes('@')) {
-    return respond(400, { error: 'Укажите корректный адрес Яндекс.Почты' }, corsHeaders);
+    return respond(400, { error: 'Укажите корректный адрес электронной почты' }, corsHeaders);
   }
-  if (!appPassword) {
-    return respond(400, { error: 'Укажите пароль приложения Яндекс.Почты' }, corsHeaders);
+  if (!smtpPassword) {
+    return respond(400, { error: 'Укажите пароль приложения или SMTP-пароль' }, corsHeaders);
+  }
+  if (!ALLOWED_SMTP_PORTS.has(port)) {
+    return respond(400, { error: 'Разрешены только порты 465, 587 и 2525' }, corsHeaders);
   }
 
+  const hostCheck = await validateAndResolveSmtpHost(rawHost);
+  if (!hostCheck.ok) {
+    return respond(400, { error: hostCheck.error }, corsHeaders);
+  }
+
+  const isSsl = port === 465;
   const transporter = nodemailer.createTransport({
-    host: 'smtp.yandex.ru',
-    port: 465,
-    secure: true,
-    auth: {
-      user: fromEmail,
-      pass: appPassword,
+    host: hostCheck.host,
+    port,
+    secure: isSsl,
+    ...(isSsl ? {} : { requireTLS: true }),
+    tls: {
+      rejectUnauthorized: true,
     },
-    connectionTimeout: 12_000,
+    auth: {
+      user: smtpLogin,
+      pass: smtpPassword,
+    },
+    connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
   });
 
-  if (action === 'test') {
+  const senderName = String(payload?.fromName || payload?.senderName || '').trim();
+  const fromHeader = senderName ? `"${senderName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail;
+
+  if (action === 'test' || action === 'test_send') {
     try {
       await transporter.verify();
+      if (action === 'test_send') {
+        await transporter.sendMail({
+          from: fromHeader,
+          to: fromEmail,
+          subject: 'Тестовое письмо — Трекер заявок на закупку',
+          text: `Подключение к почтовому серверу ${hostCheck.host}:${port} (${isSsl ? 'SSL' : 'STARTTLS'}) работает корректно.\nОтправка заявок и вложений готова к работе.`,
+        });
+        return respond(
+          200,
+          {
+            ok: true,
+            message: `Подключение успешно, тестовое письмо отправлено на ${fromEmail}!`,
+          },
+          corsHeaders
+        );
+      }
       return respond(
         200,
-        { ok: true, message: 'Подключение к Яндекс.Почте (smtp.yandex.ru:465) успешно!' },
+        { ok: true, message: `Подключение к ${hostCheck.host}:${port} успешно!` },
         corsHeaders
       );
     } catch (err) {
       return respond(
         400,
         {
-          error: formatSmtpError(err, 'Не удалось подключиться к Яндекс.Почте'),
+          error: formatSmtpError(err, 'Не удалось подключиться к почтовому серверу'),
         },
         corsHeaders
       );
@@ -195,9 +373,11 @@ export async function handler(event) {
   const ccList = Array.isArray(payload?.cc)
     ? payload.cc.map((v) => String(v).trim()).filter(Boolean)
     : [];
+  const bccList = Array.isArray(payload?.bcc)
+    ? payload.bcc.map((v) => String(v).trim()).filter(Boolean)
+    : [];
   const subject = String(payload?.subject || '').trim();
   const text = String(payload?.text || '');
-  const senderName = String(payload?.senderName || '').trim();
   const rawAttachments = Array.isArray(payload?.attachments) ? payload.attachments : [];
 
   if (toList.length === 0) {
@@ -230,11 +410,11 @@ export async function handler(event) {
   }
 
   try {
-    const fromHeader = senderName ? `"${senderName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail;
     const info = await transporter.sendMail({
       from: fromHeader,
       to: toList.join(', '),
       ...(ccList.length > 0 ? { cc: ccList.join(', ') } : {}),
+      ...(bccList.length > 0 ? { bcc: bccList.join(', ') } : {}),
       subject,
       text,
       attachments,
@@ -252,7 +432,7 @@ export async function handler(event) {
     return respond(
       500,
       {
-        error: formatSmtpError(err, 'Не удалось отправить письмо через Яндекс.Почту'),
+        error: formatSmtpError(err, 'Не удалось отправить письмо'),
       },
       corsHeaders
     );

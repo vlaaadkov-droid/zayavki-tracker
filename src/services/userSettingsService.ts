@@ -1,6 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Theme } from '../hooks/useTheme';
-import type { EmailContact, WorkspacePreferences } from '../types/procurement';
+import type {
+  EmailContact,
+  MailProvider,
+  SmtpPort,
+  WorkspacePreferences,
+} from '../types/procurement';
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
   clearWorkspacePreferences,
@@ -22,6 +27,9 @@ import {
   clearLocalKnownEmails,
   clearLocalYandexMailConfig,
   getYandexMailConfig,
+  MAIL_PROVIDER_PRESETS,
+  normalizeMailProvider,
+  normalizeSmtpPort,
   saveYandexMailConfig,
 } from './mailService';
 import { clearAllOfflineCaches } from './offlineCache';
@@ -95,6 +103,15 @@ export interface UserCloudSettings extends WorkspacePreferences {
   yandexMailAddress: string;
   yandexMailAppPassword: string;
   yandexMailFunctionUrl: string;
+  mailProvider?: MailProvider;
+  mailEmail?: string;
+  mailSmtpHost?: string;
+  mailSmtpPort?: SmtpPort;
+  mailSmtpSecure?: boolean;
+  mailSmtpLogin?: string;
+  mailAppPassword?: string;
+  mailSenderName?: string;
+  mailBccSelf?: boolean;
 }
 
 interface DbUserSettingsRow {
@@ -108,6 +125,15 @@ interface DbUserSettingsRow {
   yandex_mail_address?: string;
   yandex_mail_app_password?: string;
   yandex_mail_function_url?: string;
+  mail_provider?: string;
+  mail_email?: string;
+  mail_smtp_host?: string;
+  mail_smtp_port?: number;
+  mail_smtp_secure?: boolean;
+  mail_smtp_login?: string;
+  mail_app_password?: string;
+  mail_sender_name?: string;
+  mail_bcc_self?: boolean;
   supply_name?: string;
   supply_greeting?: string;
   director_name?: string;
@@ -153,14 +179,33 @@ function fromDbRow(row: DbUserSettingsRow): UserCloudSettings {
     telegramDigestEnabled: Boolean(row.telegram_digest_enabled),
   });
 
+  const mailProvider = normalizeMailProvider(row.mail_provider);
+  const preset = MAIL_PROVIDER_PRESETS[mailProvider];
+  const mailEmail = (row.mail_email || row.yandex_mail_address || '').trim().toLowerCase();
+  const mailAppPassword = row.mail_app_password || row.yandex_mail_app_password || '';
+  const mailSmtpPort = normalizeSmtpPort(row.mail_smtp_port ?? preset.port);
+  const mailSmtpHost = (row.mail_smtp_host || preset.host).trim().toLowerCase();
+  const mailSmtpSecure =
+    typeof row.mail_smtp_secure === 'boolean' ? row.mail_smtp_secure : mailSmtpPort === 465;
+
   return {
     theme: row.theme === 'light' ? 'light' : 'dark',
     aiProvider: 'alice',
     aliceFolderId: row.alice_folder_id ?? '',
     aliceApiKey: row.alice_api_key ?? '',
-    yandexMailAddress: row.yandex_mail_address ?? '',
-    yandexMailAppPassword: row.yandex_mail_app_password ?? '',
+    yandexMailAddress: mailEmail,
+    yandexMailAppPassword: mailAppPassword,
     yandexMailFunctionUrl: row.yandex_mail_function_url ?? '',
+    mailProvider,
+    mailEmail,
+    mailSmtpHost,
+    mailSmtpPort,
+    mailSmtpSecure,
+    mailSmtpLogin: (row.mail_smtp_login ?? '').trim(),
+    mailAppPassword,
+    mailSenderName: (row.mail_sender_name ?? '').trim(),
+    mailBccSelf:
+      typeof row.mail_bcc_self === 'boolean' ? row.mail_bcc_self : preset.defaultBccSelf,
     ...prefs,
   };
 }
@@ -178,9 +223,16 @@ export function applyCloudSettingsLocally(
     apiKey: settings.aliceApiKey,
   });
   saveYandexMailConfig({
-    address: settings.yandexMailAddress,
-    appPassword: settings.yandexMailAppPassword,
+    address: settings.mailEmail ?? settings.yandexMailAddress,
+    appPassword: settings.mailAppPassword ?? settings.yandexMailAppPassword,
     functionUrl: settings.yandexMailFunctionUrl,
+    provider: settings.mailProvider ?? 'yandex',
+    smtpHost: settings.mailSmtpHost,
+    smtpPort: settings.mailSmtpPort,
+    smtpSecure: settings.mailSmtpSecure,
+    smtpLogin: settings.mailSmtpLogin,
+    senderName: settings.mailSenderName,
+    bccSelf: settings.mailBccSelf,
   });
   saveWorkspacePreferences(settings);
   if (userId) {
@@ -200,6 +252,15 @@ export function collectLocalSettings(localTheme: Theme): UserCloudSettings {
     yandexMailAddress: mail.address,
     yandexMailAppPassword: mail.appPassword,
     yandexMailFunctionUrl: mail.functionUrl,
+    mailProvider: mail.provider ?? 'yandex',
+    mailEmail: mail.address,
+    mailSmtpHost: mail.smtpHost ?? 'smtp.yandex.ru',
+    mailSmtpPort: mail.smtpPort ?? 465,
+    mailSmtpSecure: mail.smtpSecure ?? true,
+    mailSmtpLogin: mail.smtpLogin ?? '',
+    mailAppPassword: mail.appPassword,
+    mailSenderName: mail.senderName ?? '',
+    mailBccSelf: mail.bccSelf ?? false,
     ...prefs,
   };
 }
@@ -230,9 +291,57 @@ export async function saveUserSettings(
   // Берём текущую тему пользователя из localStorage, а не жёсткий 'dark'
   const fallbackTheme: Theme = partial.theme ?? readSavedLocalTheme('dark');
   const currentLocal = collectLocalSettings(fallbackTheme);
-  const merged = {
+  const mergedAddress = (
+    partial.mailEmail ??
+    partial.yandexMailAddress ??
+    currentLocal.mailEmail ??
+    currentLocal.yandexMailAddress ??
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  const mergedPassword =
+    partial.mailAppPassword ??
+    partial.yandexMailAppPassword ??
+    currentLocal.mailAppPassword ??
+    currentLocal.yandexMailAppPassword ??
+    '';
+  const mergedProvider = normalizeMailProvider(
+    partial.mailProvider ?? currentLocal.mailProvider
+  );
+  const preset = MAIL_PROVIDER_PRESETS[mergedProvider];
+  const mergedPort = normalizeSmtpPort(
+    partial.mailSmtpPort ?? currentLocal.mailSmtpPort ?? preset.port
+  );
+  const mergedHost = (
+    partial.mailSmtpHost ??
+    currentLocal.mailSmtpHost ??
+    preset.host
+  )
+    .trim()
+    .toLowerCase();
+  const mergedSecure =
+    typeof partial.mailSmtpSecure === 'boolean'
+      ? partial.mailSmtpSecure
+      : mergedPort === 465;
+
+  const merged: UserCloudSettings = {
     ...currentLocal,
     ...partial,
+    yandexMailAddress: mergedAddress,
+    yandexMailAppPassword: mergedPassword,
+    mailProvider: mergedProvider,
+    mailEmail: mergedAddress,
+    mailSmtpHost: mergedHost,
+    mailSmtpPort: mergedPort,
+    mailSmtpSecure: mergedSecure,
+    mailSmtpLogin: (partial.mailSmtpLogin ?? currentLocal.mailSmtpLogin ?? '').trim(),
+    mailAppPassword: mergedPassword,
+    mailSenderName: (partial.mailSenderName ?? currentLocal.mailSenderName ?? '').trim(),
+    mailBccSelf:
+      typeof partial.mailBccSelf === 'boolean'
+        ? partial.mailBccSelf
+        : (currentLocal.mailBccSelf ?? preset.defaultBccSelf),
     ...normalizeWorkspacePreferences({ ...currentLocal, ...partial }),
   };
 
@@ -252,6 +361,15 @@ export async function saveUserSettings(
       yandex_mail_address: merged.yandexMailAddress,
       yandex_mail_app_password: merged.yandexMailAppPassword,
       yandex_mail_function_url: merged.yandexMailFunctionUrl,
+      mail_provider: merged.mailProvider,
+      mail_email: merged.mailEmail,
+      mail_smtp_host: merged.mailSmtpHost,
+      mail_smtp_port: merged.mailSmtpPort,
+      mail_smtp_secure: merged.mailSmtpSecure,
+      mail_smtp_login: merged.mailSmtpLogin,
+      mail_app_password: merged.mailAppPassword,
+      mail_sender_name: merged.mailSenderName,
+      mail_bcc_self: merged.mailBccSelf,
       supply_name: merged.supplyName,
       supply_greeting: merged.supplyGreeting,
       director_name: merged.directorName,
@@ -306,6 +424,15 @@ export async function syncSettingsOnLogin(
       yandexMailAddress: '',
       yandexMailAppPassword: '',
       yandexMailFunctionUrl: '',
+      mailProvider: 'yandex',
+      mailEmail: '',
+      mailSmtpHost: 'smtp.yandex.ru',
+      mailSmtpPort: 465,
+      mailSmtpSecure: true,
+      mailSmtpLogin: '',
+      mailAppPassword: '',
+      mailSenderName: '',
+      mailBccSelf: false,
       ...DEFAULT_WORKSPACE_PREFERENCES,
     };
     await saveUserSettings(userId, cleanInitial, client);
