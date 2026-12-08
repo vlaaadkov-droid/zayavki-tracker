@@ -1251,6 +1251,7 @@ export function App() {
             </div>
           )}
 
+          <div key={activeView} className="ios-tab-enter space-y-5">
           {activeView === 'requests' ? (
             <>
               {organization && (
@@ -1575,6 +1576,7 @@ export function App() {
               onCopyText={(text, label) => void handleCopyText(text, label)}
             />
           )}
+          </div>
         </main>
 
         <RequestDetailDrawer

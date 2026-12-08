@@ -187,11 +187,11 @@ export function QuickDraftModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
+      className="ios-modal-top ios-backdrop-anim fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <form
         onSubmit={handleSubmit}
-        className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
+        className="ios-sheet ios-sheet-anim flex max-h-full sm:max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
           <h2 className="min-w-0 truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">

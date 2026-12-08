@@ -88,7 +88,7 @@ export function NotificationsPopover({
       </button>
 
       {open && (
-        <div className="ios-sheet fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top,0px))] z-50 flex max-h-[75dvh] flex-col overflow-hidden rounded-3xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[360px]">
+        <div className="ios-sheet ios-popover-anim fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top,0px))] z-50 flex max-h-[75dvh] flex-col overflow-hidden rounded-3xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[360px]">
           <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.08] px-4 py-3 dark:border-white/[0.09]">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />

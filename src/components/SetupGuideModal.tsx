@@ -369,10 +369,10 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="ios-modal-top fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
+        className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
       >
         <div
-          className={`ios-sheet flex max-h-full sm:max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
+          className={`ios-sheet ios-sheet-anim flex max-h-full sm:max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
             isAlice ? 'max-w-2xl' : 'max-w-3xl'
           }`}
         >

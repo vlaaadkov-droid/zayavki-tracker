@@ -237,15 +237,49 @@ export function Header({
 
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={(e) => {
+                const doc = document as Document & {
+                  startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+                };
+                const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                if (!doc.startViewTransition || reduced) {
+                  onToggleTheme();
+                  return;
+                }
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = rect.left + rect.width / 2;
+                const y = rect.top + rect.height / 2;
+                const endRadius = Math.hypot(
+                  Math.max(x, window.innerWidth - x),
+                  Math.max(y, window.innerHeight - y)
+                );
+                const transition = doc.startViewTransition(() => {
+                  onToggleTheme();
+                });
+                transition.ready.then(() => {
+                  document.documentElement.animate(
+                    {
+                      clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${endRadius}px at ${x}px ${y}px)`,
+                      ],
+                    },
+                    {
+                      duration: 520,
+                      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                      pseudoElement: '::view-transition-new(root)',
+                    }
+                  );
+                }).catch(() => {});
+              }}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+              className="inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:scale-95 active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
               {theme === 'dark' ? (
-                <Sun className="h-[18px] w-[18px]" />
+                <Sun className="h-[18px] w-[18px] transition-transform duration-300 hover:rotate-45" />
               ) : (
-                <Moon className="h-[18px] w-[18px]" />
+                <Moon className="h-[18px] w-[18px] transition-transform duration-300 hover:-rotate-12" />
               )}
             </button>
 
@@ -258,9 +292,9 @@ export function Header({
                   ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
-              className="relative inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+              className="group relative inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:scale-95 active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
-              <Settings className="h-[18px] w-[18px]" />
+              <Settings className="h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-45 group-active:rotate-90" />
               {storageMode === 'supabase' && (
                 <span
                   aria-hidden="true"
