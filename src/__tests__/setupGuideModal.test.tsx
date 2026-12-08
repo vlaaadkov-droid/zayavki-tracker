@@ -64,7 +64,7 @@ describe('SetupGuideModal visual step-by-step instructions', () => {
       <SetupGuideModal isOpen mode="mailru" onClose={() => {}} />
     );
     expect(mailruHtml).toContain('Пошаговая инструкция: подключение Mail.ru / VK WorkMail');
-    expect(mailruHtml).toContain('https://e.mail.ru/settings/security');
+    expect(mailruHtml).toContain('https://id.mail.ru/contacts');
     expect(mailruHtml).toContain('https://account.mail.ru/user/2-step-auth/passwords/');
     expect(MAILRU_STEPS).toHaveLength(3);
 

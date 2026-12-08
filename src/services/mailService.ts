@@ -82,11 +82,11 @@ export const MAIL_PROVIDER_PRESETS: Record<MailProvider, MailProviderPreset> = {
     port: 465,
     secure: true,
     defaultBccSelf: true,
-    appPasswordUrl: 'https://id.mail.ru/security',
+    appPasswordUrl: 'https://account.mail.ru/user/2-step-auth/passwords/',
     guideSteps: [
-      'Откройте Безопасность Mail.ru (id.mail.ru/security) → Пароли для внешних приложений.',
-      'Нажмите «Добавить», введите название (например, «Трекер заявок») и скопируйте пароль.',
-      'Вставьте этот пароль ниже (обычный пароль от почты Mail.ru не примет).',
+      'Проверьте привязку телефона (id.mail.ru/contacts) и откройте «Пароли для внешних приложений».',
+      'Нажмите «Создать», задайте название (например, «Трекер заявок»), нажмите «Продолжить», выберите «Полный доступ к Почте» и снова «Продолжить».',
+      'Скопируйте пароль и вставьте его ниже (с обычным паролем от почты войти не получится).',
     ],
   },
   gmail: {
