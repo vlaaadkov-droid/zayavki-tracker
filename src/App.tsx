@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { WifiOff, RefreshCw, Database, Building2 } from 'lucide-react';
+import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet } from 'lucide-react';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
@@ -21,6 +21,7 @@ import { RequestsTable } from './components/RequestsTable';
 import { RoleActionBanner } from './components/RoleActionBanner';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { SheetPickerModal } from './components/SheetPickerModal';
+import { SiteBudgetsView } from './components/SiteBudgetsView';
 import { WelcomeModal } from './components/WelcomeModal';
 import {
   getPublicAdminRoleLabel,
@@ -35,6 +36,7 @@ import { useAuthAndSettings } from './hooks/useAuthAndSettings';
 import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
 import { useRequests } from './hooks/useRequests';
+import { useSiteBudgets } from './hooks/useSiteBudgets';
 import { notifyOrgRequestEvent } from './services/commentService';
 import { openSharedStorageFile } from './services/invoiceFileStore';
 import { hasYandexMailAutoConfig } from './services/mailService';
@@ -63,6 +65,14 @@ import type {
   RequestUrgency,
 } from './types/procurement';
 import { formatDate } from './utils/formatters';
+import {
+  canUserManageBudgets,
+  canUserViewBudgets,
+  formatBudgetMonthLabel,
+  getCurrentBudgetMonth,
+  isBudgetReminderSnoozed,
+  snoozeBudgetReminder,
+} from './utils/budget';
 import { searchRequests } from './utils/search';
 import { isRequestOverdue } from './utils/sla';
 import {
@@ -382,6 +392,51 @@ export function App() {
     onShowToast: showToast,
     onOrgRequestsChanged: handleReloadRequestsOnly,
   });
+
+  const canViewBudgets = useMemo(
+    () => canUserViewBudgets(organization, membership, authUser?.id ?? null),
+    [authUser?.id, membership, organization]
+  );
+  const canManageBudgets = useMemo(
+    () => canUserManageBudgets(organization, membership, authUser?.id ?? null),
+    [authUser?.id, membership, organization]
+  );
+
+  const {
+    selectedMonth: budgetSelectedMonth,
+    setSelectedMonth: setBudgetSelectedMonth,
+    budgets: siteBudgets,
+    currentMonthBudgets,
+    budgetsByMonth: siteBudgetsByMonth,
+    isLoadingBudgets,
+    loadMonthBudgets,
+    handleSaveSiteBudget,
+    handleCopyFromPreviousMonth,
+  } = useSiteBudgets({
+    orgId: organization?.id ?? null,
+    userId: authUser?.id ?? null,
+    canViewBudgets,
+    onShowToast: showToast,
+  });
+
+  const [budgetReminderSnoozed, setBudgetReminderSnoozed] = useState(false);
+
+  useEffect(() => {
+    if (!organization?.id || !canManageBudgets) {
+      setBudgetReminderSnoozed(false);
+      return;
+    }
+    setBudgetReminderSnoozed(isBudgetReminderSnoozed(organization.id, authUser?.id ?? null));
+  }, [authUser?.id, canManageBudgets, organization?.id]);
+
+  const unsetBudgetSitesCurrentMonth = useMemo(() => {
+    if (!organization || !canManageBudgets) return [];
+    const active = sites.filter((s) => !s.isArchived);
+    const configuredIds = new Set(
+      currentMonthBudgets.filter((b) => b.limitAmount > 0).map((b) => b.siteId)
+    );
+    return active.filter((s) => !configuredIds.has(s.id));
+  }, [canManageBudgets, currentMonthBudgets, organization, sites]);
 
   const sitesMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -924,6 +979,8 @@ export function App() {
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
           pendingApprovalsCount={effectivePendingApprovalsCount}
+          showBudgetsTab={canViewBudgets}
+          unsetBudgetsCount={canManageBudgets ? unsetBudgetSitesCurrentMonth.length : 0}
           organizationName={organization?.name ?? null}
           orgRole={membership?.role ?? null}
           orgPosition={membership?.position ?? null}
@@ -1024,6 +1081,49 @@ export function App() {
               )}
             </div>
           )}
+
+          {canManageBudgets &&
+            organization &&
+            !budgetReminderSnoozed &&
+            !isLoadingBudgets &&
+            unsetBudgetSitesCurrentMonth.length > 0 &&
+            (activeView === 'requests' || activeView === 'approvals') && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-2.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
+                <div className="flex min-w-0 items-center gap-2 text-[#B25000] dark:text-[#FFD60A]">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    На <strong>{formatBudgetMonthLabel(getCurrentBudgetMonth())}</strong> не задан бюджет для площадок:{' '}
+                    <strong>
+                      {unsetBudgetSitesCurrentMonth.map((s) => s.name).join(', ')}
+                    </strong>
+                    .
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBudgetSelectedMonth(getCurrentBudgetMonth());
+                      setActiveView('budgets');
+                    }}
+                    className="ios-btn-blue inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white"
+                  >
+                    <Wallet className="h-3 w-3" />
+                    <span>Задать лимиты</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      snoozeBudgetReminder(organization.id, authUser?.id ?? null, 3);
+                      setBudgetReminderSnoozed(true);
+                    }}
+                    className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#B25000]/25 bg-white/80 px-2.5 text-xs font-medium text-[#B25000] dark:border-[#FFD60A]/30 dark:bg-white/[0.08] dark:text-[#FFD60A]"
+                  >
+                    Напомнить через 3 дня
+                  </button>
+                </div>
+              </div>
+            )}
 
           {isOfflineCacheBannerVisible && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/35 bg-[#FF9500]/10 px-4 py-2.5 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15">
@@ -1295,6 +1395,19 @@ export function App() {
                 void refreshApprovalsAndNotifications();
               }}
             />
+          ) : activeView === 'budgets' && organization && canViewBudgets ? (
+            <SiteBudgetsView
+              organizationName={organization.name}
+              sites={sites}
+              requests={visibleRequests}
+              budgets={siteBudgets}
+              selectedMonth={budgetSelectedMonth}
+              onChangeMonth={setBudgetSelectedMonth}
+              canManage={canManageBudgets}
+              isLoading={isLoadingBudgets}
+              onSaveSiteBudget={handleSaveSiteBudget}
+              onCopyFromPreviousMonth={handleCopyFromPreviousMonth}
+            />
           ) : activeView === 'company' ? (
             <CompanyView
               isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
@@ -1411,6 +1524,11 @@ export function App() {
           currentUserRole={membership?.role ?? null}
           isPlatformAdmin={isPlatformAdmin}
           onAssignBuyer={handleAssignBuyer}
+          allOrgRequests={visibleRequests}
+          siteBudgetsByMonth={siteBudgetsByMonth}
+          canViewBudgets={canViewBudgets}
+          canManageBudgets={canManageBudgets}
+          onLoadBudgetsForMonth={loadMonthBudgets}
         />
 
         <SheetPickerModal

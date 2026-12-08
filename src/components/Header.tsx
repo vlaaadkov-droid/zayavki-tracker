@@ -1,4 +1,4 @@
-import { FileSpreadsheet, HelpCircle, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { FileSpreadsheet, HelpCircle, Moon, Plus, Settings, Sun, Wallet } from 'lucide-react';
 import { getPublicAdminRoleLabel, ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
@@ -12,6 +12,8 @@ interface HeaderProps {
   onChangeView: (view: AppView) => void;
   catalogCount: number;
   pendingApprovalsCount: number;
+  showBudgetsTab?: boolean;
+  unsetBudgetsCount?: number;
   organizationName?: string | null;
   orgRole?: OrgRole | null;
   orgPosition?: string | null;
@@ -43,6 +45,8 @@ export function Header({
   onChangeView,
   catalogCount,
   pendingApprovalsCount,
+  showBudgetsTab = false,
+  unsetBudgetsCount = 0,
   organizationName,
   orgRole,
   orgPosition,
@@ -106,6 +110,26 @@ export function Header({
             <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
               {pendingApprovalsCount}
             </span>
+          )}
+        </button>
+      )}
+      {showBudgetsTab && (
+        <button
+          type="button"
+          onClick={() => onChangeView('budgets')}
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+            activeView === 'budgets'
+              ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+              : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+          }`}
+        >
+          <Wallet className="hidden h-3.5 w-3.5 sm:inline opacity-80" />
+          <span>Бюджеты</span>
+          {unsetBudgetsCount > 0 && (
+            <span
+              title={`Не задан лимит для ${unsetBudgetsCount} площ.`}
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF9500] dark:bg-[#FFD60A]"
+            />
           )}
         </button>
       )}

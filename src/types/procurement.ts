@@ -159,8 +159,19 @@ export interface ProcurementRequest {
   invoices?: RequestInvoice[];
   emailUrl?: string;
   notes: string;
+  budgetMonth?: string | null;
   statusHistory: StatusHistoryEntry[];
   items: RequestItem[];
+}
+
+export interface SiteBudget {
+  id: string;
+  orgId: string;
+  siteId: string;
+  periodMonth: string; // YYYY-MM
+  limitAmount: number;
+  updatedBy?: string | null;
+  updatedAt?: string;
 }
 
 export type SlaLevel = 'none' | 'warning' | 'danger';
@@ -182,7 +193,7 @@ export type ListTab = 'active' | 'archive' | 'all';
 
 export type StorageMode = 'local' | 'supabase';
 
-export type AppView = 'requests' | 'approvals' | 'catalog' | 'company';
+export type AppView = 'requests' | 'approvals' | 'budgets' | 'catalog' | 'company';
 
 export interface CatalogItem {
   id: string;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CalendarClock,
   CheckCircle2,
   ChevronDown,
@@ -15,11 +16,19 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react';
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
 import { Clock as ApprovalClockIcon, Loader2, RotateCcw as ApprovalResetIcon } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
+import {
+  calculateSiteBudgetSummary,
+  formatBudgetMonthLabel,
+  getCurrentBudgetMonth,
+  resolveRequestBudgetMonth,
+  shiftBudgetMonth,
+} from '../utils/budget';
 import { getContactsList } from '../utils/contacts';
 import { formatDateTime as formatApprovalDateTime } from '../utils/formatters';
 import { formatApprovalTargetLabel, normalizeLoginId } from '../utils/loginId';
@@ -51,6 +60,7 @@ import type {
   RequestItem,
   RequestStatus,
   RequestUrgency,
+  SiteBudget,
 } from '../types/procurement';
 import {
   computeItemsTotal,
@@ -153,6 +163,11 @@ interface RequestDetailDrawerProps {
     requestId: string,
     buyerId: string | null
   ) => Promise<boolean>;
+  allOrgRequests?: ProcurementRequest[];
+  siteBudgetsByMonth?: Record<string, SiteBudget[]>;
+  canViewBudgets?: boolean;
+  canManageBudgets?: boolean;
+  onLoadBudgetsForMonth?: (orgId: string, month: string) => Promise<SiteBudget[]>;
 }
 
 const DEBOUNCE_DELAY_MS = 600;
@@ -249,6 +264,11 @@ export function RequestDetailDrawer({
   currentUserRole = null,
   isPlatformAdmin = false,
   onAssignBuyer,
+  allOrgRequests = [],
+  siteBudgetsByMonth = {},
+  canViewBudgets = false,
+  canManageBudgets = false,
+  onLoadBudgetsForMonth,
 }: RequestDetailDrawerProps) {
   const workspacePrefs = useWorkspacePrefs();
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -561,6 +581,25 @@ export function RequestDetailDrawer({
     commentsRealtimeVersion,
   ]);
 
+  const effectiveBudgetMonth = request ? resolveRequestBudgetMonth(request) : getCurrentBudgetMonth();
+
+  useEffect(() => {
+    if (!request?.orgId || !request.siteId || !canViewBudgets || !onLoadBudgetsForMonth) return;
+    if (request.status !== 'waiting_approval') return;
+    const cacheKey = `${request.orgId}:${effectiveBudgetMonth}`;
+    if (!siteBudgetsByMonth[cacheKey]) {
+      void onLoadBudgetsForMonth(request.orgId, effectiveBudgetMonth);
+    }
+  }, [
+    canViewBudgets,
+    effectiveBudgetMonth,
+    onLoadBudgetsForMonth,
+    request?.orgId,
+    request?.siteId,
+    request?.status,
+    siteBudgetsByMonth,
+  ]);
+
   if (!request) return null;
 
   const scheduleMetaSave = () => {
@@ -714,6 +753,40 @@ export function RequestDetailDrawer({
       (m.role === 'director' || m.role === 'admin') &&
       Boolean(m.loginId || m.email)
   );
+
+  const budgetMonthOptions = (() => {
+    const base = getCurrentBudgetMonth();
+    const candidates = [base, shiftBudgetMonth(base, 1), shiftBudgetMonth(base, 2)];
+    if (!candidates.includes(effectiveBudgetMonth)) {
+      candidates.unshift(effectiveBudgetMonth);
+    }
+    return candidates.map((m) => ({
+      value: m,
+      label: formatBudgetMonthLabel(m),
+    }));
+  })();
+
+  const budgetWidgetSummary = (() => {
+    if (!request?.orgId || !request.siteId || !canViewBudgets) return null;
+    const cacheKey = `${request.orgId}:${effectiveBudgetMonth}`;
+    const list = siteBudgetsByMonth[cacheKey] ?? [];
+    const budgetRow = list.find((b) => b.siteId === request.siteId);
+    if (!budgetRow || budgetRow.limitAmount <= 0) {
+      return { hasLimit: false as const, summary: null };
+    }
+    const pool = allOrgRequests.some((r) => r.id === request.id)
+      ? allOrgRequests.map((r) => (r.id === request.id ? request : r))
+      : [...allOrgRequests, request];
+    return {
+      hasLimit: true as const,
+      summary: calculateSiteBudgetSummary({
+        siteId: request.siteId,
+        periodMonth: effectiveBudgetMonth,
+        limitAmount: budgetRow.limitAmount,
+        requests: pool,
+      }),
+    };
+  })();
 
   return (
     <div
@@ -1353,6 +1426,104 @@ export function RequestDetailDrawer({
                 </div>
               </div>
 
+              {request.orgId && canViewBudgets && request.status === 'waiting_approval' && (
+                !request.siteId ? (
+                  <div className="flex items-start gap-2 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-xs text-[#B25000] dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Площадка не указана — сумма заявки не учитывается в бюджете площадок.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2 rounded-2xl border border-slate-900/[0.1] bg-white/75 p-3 text-xs dark:border-white/[0.1] dark:bg-white/[0.04]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                        <Wallet className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                        <span>
+                          Бюджет площадки ({formatBudgetMonthLabel(effectiveBudgetMonth)})
+                        </span>
+                      </div>
+                      {canManageBudgets && (
+                        <div className="w-44">
+                          <CustomSelect<string>
+                            value={effectiveBudgetMonth}
+                            onChange={(nextMonth) => {
+                              void onUpdateRequestMeta({
+                                ...request,
+                                budgetMonth: nextMonth,
+                              });
+                            }}
+                            variant="field"
+                            ariaLabel="Месяц бюджета заявки"
+                            options={budgetMonthOptions}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {budgetWidgetSummary?.hasLimit && budgetWidgetSummary.summary ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div>
+                            <div className="text-[#64748B] dark:text-[#94A3B8]">Лимит</div>
+                            <div className="font-mono font-semibold text-[#0F172A] tabular-nums dark:text-[#F5F5F7]">
+                              {formatCurrency(budgetWidgetSummary.summary.limitAmount)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[#64748B] dark:text-[#94A3B8]">Факт</div>
+                            <div className="font-mono font-semibold text-[#0062CC] tabular-nums dark:text-[#64D2FF]">
+                              {formatCurrency(budgetWidgetSummary.summary.factAmount)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[#64748B] dark:text-[#94A3B8]">Резерв (с заявкой)</div>
+                            <div className="font-mono font-semibold text-[#B25000] tabular-nums dark:text-[#FFD60A]">
+                              {formatCurrency(budgetWidgetSummary.summary.reserveAmount)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[#64748B] dark:text-[#94A3B8]">
+                              {budgetWidgetSummary.summary.overrunAmount > 0 ? 'Перерасход' : 'Остаток'}
+                            </div>
+                            <div
+                              className={`font-mono font-bold tabular-nums ${
+                                budgetWidgetSummary.summary.overrunAmount > 0
+                                  ? 'text-[#D70015] dark:text-[#FF6961]'
+                                  : 'text-[#1B7A34] dark:text-[#30D158]'
+                              }`}
+                            >
+                              {formatCurrency(
+                                budgetWidgetSummary.summary.overrunAmount > 0
+                                  ? budgetWidgetSummary.summary.overrunAmount
+                                  : budgetWidgetSummary.summary.remainingAmount
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {budgetWidgetSummary.summary.overrunAmount > 0 && (
+                          <div className="flex items-start gap-2 rounded-xl border border-[#FF3B30]/30 bg-[#FF3B30]/10 px-2.5 py-2 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/35 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              Согласование приведёт к превышению лимита на{' '}
+                              <strong className="font-mono">
+                                {formatCurrency(budgetWidgetSummary.summary.overrunAmount)}
+                              </strong>
+                              . При согласовании в историю добавится отметка о перерасходе.
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="text-[#64748B] dark:text-[#94A3B8]">
+                        Лимит для этой площадки на {formatBudgetMonthLabel(effectiveBudgetMonth)} ещё не задан.
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
+
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto] sm:items-center">
                 <input
                   type="text"
@@ -1371,7 +1542,18 @@ export function RequestDetailDrawer({
                       if (!ownerId) return;
                       setIsSubmittingDirectDecision(true);
                       try {
-                        const commentSnapshot = directApprovalComment;
+                        const overrunAmount = budgetWidgetSummary?.summary?.overrunAmount ?? 0;
+                        const siteNameForBudget =
+                          orgSites.find((s) => s.id === request.siteId)?.name || 'площадки';
+                        const overrunTag =
+                          overrunAmount > 0
+                            ? `Согласовано сверх бюджета «${siteNameForBudget}» (${formatBudgetMonthLabel(effectiveBudgetMonth)}, перерасход ${formatCurrency(overrunAmount)})`
+                            : '';
+                        const commentSnapshot = overrunTag
+                          ? directApprovalComment.trim()
+                            ? `${directApprovalComment.trim()} · ${overrunTag}`
+                            : overrunTag
+                          : directApprovalComment;
                         const ok = await onDirectDecideApproval(
                           ownerId,
                           request.id,
@@ -1379,6 +1561,23 @@ export function RequestDetailDrawer({
                           commentSnapshot
                         );
                         if (ok) {
+                          if (overrunTag) {
+                            const nextNotes = request.notes?.includes(overrunTag)
+                              ? request.notes
+                              : [request.notes?.trim(), overrunTag].filter(Boolean).join('\n');
+                            void onUpdateRequestMeta({
+                              ...request,
+                              budgetMonth: effectiveBudgetMonth,
+                              notes: nextNotes,
+                              statusHistory: [
+                                ...(request.statusHistory ?? []),
+                                {
+                                  status: 'in_delivery',
+                                  changedAt: new Date().toISOString(),
+                                },
+                              ],
+                            });
+                          }
                           setDirectApprovalComment('');
                           const siteName =
                             request.siteId

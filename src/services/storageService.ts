@@ -367,6 +367,7 @@ interface DbRequestRow {
   status_updated_at: string;
   created_at: string;
   expected_delivery_date?: string | null;
+  budget_month?: string | null;
   total_amount: number | string;
   invoice_number: string | null;
   invoice_amount: number | string | null;
@@ -491,6 +492,7 @@ export function mapDbRequestRow(row: DbRequestRow): ProcurementRequest {
     statusUpdatedAt: row.status_updated_at,
     createdAt: row.created_at,
     expectedDeliveryDate: row.expected_delivery_date ?? undefined,
+    budgetMonth: row.budget_month ?? null,
     totalAmount: Number(row.total_amount),
     invoiceNumber: row.invoice_number ?? undefined,
     invoiceAmount:
@@ -621,6 +623,7 @@ export class SupabaseAdapter implements StorageAdapter {
       site_id: normalized.siteId || null,
       workshop_id: normalized.workshopId || null,
       urgency: normalized.urgency || 'normal',
+      budget_month: normalized.budgetMonth || null,
     };
   }
 

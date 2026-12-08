@@ -46,6 +46,7 @@ import type {
   OrgRole,
 } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
+import { getBudgetViewerRoles } from '../utils/budget';
 import { CustomSelect } from './CustomSelect';
 
 interface CompanyViewProps {
@@ -201,6 +202,7 @@ export function CompanyView({
   const [showOrgSettings, setShowOrgSettings] = useState(false);
   const [editOrgNameDraft, setEditOrgNameDraft] = useState('');
   const [editOrgSupplyEmailDraft, setEditOrgSupplyEmailDraft] = useState('');
+  const [budgetViewerRolesDraft, setBudgetViewerRolesDraft] = useState<OrgRole[]>(['initiator']);
   const [isSavingOrgSettings, setIsSavingOrgSettings] = useState(false);
 
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
@@ -674,6 +676,7 @@ export function CompanyView({
                     ? organization.settings.supplyEmail
                     : ''
                 );
+                setBudgetViewerRolesDraft(getBudgetViewerRoles(organization));
                 setShowOrgSettings((prev) => !prev);
               }}
               className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-semibold text-[#0F172A] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
@@ -730,7 +733,9 @@ export function CompanyView({
             setIsSavingOrgSettings(true);
             try {
               const ok = await onRenameOrganization(organization.id, editOrgNameDraft, {
+                ...(organization.settings ?? {}),
                 supplyEmail: editOrgSupplyEmailDraft.trim().toLowerCase(),
+                budgetViewerRoles: budgetViewerRolesDraft,
               });
               if (ok) setShowOrgSettings(false);
             } finally {
@@ -775,6 +780,45 @@ export function CompanyView({
                 placeholder="snab@company.ru"
                 className={INPUT_CLASS}
               />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+              Кто видит сводку бюджетов площадок (только чтение)
+            </div>
+            <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+              Руководитель и администратор компании видят и настраивают бюджеты всегда.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {(
+                [
+                  { role: 'initiator' as OrgRole, label: 'Инициатор / инженер' },
+                  { role: 'buyer' as OrgRole, label: 'Отдел закупок' },
+                ]
+              ).map((item) => {
+                const checked = budgetViewerRolesDraft.includes(item.role);
+                return (
+                  <label
+                    key={item.role}
+                    className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#1C1C1E] dark:text-[#F5F5F7]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setBudgetViewerRolesDraft((prev) =>
+                          prev.includes(item.role)
+                            ? prev.filter((r) => r !== item.role)
+                            : [...prev, item.role]
+                        )
+                      }
+                      className="h-4 w-4 rounded accent-[#007AFF]"
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
           <div className="flex justify-end">

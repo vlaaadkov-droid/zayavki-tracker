@@ -22,6 +22,7 @@ import {
   parseRequestsJson,
   storageService,
 } from '../services/storageService';
+import { getCurrentBudgetMonth } from '../utils/budget';
 import type {
   ProcurementRequest,
   RequestInvoice,
@@ -446,7 +447,11 @@ export function useRequests({
       nextStatus: RequestStatus,
       options?: { skipStatusNotify?: boolean }
     ) => {
-      const updated = changeRequestStatus(request, nextStatus);
+      const updatedBase = changeRequestStatus(request, nextStatus);
+      const updated =
+        nextStatus === 'waiting_approval' && !updatedBase.budgetMonth
+          ? { ...updatedBase, budgetMonth: getCurrentBudgetMonth() }
+          : updatedBase;
       await handleUpdateRequestMeta(updated, options);
       if (invoicePromptRequestId === request.id && nextStatus !== 'waiting_invoice') {
         setInvoicePromptRequestId(null);
