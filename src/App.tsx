@@ -573,6 +573,60 @@ export function App() {
     [showToast]
   );
 
+  const handleImportCatalogFromExcelFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+      try {
+        const { inspectExcelWorkbook, parseExcelSheet } = await import('./services/excelParser');
+        const allItems: RequestItem[] = [];
+        let processedFiles = 0;
+        let failedFiles = 0;
+
+        for (const file of files) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const inspected = inspectExcelWorkbook(buffer, file.name);
+            const firstSheet = inspected.sheets[0]?.name;
+            if (!firstSheet) {
+              failedFiles += 1;
+              continue;
+            }
+            const parsed = parseExcelSheet(inspected.workbook, firstSheet, file.name);
+            if (parsed.items.length > 0) {
+              allItems.push(...parsed.items);
+            }
+            processedFiles += 1;
+          } catch {
+            failedFiles += 1;
+          }
+        }
+
+        if (allItems.length === 0) {
+          showToast(
+            failedFiles > 0
+              ? 'Не удалось распознать позиции в выбранных Excel-файлах'
+              : 'В выбранных файлах не найдено позиций для каталога',
+            'error'
+          );
+          return;
+        }
+
+        await upsertCatalogFromItems(allItems);
+        const failSuffix = failedFiles > 0 ? ` (ошибок файлов: ${failedFiles})` : '';
+        showToast(
+          `Каталог обновлён: обработано файлов — ${processedFiles}, позиций — ${allItems.length}${failSuffix}`,
+          'success'
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Ошибка импорта каталога из Excel',
+          'error'
+        );
+      }
+    },
+    [showToast, upsertCatalogFromItems]
+  );
+
   const mergedApprovals = useMemo<IncomingApprovalItem[]>(() => {
     if (!organization) return incomingApprovals;
     const existingPendingKeys = new Set(
@@ -1491,6 +1545,7 @@ export function App() {
               defaultSiteId={membership?.siteId ?? null}
               isInOrganization={Boolean(organization)}
               onSyncFromRequests={() => handleSyncCatalogFromRequests(visibleRequests)}
+              onImportFromExcel={handleImportCatalogFromExcelFiles}
               onAutoCategorize={handleAutoCategorizeCatalog}
               onMergeDuplicates={handleMergeCatalogDuplicates}
               onUpdateCatalogItem={handleUpdateCatalogItem}

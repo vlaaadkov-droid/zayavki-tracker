@@ -33,6 +33,7 @@ interface CatalogViewProps {
   defaultSiteId?: string | null;
   isInOrganization?: boolean;
   onSyncFromRequests: () => Promise<void>;
+  onImportFromExcel?: (files: File[]) => Promise<void>;
   onAutoCategorize: () => Promise<void>;
   onMergeDuplicates: () => Promise<void>;
   onUpdateCatalogItem: (item: CatalogItem) => Promise<void>;
@@ -57,6 +58,7 @@ export function CatalogView({
   defaultSiteId = null,
   isInOrganization = false,
   onSyncFromRequests,
+  onImportFromExcel,
   onAutoCategorize,
   onMergeDuplicates,
   onUpdateCatalogItem,
@@ -251,6 +253,18 @@ export function CatalogView({
     }
   };
 
+  const [isImportingExcel, setIsImportingExcel] = useState(false);
+
+  const handleExcelFilesChange = async (files: FileList | null) => {
+    if (!files || files.length === 0 || !onImportFromExcel) return;
+    setIsImportingExcel(true);
+    try {
+      await onImportFromExcel(Array.from(files));
+    } finally {
+      setIsImportingExcel(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Панель управления каталогом */}
@@ -266,6 +280,22 @@ export function CatalogView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onImportFromExcel && (
+              <label className="ios-pill-btn inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/30 bg-[#0062CC]/10 px-3.5 text-xs font-medium text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/15 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/25">
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  multiple
+                  disabled={isImportingExcel}
+                  onChange={(e) => {
+                    void handleExcelFilesChange(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+                <span>{isImportingExcel ? 'Импорт...' : 'Импорт из Excel'}</span>
+              </label>
+            )}
             <button
               type="button"
               disabled={isMerging || duplicateCount === 0}
