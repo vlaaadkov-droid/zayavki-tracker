@@ -186,7 +186,31 @@ export function SettingsModal({
   onSendTestPush,
   onRefreshPushDiagnostics,
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+interface SettingsResumeState {
+  open?: boolean;
+  tab?: SettingsTab;
+  guideMode?: SetupGuideMode | null;
+  mailProvider?: MailProvider;
+  ts?: number;
+}
+
+function readSettingsResumeState(): SettingsResumeState | null {
+  try {
+    const raw = localStorage.getItem('procurement_settings_resume_v1');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SettingsResumeState;
+    if (parsed?.open && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    () => readSettingsResumeState()?.tab ?? initialTab
+  );
 
   const [aliceFolderInput, setAliceFolderInput] = useState('');
   const [aliceKeyInput, setAliceKeyInput] = useState('');
@@ -217,7 +241,9 @@ export function SettingsModal({
     message: string;
   } | null>(null);
 
-  const [guideMode, setGuideMode] = useState<SetupGuideMode | null>(null);
+  const [guideMode, setGuideMode] = useState<SetupGuideMode | null>(
+    () => readSettingsResumeState()?.guideMode ?? null
+  );
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
@@ -236,25 +262,7 @@ export function SettingsModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    interface SettingsResumeState {
-      open?: boolean;
-      tab?: SettingsTab;
-      guideMode?: SetupGuideMode | null;
-      mailProvider?: MailProvider;
-      ts?: number;
-    }
-    let resumeState: SettingsResumeState | null = null;
-    try {
-      const raw = localStorage.getItem('procurement_settings_resume_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw) as SettingsResumeState;
-        if (parsed?.open && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000) {
-          resumeState = parsed;
-        }
-      }
-    } catch {
-      resumeState = null;
-    }
+    const resumeState = readSettingsResumeState();
 
     const savedAlice = getAliceConfig();
     setActiveTab(resumeState?.tab ?? initialTab);
