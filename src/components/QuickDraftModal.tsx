@@ -259,6 +259,7 @@ export function QuickDraftModal({
                     { value: 'none', label: 'Без привязки к площадке' },
                     ...sites
                       .filter((s) => !s.isArchived)
+                      .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true, sensitivity: 'base' }))
                       .map((s) => ({
                         value: s.id,
                         label: s.name,
@@ -283,6 +284,7 @@ export function QuickDraftModal({
                     { value: 'none', label: 'Без привязки к цеху' },
                     ...workshops
                       .filter((w) => w.siteId === siteId)
+                      .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true, sensitivity: 'base' }))
                       .map((w) => ({
                         value: w.id,
                         label: w.name,

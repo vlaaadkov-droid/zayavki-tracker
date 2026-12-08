@@ -1208,7 +1208,7 @@ export function CompanyView({
                           >
                             <Pencil className="h-2.5 w-2.5" />
                             <span>
-                              {isSelf && hasPlaceholderName ? 'Указать ФИО' : 'ФИО'}
+                              {isSelf && hasPlaceholderName ? 'Указать ФИО и должность' : 'ФИО и должность'}
                             </span>
                           </button>
                         )}
@@ -1451,7 +1451,9 @@ export function CompanyView({
             <div className="space-y-2.5">
               {sites.map((site) => {
                 const isEditingThisSite = editingSiteId === site.id;
-                const siteWorkshops = workshops.filter((w) => w.siteId === site.id);
+                const siteWorkshops = workshops
+                  .filter((w) => w.siteId === site.id)
+                  .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true, sensitivity: 'base' }));
                 const workshopDraft = workshopDraftBySite[site.id] ?? '';
                 return (
                   <div
@@ -1518,13 +1520,13 @@ export function CompanyView({
                         </form>
                       ) : (
                         <>
-                          <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                          <div className="truncate text-[15px] font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                             {site.name}
                           </div>
                           {site.code && (
-                            <div className="font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
+                            <span className="mt-1 inline-block rounded-md bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]">
                               {site.code}
-                            </div>
+                            </span>
                           )}
                         </>
                       )}
