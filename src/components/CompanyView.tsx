@@ -598,7 +598,7 @@ export function CompanyView({
     { value: 'none', label: 'Без привязки к площадке' },
     ...activeSites.map((s) => ({
       value: s.id,
-      label: s.code ? `${s.name} (${s.code})` : s.name,
+      label: s.name,
     })),
   ];
 
@@ -1415,20 +1415,20 @@ export function CompanyView({
               }}
               className="space-y-2"
             >
-              <div className="flex gap-2">
+              <div className="grid grid-cols-12 gap-2">
                 <input
                   type="text"
                   value={siteName}
                   onChange={(e) => setSiteName(e.target.value)}
-                  placeholder="Напр.: Птицефабрика Новое-Дубовое"
-                  className={`${INPUT_CLASS} flex-1`}
+                  placeholder="Название (напр. Птицефабрика Гнилуша)"
+                  className={`${INPUT_CLASS} col-span-8 min-w-0 sm:col-span-9`}
                 />
                 <input
                   type="text"
                   value={siteCode}
                   onChange={(e) => setSiteCode(e.target.value)}
-                  placeholder="Код"
-                  className={`${INPUT_CLASS} w-20 font-mono uppercase`}
+                  placeholder="Код (ГН)"
+                  className={`${INPUT_CLASS} col-span-4 min-w-0 font-mono uppercase sm:col-span-3`}
                 />
               </div>
               <button
