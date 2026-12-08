@@ -430,7 +430,7 @@ export function App() {
   }, [authUser?.id, canManageBudgets, organization?.id]);
 
   const unsetBudgetSitesCurrentMonth = useMemo(() => {
-    if (!organization || !canManageBudgets) return [];
+    if (!organization || membership?.role !== 'director') return [];
     const active = sites.filter((s) => !s.isArchived);
     const configuredIds = new Set(
       currentMonthBudgets.filter((b) => b.limitAmount > 0).map((b) => b.siteId)
