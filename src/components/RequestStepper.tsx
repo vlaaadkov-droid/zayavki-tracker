@@ -88,7 +88,7 @@ export function RequestStepper({ status, currentOwnerHint }: RequestStepperProps
                 {step.label}
               </span>
               <span
-                className={`mt-1 block max-w-full truncate text-[11px] leading-tight md:hidden ${textClass}`}
+                className={`mt-1 block max-w-full truncate text-xs leading-tight md:hidden ${textClass}`}
                 title={step.label}
               >
                 {step.shortLabel}

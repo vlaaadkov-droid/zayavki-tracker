@@ -88,7 +88,7 @@ export function FilterBar({
     <div className="space-y-2.5">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex h-9 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+          <div className="inline-flex h-10 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
             {tabs.map((tab) => {
               const selected = activeTab === tab.id;
               return (
@@ -96,7 +96,7 @@ export function FilterBar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs transition ${
+                  className={`ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs sm:text-[13px] transition ${
                     selected
                       ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
                       : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -113,14 +113,14 @@ export function FilterBar({
 
           {viewMode && onViewModeChange && (
             <div
-              className="inline-flex h-9 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]"
+              className="inline-flex h-10 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]"
               role="group"
               aria-label="Вид списка заявок"
             >
               <button
                 type="button"
                 onClick={() => onViewModeChange('table')}
-                className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs transition ${
+                className={`ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-xs sm:text-[13px] transition ${
                   viewMode === 'table'
                     ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
                     : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -132,7 +132,7 @@ export function FilterBar({
               <button
                 type="button"
                 onClick={() => onViewModeChange('stages')}
-                className={`ios-pill-btn inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs transition ${
+                className={`ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-xs sm:text-[13px] transition ${
                   viewMode === 'stages'
                     ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
                     : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -153,7 +153,7 @@ export function FilterBar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Поиск по заявкам, счёту, артикулу..."
-              className="h-9 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9.5 text-[13px] text-[#0F172A] shadow-xs placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
+              className="h-9 md:h-10 w-full rounded-full border border-slate-900/[0.18] bg-white pr-8 pl-9.5 text-[13px] text-[#0F172A] shadow-xs placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF]"
             />
             {searchQuery && (
               <button

@@ -269,7 +269,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
                   </span>
                   <div className="flex items-center gap-2">
                     {doneCount === steps.length && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-2.5 py-0.5 text-xs font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
                         <CheckCircle2 className="h-3 w-3" />
                         Все шаги пройдены
                       </span>
@@ -278,7 +278,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
                       <button
                         type="button"
                         onClick={resetDoneSteps}
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] px-2.5 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-slate-100 dark:border-white/[0.14] dark:text-[#D1D1D6] dark:hover:bg-white/[0.1]"
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] px-2.5 py-0.5 text-xs font-medium text-[#475569] hover:bg-slate-100 dark:border-white/[0.14] dark:text-[#D1D1D6] dark:hover:bg-white/[0.1]"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Сбросить
@@ -346,7 +346,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
                               decoding="async"
                               className="aspect-[12/7] w-full object-cover transition duration-200 group-hover:scale-[1.01]"
                             />
-                            <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                            <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
                               <ZoomIn className="h-3.5 w-3.5" />
                               Увеличить
                             </span>

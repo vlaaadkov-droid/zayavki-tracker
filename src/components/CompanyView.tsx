@@ -1577,22 +1577,22 @@ export function CompanyView({
                                       type="text"
                                       value={editingWorkshopName}
                                       onChange={(e) => setEditingWorkshopName(e.target.value)}
-                                      className="h-6 w-28 rounded-full border border-slate-900/[0.2] bg-white px-2.5 text-xs text-[#0F172A] dark:border-white/[0.15] dark:bg-zinc-900 dark:text-white"
+                                      className="h-8 w-32 rounded-full border border-slate-900/[0.2] bg-white px-3 text-xs text-[#0F172A] dark:border-white/[0.15] dark:bg-zinc-900 dark:text-white"
                                       autoFocus
                                     />
                                     <button
                                       type="submit"
                                       disabled={isSavingWorkshop}
-                                      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#34C759]/15 text-[#1B7A34] dark:text-[#30D158]"
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#34C759]/15 text-[#1B7A34] dark:text-[#30D158]"
                                     >
-                                      <Check className="h-3 w-3" />
+                                      <Check className="h-3.5 w-3.5" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setEditingWorkshopId(null)}
-                                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1]"
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1]"
                                     >
-                                      <X className="h-3 w-3" />
+                                      <X className="h-3.5 w-3.5" />
                                     </button>
                                   </form>
                                 );
@@ -1659,12 +1659,12 @@ export function CompanyView({
                                 }))
                               }
                               placeholder="+ Цех (напр. Цех 11)"
-                              className="h-7 flex-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                              className="h-8 flex-1 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                             />
                             <button
                               type="submit"
                               disabled={!workshopDraft.trim() || addingWorkshopSiteId === site.id}
-                              className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-xs font-semibold text-[#0062CC] disabled:opacity-45 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                              className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] disabled:opacity-45 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                             >
                               <Plus className="h-3 w-3" />
                               <span>Цех</span>

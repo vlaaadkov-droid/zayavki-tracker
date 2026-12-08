@@ -308,14 +308,14 @@ export function RoleActionBanner({
           <div className="flex min-w-0 items-center gap-2 text-[#1C1C1E] dark:text-[#F5F5F7]">
             <Mail className="h-3.5 w-3.5 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             <span className="text-xs">
-              Подключите Яндекс.Почту (занимает 1 минуту), чтобы отправлять Excel и PDF-счета коллегам одной кнопкой.
+              Подключите почту (занимает 1 минуту), чтобы отправлять Excel и PDF-счета коллегам одной кнопкой.
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenMailSettings}
-              className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-[#0062CC]/25 bg-white px-2.5 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
+              className="ios-pill-btn inline-flex h-8 items-center rounded-full border border-[#0062CC]/25 bg-white px-3 text-xs font-semibold text-[#0062CC] hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-[#64D2FF]/25 dark:bg-white/[0.1] dark:text-[#64D2FF]"
             >
               Подключить
             </button>
@@ -324,7 +324,7 @@ export function RoleActionBanner({
               onClick={dismissMailBanner}
               aria-label="Скрыть подсказку"
               title="Скрыть подсказку"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -18,11 +18,11 @@ interface CustomSelectProps<T extends string = string> {
 }
 
 const VARIANT_CLASSES: Record<'pill' | 'field' | 'compact', string> = {
-  pill: 'h-9 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:hover:bg-zinc-800 dark:focus:border-[#0A84FF]',
+  pill: 'h-9 md:h-10 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:hover:bg-zinc-800 dark:focus:border-[#0A84FF]',
   field:
-    'h-9 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 text-[13px] font-medium text-[#0F172A] transition hover:bg-slate-50 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:hover:bg-zinc-800 dark:focus:border-[#0A84FF]',
+    'h-10 w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 text-[13px] font-medium text-[#0F172A] transition hover:bg-slate-50 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:hover:bg-zinc-800 dark:focus:border-[#0A84FF]',
   compact:
-    'h-7 rounded-full border border-slate-900/[0.18] bg-slate-100 px-2.5 text-[13px] font-medium text-[#0F172A] transition hover:bg-slate-200 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#E5E5EA] dark:hover:bg-white/[0.14] dark:focus:border-[#0A84FF]',
+    'h-8 rounded-full border border-slate-900/[0.18] bg-slate-100 px-3 text-[13px] font-medium text-[#0F172A] transition hover:bg-slate-200 focus:border-[#0062CC] focus:outline-none dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#E5E5EA] dark:hover:bg-white/[0.14] dark:focus:border-[#0A84FF]',
 };
 
 export function CustomSelect<T extends string = string>({
