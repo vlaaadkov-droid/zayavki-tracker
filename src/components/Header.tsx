@@ -1,4 +1,16 @@
-import { FileSpreadsheet, HelpCircle, Moon, Plus, Settings, Sun, Wallet } from 'lucide-react';
+import {
+  Building2,
+  ClipboardList,
+  FileSpreadsheet,
+  HelpCircle,
+  Moon,
+  Package,
+  Plus,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Wallet,
+} from 'lucide-react';
 import { getPublicAdminRoleLabel, ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
@@ -83,31 +95,33 @@ export function Header({
     : null;
 
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-0.5 dark:border-white/[0.12] dark:bg-white/[0.08]">
+    <div className="inline-flex w-full md:w-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
           activeView === 'requests'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
+        <ClipboardList className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
         <span>Заявки</span>
       </button>
       {showApprovalsTab && (
         <button
           type="button"
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
             activeView === 'approvals'
               ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
           }`}
         >
+          <ShieldCheck className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
           <span>Согласование</span>
           {pendingApprovalsCount > 0 && (
-            <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
+            <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1.5 text-[11px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
               {pendingApprovalsCount}
             </span>
           )}
@@ -117,18 +131,18 @@ export function Header({
         <button
           type="button"
           onClick={() => onChangeView('budgets')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
             activeView === 'budgets'
               ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
           }`}
         >
-          <Wallet className="hidden h-3.5 w-3.5 sm:inline opacity-80" />
+          <Wallet className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
           <span>Бюджеты</span>
           {unsetBudgetsCount > 0 && (
             <span
               title={`Не задан лимит для ${unsetBudgetsCount} площ.`}
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF9500] dark:bg-[#FFD60A]"
+              className="h-2 w-2 shrink-0 rounded-full bg-[#FF9500] dark:bg-[#FFD60A]"
             />
           )}
         </button>
@@ -136,12 +150,13 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
           activeView === 'catalog'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
+        <Package className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
         <span>Каталог</span>
         <span className="hidden sm:inline font-mono text-xs opacity-80 tabular-nums">
           {catalogCount}
@@ -150,12 +165,13 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('company')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-7 items-center justify-center rounded-full px-2 sm:px-3 text-[11.5px] sm:text-[13px] transition ${
+        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
           activeView === 'company'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
+        <Building2 className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
         <span>Компания</span>
       </button>
     </div>
@@ -213,9 +229,9 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="hidden min-[420px]:inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+                className="hidden min-[420px]:inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
               >
-                <HelpCircle className="h-4 w-4" />
+                <HelpCircle className="h-[18px] w-[18px]" />
               </button>
             )}
 
@@ -224,9 +240,13 @@ export function Header({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
               title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+              className="inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? (
+                <Sun className="h-[18px] w-[18px]" />
+              ) : (
+                <Moon className="h-[18px] w-[18px]" />
+              )}
             </button>
 
             <button
@@ -238,9 +258,9 @@ export function Header({
                   ? 'Настройки · Облачная синхронизация активна'
                   : 'Настройки · Локальный режим'
               }
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+              className="relative inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-[18px] w-[18px]" />
               {storageMode === 'supabase' && (
                 <span
                   aria-hidden="true"
@@ -258,9 +278,9 @@ export function Header({
                 <button
                   type="button"
                   onClick={onTriggerExcelUpload}
-                  className="ios-pill-btn hidden sm:inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  className="ios-pill-btn hidden sm:inline-flex h-9 md:h-10 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-4 text-xs md:text-[13.5px] font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#475569] dark:text-[#CBD5E1]" />
+                  <FileSpreadsheet className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
                   <span>Загрузить Excel</span>
                 </button>
 
@@ -268,9 +288,9 @@ export function Header({
                   type="button"
                   onClick={onOpenQuickDraft}
                   aria-label="Создать новую заявку"
-                  className="ios-btn-blue inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] sm:w-auto sm:px-3.5"
+                  className="ios-btn-blue inline-flex h-9 w-9 md:h-10 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] md:text-[13.5px] sm:w-auto sm:px-4"
                 >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
                   <span className="hidden sm:inline">Новая заявка</span>
                 </button>
               </>

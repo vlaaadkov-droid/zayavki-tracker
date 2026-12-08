@@ -73,12 +73,12 @@ export function NotificationsPopover({
             ? `Уведомления (${unreadCount} непрочитанных)`
             : 'Уведомления и Push'
         }
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+        className="relative inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
       >
         {isPushSubscribed ? (
-          <BellRing className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+          <BellRing className="h-[18px] w-[18px] text-[#0062CC] dark:text-[#64D2FF]" />
         ) : (
-          <Bell className="h-4 w-4" />
+          <Bell className="h-[18px] w-[18px]" />
         )}
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-xs font-bold leading-4 text-white ring-2 ring-white dark:bg-[#FF453A] dark:ring-[#1C1C1E]">
