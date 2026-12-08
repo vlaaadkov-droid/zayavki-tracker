@@ -35,9 +35,12 @@ interface QuickDraftModalProps {
 interface DraftRow {
   tempId: string;
   name: string;
+  specs: string;
+  article: string;
+  link: string;
   quantity: string;
   unit: string;
-  noteOrLink: string;
+  price: string;
 }
 
 export function QuickDraftModal({
@@ -67,9 +70,12 @@ export function QuickDraftModal({
   }, [defaultSiteId, isOpen, sites]);
 
   const [itemName, setItemName] = useState('');
+  const [itemSpecs, setItemSpecs] = useState('');
+  const [itemArticle, setItemArticle] = useState('');
+  const [itemLink, setItemLink] = useState('');
   const [itemQty, setItemQty] = useState('1');
   const [itemUnit, setItemUnit] = useState('шт');
-  const [itemExtra, setItemExtra] = useState('');
+  const [itemPrice, setItemPrice] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   if (!isOpen) return null;
@@ -82,14 +88,20 @@ export function QuickDraftModal({
       {
         tempId: createUuid(),
         name: clean,
+        specs: itemSpecs.trim(),
+        article: itemArticle.trim(),
+        link: itemLink.trim(),
         quantity: itemQty || '1',
         unit: itemUnit.trim() || 'шт',
-        noteOrLink: itemExtra.trim(),
+        price: itemPrice.trim(),
       },
     ]);
     setItemName('');
+    setItemSpecs('');
+    setItemArticle('');
+    setItemLink('');
     setItemQty('1');
-    setItemExtra('');
+    setItemPrice('');
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -102,36 +114,40 @@ export function QuickDraftModal({
       allRows.push({
         tempId: createUuid(),
         name: itemName.trim(),
+        specs: itemSpecs.trim(),
+        article: itemArticle.trim(),
+        link: itemLink.trim(),
         quantity: itemQty || '1',
         unit: itemUnit.trim() || 'шт',
-        noteOrLink: itemExtra.trim(),
+        price: itemPrice.trim(),
       });
     }
 
     const items: RequestItem[] = allRows.map((row) => {
-      const isUrl = /^(https?:\/\/|www\.)/i.test(row.noteOrLink);
-      const link = isUrl
-        ? /^www\./i.test(row.noteOrLink)
-          ? `https://${row.noteOrLink}`
-          : row.noteOrLink
+      const rawLink = row.link.trim();
+      const link = rawLink
+        ? /^www\./i.test(rawLink)
+          ? `https://${rawLink}`
+          : rawLink
         : '';
-      const article = !isUrl ? row.noteOrLink : '';
       const qty = Math.max(0, Number.parseFloat(row.quantity.replace(',', '.')) || 1);
+      const price = Math.max(0, Number.parseFloat(row.price.replace(',', '.')) || 0);
+      const sum = Math.round(qty * price * 100) / 100;
 
       return {
         id: createUuid(),
         section: '',
         name: row.name,
-        specs: '',
+        specs: row.specs,
         model: '',
         manufacturer: '',
         unit: row.unit,
         quantity: qty,
         receivedQuantity: 0,
-        article,
+        article: row.article,
         link,
-        price: 0,
-        sum: 0,
+        price,
+        sum,
         priority: 'Средний',
         received: false,
       };
@@ -154,9 +170,12 @@ export function QuickDraftModal({
       setNotes('');
       setRows([]);
       setItemName('');
+      setItemSpecs('');
+      setItemArticle('');
+      setItemLink('');
       setItemQty('1');
       setItemUnit('шт');
-      setItemExtra('');
+      setItemPrice('');
       onClose();
     } finally {
       setIsSaving(false);
@@ -314,19 +333,19 @@ export function QuickDraftModal({
             </div>
           </div>
 
-          {/* Быстрое добавление позиций в 1 строку */}
+          {/* Позиции заявки (по шаблону) */}
           <div className="ios-card rounded-2xl p-3.5">
             <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-              Быстрое добавление позиций (на бегу)
+              Позиции заявки (по шаблону)
             </div>
 
-            <div className="mt-2 grid grid-cols-12 gap-2">
+            <div className="mt-2.5 grid grid-cols-12 gap-2">
               <input
                 type="text"
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
-                placeholder="Наименование товара"
-                className="col-span-12 sm:col-span-5 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                placeholder="Наименование товара *"
+                className="col-span-12 sm:col-span-6 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
               <input
                 type="number"
@@ -341,14 +360,36 @@ export function QuickDraftModal({
                 value={itemUnit}
                 onChange={(e) => setItemUnit(e.target.value)}
                 placeholder="Ед."
-                className="col-span-3 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                className="col-span-4 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="number"
+                step="any"
+                value={itemPrice}
+                onChange={(e) => setItemPrice(e.target.value)}
+                placeholder="Цена, ₽"
+                className="col-span-4 sm:col-span-2 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 font-mono text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
               <input
                 type="text"
-                value={itemExtra}
-                onChange={(e) => setItemExtra(e.target.value)}
-                placeholder="Артикул или URL"
-                className="col-span-5 sm:col-span-3 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                value={itemSpecs}
+                onChange={(e) => setItemSpecs(e.target.value)}
+                placeholder="Характеристики / марка / параметры (опционально)"
+                className="col-span-12 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={itemArticle}
+                onChange={(e) => setItemArticle(e.target.value)}
+                placeholder="Артикул"
+                className="col-span-12 sm:col-span-5 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+              />
+              <input
+                type="text"
+                value={itemLink}
+                onChange={(e) => setItemLink(e.target.value)}
+                placeholder="Ссылка (URL)"
+                className="col-span-12 sm:col-span-7 rounded-xl border border-slate-900/[0.2] bg-white px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
               />
             </div>
 
@@ -364,35 +405,53 @@ export function QuickDraftModal({
 
             {rows.length > 0 && (
               <ul className="mt-2.5 divide-y divide-slate-900/[0.08] rounded-xl border border-slate-900/[0.12] bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-zinc-900/80">
-                {rows.map((r) => (
-                  <li
-                    key={r.tempId}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-                        {r.name}
-                      </span>
-                      <span className="ml-2 font-mono text-[#475569] dark:text-[#CBD5E1]">
-                        {r.quantity} {r.unit}
-                      </span>
-                      {r.noteOrLink && (
-                        <span className="ml-2 truncate text-xs text-[#007AFF] dark:text-[#0A84FF]">
-                          {r.noteOrLink}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRows((prev) => prev.filter((item) => item.tempId !== r.tempId))
-                      }
-                      className="p-1 text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF3B30]"
+                {rows.map((r) => {
+                  const qtyNum = Number.parseFloat(r.quantity.replace(',', '.')) || 1;
+                  const priceNum = Number.parseFloat(r.price.replace(',', '.')) || 0;
+                  const sumNum = Math.round(qtyNum * priceNum * 100) / 100;
+                  return (
+                    <li
+                      key={r.tempId}
+                      className="flex items-start justify-between gap-2 px-3 py-2 text-xs"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
+                            {r.name}
+                          </span>
+                          <span className="font-mono text-[#475569] dark:text-[#CBD5E1]">
+                            {r.quantity} {r.unit}
+                          </span>
+                          {priceNum > 0 && (
+                            <span className="font-mono text-[#0062CC] dark:text-[#64D2FF]">
+                              × {priceNum.toLocaleString('ru-RU')} ₽ = {sumNum.toLocaleString('ru-RU')} ₽
+                            </span>
+                          )}
+                        </div>
+                        {(r.specs || r.article || r.link) && (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                            {r.specs && <span>{r.specs}</span>}
+                            {r.article && <span className="font-mono">Арт: {r.article}</span>}
+                            {r.link && (
+                              <span className="truncate text-[#007AFF] dark:text-[#0A84FF]">
+                                {r.link}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRows((prev) => prev.filter((item) => item.tempId !== r.tempId))
+                        }
+                        className="shrink-0 p-1 text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF3B30]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
