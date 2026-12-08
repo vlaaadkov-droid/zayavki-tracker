@@ -29,8 +29,13 @@ import {
   ORG_ROLE_ORDER,
   PUBLIC_ADMIN_ROLE_BADGE_CLASS,
 } from '../constants/organization';
-import { buildInviteUrl } from '../services/organizationService';
+import {
+  buildInviteShareText,
+  buildInviteUrl,
+  extractInviteCodeFromInput,
+} from '../services/organizationService';
 import type {
+  InvitePreview,
   Organization,
   OrganizationInvite,
   OrganizationMember,
@@ -74,6 +79,7 @@ interface CompanyViewProps {
     settings?: Record<string, unknown>
   ) => Promise<boolean>;
   onDeleteOrganization?: (orgId: string, confirmName: string) => Promise<boolean>;
+  onPreviewInvite?: (code: string) => Promise<InvitePreview>;
   onJoinByInviteCode: (
     code: string,
     fullName: string,
@@ -85,7 +91,7 @@ interface CompanyViewProps {
     label?: string;
     maxUses?: number;
     daysValid?: number;
-  }) => Promise<boolean>;
+  }) => Promise<OrganizationInvite | null>;
   onDeleteInvite: (inviteId: string) => Promise<void>;
   onUpdateMember: (params: {
     userId: string;
@@ -140,6 +146,7 @@ export function CompanyView({
   onCreateOrganization,
   onRenameOrganization,
   onDeleteOrganization,
+  onPreviewInvite,
   onJoinByInviteCode,
   onCreateInvite,
   onDeleteInvite,
@@ -167,11 +174,16 @@ export function CompanyView({
   const [joinFullName, setJoinFullName] = useState('');
   const [joinPosition, setJoinPosition] = useState('');
   const [isJoiningOrg, setIsJoiningOrg] = useState(false);
+  const [isCheckingInvite, setIsCheckingInvite] = useState(false);
+  const [checkedInviteCode, setCheckedInviteCode] = useState('');
+  const [checkedInvitePreview, setCheckedInvitePreview] = useState<InvitePreview | null>(null);
+  const [showJoinOrgForm, setShowJoinOrgForm] = useState(false);
 
   const [inviteRole, setInviteRole] = useState<OrgRole>('buyer');
   const [inviteSiteId, setInviteSiteId] = useState<string>('none');
   const [inviteLabel, setInviteLabel] = useState('');
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
+  const [lastCreatedInvite, setLastCreatedInvite] = useState<OrganizationInvite | null>(null);
 
   const [siteName, setSiteName] = useState('');
   const [siteCode, setSiteCode] = useState('');
@@ -322,6 +334,191 @@ export function CompanyView({
     </form>
   );
 
+  const normalizedJoinInput = extractInviteCodeFromInput(joinCode);
+
+  const handleCheckInvite = async () => {
+    const clean = normalizedJoinInput;
+    if (!clean || isCheckingInvite) return;
+    setJoinCode(clean);
+    if (!onPreviewInvite) {
+      setCheckedInviteCode(clean);
+      setCheckedInvitePreview({ valid: true });
+      return;
+    }
+    setIsCheckingInvite(true);
+    try {
+      const res = await onPreviewInvite(clean);
+      setCheckedInviteCode(clean);
+      setCheckedInvitePreview(res);
+    } finally {
+      setIsCheckingInvite(false);
+    }
+  };
+
+  const joinCompanyCard = (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const clean = normalizedJoinInput;
+        if (!clean || isJoiningOrg) return;
+        if (onPreviewInvite && (!checkedInvitePreview || checkedInviteCode !== clean)) {
+          await handleCheckInvite();
+          return;
+        }
+        if (checkedInvitePreview && !checkedInvitePreview.valid) return;
+        setIsJoiningOrg(true);
+        try {
+          const ok = await onJoinByInviteCode(clean, joinFullName, joinPosition);
+          if (ok) {
+            setJoinCode('');
+            setCheckedInviteCode('');
+            setCheckedInvitePreview(null);
+            setShowJoinOrgForm(false);
+          }
+        } finally {
+          setIsJoiningOrg(false);
+        }
+      }}
+      className="ios-card space-y-3 rounded-3xl p-5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[#248A3D] dark:text-[#30D158]" />
+          <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+            Вступить в компанию
+          </h3>
+        </div>
+        {organization && (
+          <button
+            type="button"
+            onClick={() => setShowJoinOrgForm(false)}
+            className="text-xs text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white"
+          >
+            Свернуть
+          </button>
+        )}
+      </div>
+      <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
+        Вставьте ссылку доступа или введите короткий код (например,{' '}
+        <code className="font-mono">AL-7K9M2P</code>) — пробелы и дефисы обработаются автоматически.
+      </p>
+
+      <div>
+        <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+          Ссылка или код доступа
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            required
+            value={joinCode}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const extracted = raw.includes('invite=') || /^https?:\/\//i.test(raw)
+                ? extractInviteCodeFromInput(raw)
+                : raw;
+              setJoinCode(extracted);
+              if (checkedInviteCode && extractInviteCodeFromInput(extracted) !== checkedInviteCode) {
+                setCheckedInvitePreview(null);
+              }
+            }}
+            placeholder="Вставьте ссылку или код (напр. AL-7K9M2P)"
+            className={`${INPUT_CLASS} flex-1 font-mono`}
+          />
+          {onPreviewInvite && (
+            <button
+              type="button"
+              disabled={isCheckingInvite || !normalizedJoinInput}
+              onClick={() => void handleCheckInvite()}
+              className="ios-pill-btn inline-flex h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-4 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              {isCheckingInvite && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>Проверить</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {checkedInvitePreview && checkedInviteCode === normalizedJoinInput && (
+        checkedInvitePreview.valid ? (
+          <div className="rounded-2xl border border-[#34C759]/25 bg-[#34C759]/10 p-3.5 text-xs dark:border-[#30D158]/30 dark:bg-[#30D158]/12">
+            <div className="font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+              {checkedInvitePreview.orgName || 'Компания'}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[#334155] dark:text-[#E5E5EA]">
+              <span>
+                Роль:{' '}
+                <strong>
+                  {checkedInvitePreview.role
+                    ? ORG_ROLE_META[checkedInvitePreview.role].label
+                    : 'Участник'}
+                </strong>
+              </span>
+              {checkedInvitePreview.siteName && (
+                <span>· Площадка: {checkedInvitePreview.siteName}</span>
+              )}
+            </div>
+            {checkedInvitePreview.alreadyMember && (
+              <div className="mt-1.5 font-medium text-[#1B7A34] dark:text-[#30D158]">
+                Вы уже состоите в этой компании — можно сразу перейти в неё.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 p-3 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+            {checkedInvitePreview.error || 'Ключ доступа недействителен'}
+          </div>
+        )
+      )}
+
+      {(!checkedInvitePreview || (checkedInvitePreview.valid && !checkedInvitePreview.alreadyMember)) && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+              Ваше имя (ФИО)
+            </label>
+            <input
+              type="text"
+              value={joinFullName}
+              onChange={(e) => setJoinFullName(e.target.value)}
+              placeholder="Петров Антон"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+              Должность
+            </label>
+            <input
+              type="text"
+              value={joinPosition}
+              onChange={(e) => setJoinPosition(e.target.value)}
+              placeholder="Снабженец / Инженер"
+              className={INPUT_CLASS}
+            />
+          </div>
+        </div>
+      )}
+
+      {(!onPreviewInvite || (checkedInvitePreview?.valid && checkedInviteCode === normalizedJoinInput)) && (
+        <button
+          type="submit"
+          disabled={isJoiningOrg || !normalizedJoinInput}
+          className="ios-btn-blue inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-semibold text-white disabled:opacity-50"
+        >
+          {isJoiningOrg ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <UserPlus className="h-4 w-4" />
+          )}
+          <span>
+            {checkedInvitePreview?.alreadyMember ? 'Перейти в компанию' : 'Вступить в компанию'}
+          </span>
+        </button>
+      )}
+    </form>
+  );
+
   if (!organization) {
     return (
       <section className="space-y-4">
@@ -371,88 +568,7 @@ export function CompanyView({
           className={`grid grid-cols-1 gap-4 ${canCreateOrganization ? 'lg:grid-cols-2' : 'max-w-xl'}`}
         >
           {canCreateOrganization && createCompanyForm}
-
-          {/* Присоединение по коду */}
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!joinCode.trim() || isJoiningOrg) return;
-              setIsJoiningOrg(true);
-              try {
-                await onJoinByInviteCode(joinCode, joinFullName, joinPosition);
-              } finally {
-                setIsJoiningOrg(false);
-              }
-            }}
-            className="ios-card space-y-3 rounded-3xl p-5"
-          >
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#248A3D] dark:text-[#30D158]" />
-              <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Подключиться по ключу доступа
-              </h3>
-            </div>
-            <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-              Если администратор прислал вам ключ вида{' '}
-              <code className="font-mono">ZVK-XXXXXX</code> (или{' '}
-              <code className="font-mono">PTF-XXXXXX</code>), введите его ниже — ваша роль и
-              площадка подключатся автоматически.
-            </p>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Ключ доступа
-              </label>
-              <input
-                type="text"
-                required
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="ZVK-XXXXXX"
-                className={`${INPUT_CLASS} font-mono uppercase`}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                  Ваше имя (ФИО)
-                </label>
-                <input
-                  type="text"
-                  value={joinFullName}
-                  onChange={(e) => setJoinFullName(e.target.value)}
-                  placeholder="Петров Антон"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                  Должность
-                </label>
-                <input
-                  type="text"
-                  value={joinPosition}
-                  onChange={(e) => setJoinPosition(e.target.value)}
-                  placeholder="Снабженец / Инженер"
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isJoiningOrg || !joinCode.trim()}
-              className="ios-pill-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-900/[0.14] bg-white text-xs font-semibold text-[#1C1C1E] transition hover:bg-slate-100 dark:hover:bg-white/[0.14] disabled:opacity-50 dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-            >
-              {isJoiningOrg ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserPlus className="h-4 w-4" />
-              )}
-              <span>Вступить в компанию</span>
-            </button>
-          </form>
+          {joinCompanyCard}
         </div>
       </section>
     );
@@ -528,6 +644,15 @@ export function CompanyView({
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={() => setShowJoinOrgForm((prev) => !prev)}
+            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#248A3D]/25 bg-[#34C759]/10 px-3.5 text-xs font-semibold text-[#1B7A34] dark:border-[#30D158]/25 dark:bg-[#30D158]/15 dark:text-[#30D158]"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>+ Вступить в компанию</span>
+          </button>
+
           {canCreateOrganization && (
             <button
               type="button"
@@ -594,6 +719,8 @@ export function CompanyView({
       </div>
 
       {canCreateOrganization && showNewOrgForm && createCompanyForm}
+
+      {showJoinOrgForm && joinCompanyCard}
 
       {showOrgSettings && onRenameOrganization && (
         <form
@@ -679,12 +806,15 @@ export function CompanyView({
               if (isCreatingInvite) return;
               setIsCreatingInvite(true);
               try {
-                const ok = await onCreateInvite({
+                const created = await onCreateInvite({
                   role: inviteRole,
                   siteId: inviteSiteId === 'none' ? null : inviteSiteId,
                   label: inviteLabel,
                 });
-                if (ok) setInviteLabel('');
+                if (created) {
+                  setInviteLabel('');
+                  setLastCreatedInvite(created);
+                }
               } finally {
                 setIsCreatingInvite(false);
               }
@@ -743,6 +873,80 @@ export function CompanyView({
             </button>
           </form>
 
+          {lastCreatedInvite && (
+            <div className="rounded-2xl border border-[#34C759]/30 bg-[#34C759]/10 p-3.5 dark:border-[#30D158]/30 dark:bg-[#30D158]/12">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-[#1B7A34] dark:text-[#30D158]">
+                    Ключ доступа выпущен (действует 7 дней)
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                      {lastCreatedInvite.code}
+                    </span>
+                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      {ORG_ROLE_META[lastCreatedInvite.role].label}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLastCreatedInvite(null)}
+                  className="text-xs text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white"
+                >
+                  Скрыть
+                </button>
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onCopyText(
+                      buildInviteUrl(lastCreatedInvite.code),
+                      `Ссылка доступа ${lastCreatedInvite.code} скопирована`
+                    )
+                  }
+                  className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>Скопировать ссылку</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onCopyText(
+                      lastCreatedInvite.code,
+                      `Код ${lastCreatedInvite.code} скопирован`
+                    )
+                  }
+                  className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Скопировать код</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const invSite = sites.find((s) => s.id === lastCreatedInvite.siteId);
+                    onCopyText(
+                      buildInviteShareText({
+                        code: lastCreatedInvite.code,
+                        orgName: organization.name,
+                        roleLabel: ORG_ROLE_META[lastCreatedInvite.role].label,
+                        siteName: invSite?.name ?? null,
+                      }),
+                      'Текст приглашения со ссылкой и кодом скопирован'
+                    );
+                  }}
+                  className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Скопировать текст целиком</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {invites.length > 0 && (
             <div className="space-y-2 pt-1">
               <div className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
@@ -781,7 +985,7 @@ export function CompanyView({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -792,16 +996,47 @@ export function CompanyView({
                           }
                           className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
-                          <Copy className="h-3 w-3" />
+                          <Link2 className="h-3 w-3" />
                           <span>Ссылка</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => void onDeleteInvite(inv.id)}
-                          aria-label={`Удалить ключ доступа ${inv.code}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                          onClick={() =>
+                            onCopyText(inv.code, `Код ${inv.code} скопирован`)
+                          }
+                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Copy className="h-3 w-3" />
+                          <span>Код</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCopyText(
+                              buildInviteShareText({
+                                code: inv.code,
+                                orgName: organization.name,
+                                roleLabel: ORG_ROLE_META[inv.role].label,
+                                siteName: invSite?.name ?? null,
+                              }),
+                              'Текст приглашения скопирован'
+                            );
+                          }}
+                          title="Скопировать текст со ссылкой и кодом (удобно для iPhone PWA)"
+                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>Текст</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteInvite(inv.id)}
+                          aria-label={`Отозвать ключ доступа ${inv.code}`}
+                          title="Отозвать ключ доступа"
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 px-2.5 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          <span>Отозвать</span>
                         </button>
                       </div>
                     </div>

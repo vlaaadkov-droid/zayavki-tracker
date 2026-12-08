@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   acceptOrgInvite,
   assignRequestBuyer,
+  captureInviteCodeFromLocation,
   clearPendingInviteCode,
   clearSavedWorkspaceId,
   consumePendingJoinProfile,
@@ -9,15 +10,16 @@ import {
   createOrgSite,
   createOrgWorkshop,
   createOrganization,
-  deleteOrgInvite,
   deleteOrgWorkshop,
   deleteOrganization,
   fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
   migrateMyRequestsToOrg,
+  previewOrgInvite,
   renameOrgWorkshop,
   renameOrganization,
+  revokeOrgInvite,
   setSavedWorkspaceId,
   updateMyOrgProfile,
   updateOrgMember,
@@ -26,9 +28,12 @@ import {
 import { getActiveOrgContext, setActiveOrgContext } from '../services/storageService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import type {
+  InvitePreview,
   OrgRole,
   OrganizationContextData,
+  OrganizationInvite,
 } from '../types/procurement';
+import type { PendingInviteModalState } from '../components/InviteConfirmModal';
 
 const EMPTY_CONTEXT: OrganizationContextData = {
   isPlatformAdmin: false,
@@ -63,6 +68,13 @@ export function useOrganization({
   const [context, setContext] = useState<OrganizationContextData>(EMPTY_CONTEXT);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>('');
   const [isLoadingOrg, setIsLoadingOrg] = useState(false);
+  const [pendingInviteModal, setPendingInviteModal] = useState<PendingInviteModalState | null>(
+    null
+  );
+  const [pendingJoinProfile, setPendingJoinProfile] = useState<{
+    fullName: string;
+    position: string;
+  }>({ fullName: '', position: '' });
 
   const activeWorkspaceRef = useRef(activeWorkspaceId);
   activeWorkspaceRef.current = activeWorkspaceId;
@@ -132,38 +144,6 @@ export function useOrganization({
               ? (savedForUser || '')
               : activeWorkspaceRef.current;
 
-        const pendingInvite = getPendingInviteCode();
-        let acceptedNewInvite = false;
-        if (pendingInvite) {
-          const joinProfile = consumePendingJoinProfile();
-          try {
-            const accepted = await acceptOrgInvite(
-              pendingInvite,
-              joinProfile.fullName,
-              joinProfile.position
-            );
-            clearPendingInviteCode();
-            if (accepted.orgId) {
-              targetWorkspace = accepted.orgId;
-              setActiveWorkspaceId(accepted.orgId);
-              setSavedWorkspaceId(accepted.orgId, authUserId);
-            }
-            acceptedNewInvite = true;
-            onShowToast(
-              `Вы присоединились к компании «${accepted.orgName}»`,
-              'success'
-            );
-          } catch (err) {
-            clearPendingInviteCode();
-            onShowToast(
-              err instanceof Error
-                ? err.message
-                : 'Не удалось применить приглашение в компанию',
-              'error'
-            );
-          }
-        }
-
         const preferredOrgId =
           targetWorkspace && targetWorkspace !== 'personal' ? targetWorkspace : null;
         const next = await fetchMyOrganizationContext(preferredOrgId);
@@ -187,7 +167,7 @@ export function useOrganization({
         setContext(next);
         const { changedOrg } = syncStorageContext(next, resolvedWorkspace);
 
-        if (isInitialForUser || acceptedNewInvite || changedOrg || overrideWorkspaceId !== undefined) {
+        if (isInitialForUser || changedOrg || overrideWorkspaceId !== undefined) {
           await onOrgRequestsChanged?.();
         }
       } catch {
@@ -207,12 +187,75 @@ export function useOrganization({
     if (!authUserId || !isSupabaseConfigured) {
       setContext(EMPTY_CONTEXT);
       setActiveWorkspaceId('');
+      setPendingInviteModal(null);
       lastSyncedStorageOrgRef.current = null;
       initializedForUserRef.current = null;
       return;
     }
     void refreshOrganization();
   }, [authUserId, refreshOrganization]);
+
+  const openPendingInviteModal = useCallback(async (code: string) => {
+    setPendingInviteModal({ code, loading: true, preview: null });
+    const profile = consumePendingJoinProfile();
+    if (profile.fullName || profile.position) {
+      setPendingJoinProfile(profile);
+    }
+    try {
+      const preview = await previewOrgInvite(code);
+      setPendingInviteModal({ code, loading: false, preview });
+    } catch (err) {
+      setPendingInviteModal({
+        code,
+        loading: false,
+        preview: {
+          valid: false,
+          error: err instanceof Error ? err.message : 'Не удалось проверить ключ доступа',
+        },
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authUserId || !isSupabaseConfigured) return;
+    const fromUrl = captureInviteCodeFromLocation();
+    const pending = fromUrl || getPendingInviteCode();
+    if (!pending) return;
+    void openPendingInviteModal(pending);
+  }, [authUserId, openPendingInviteModal]);
+
+  const handleConfirmPendingInvite = useCallback(
+    async (fullName: string, position: string) => {
+      if (!pendingInviteModal) return;
+      try {
+        const res = await acceptOrgInvite(pendingInviteModal.code, fullName, position);
+        clearPendingInviteCode();
+        setPendingInviteModal(null);
+        if (res.orgId) {
+          setActiveWorkspaceId(res.orgId);
+          setSavedWorkspaceId(res.orgId, authUserId);
+        }
+        await refreshOrganization(res.orgId || undefined);
+        onShowToast(
+          res.alreadyMember
+            ? `Вы уже состоите в «${res.orgName}» — переключили рабочее пространство`
+            : `Добро пожаловать в компанию «${res.orgName}»!`,
+          'success'
+        );
+      } catch (err) {
+        onShowToast(
+          err instanceof Error ? err.message : 'Не удалось применить ключ доступа',
+          'error'
+        );
+      }
+    },
+    [authUserId, onShowToast, pendingInviteModal, refreshOrganization]
+  );
+
+  const handleDismissPendingInvite = useCallback(() => {
+    clearPendingInviteCode();
+    setPendingInviteModal(null);
+  }, []);
 
   const handleSelectWorkspace = useCallback(
     async (workspaceId: string) => {
@@ -256,17 +299,27 @@ export function useOrganization({
           setSavedWorkspaceId(res.orgId, authUserId);
         }
         await refreshOrganization(res.orgId || undefined);
-        onShowToast(`Добро пожаловать в компанию «${res.orgName}»!`, 'success');
+        onShowToast(
+          res.alreadyMember
+            ? `Вы уже состоите в «${res.orgName}» — переключили рабочее пространство`
+            : `Добро пожаловать в компанию «${res.orgName}»!`,
+          'success'
+        );
         return true;
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось принять приглашение',
+          err instanceof Error ? err.message : 'Не удалось применить ключ доступа',
           'error'
         );
         return false;
       }
     },
     [authUserId, onShowToast, refreshOrganization]
+  );
+
+  const handlePreviewInviteCode = useCallback(
+    async (code: string): Promise<InvitePreview> => previewOrgInvite(code),
+    []
   );
 
   const handleCreateInvite = useCallback(
@@ -276,22 +329,22 @@ export function useOrganization({
       label?: string;
       maxUses?: number;
       daysValid?: number;
-    }): Promise<boolean> => {
-      if (!context.organization) return false;
+    }): Promise<OrganizationInvite | null> => {
+      if (!context.organization) return null;
       try {
-        await createOrgInvite({
+        const created = await createOrgInvite({
           orgId: context.organization.id,
           ...params,
         });
         await refreshOrganization(context.organization.id);
-        onShowToast('Ссылка-приглашение создана', 'success');
-        return true;
+        onShowToast(`Ключ доступа ${created.code} выпущен`, 'success');
+        return created;
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось создать приглашение',
+          err instanceof Error ? err.message : 'Не удалось выпустить ключ доступа',
           'error'
         );
-        return false;
+        return null;
       }
     },
     [context.organization, onShowToast, refreshOrganization]
@@ -300,12 +353,12 @@ export function useOrganization({
   const handleDeleteInvite = useCallback(
     async (inviteId: string) => {
       try {
-        await deleteOrgInvite(inviteId);
+        await revokeOrgInvite(inviteId);
         await refreshOrganization(context.organization?.id);
-        onShowToast('Приглашение удалено', 'info');
+        onShowToast('Ключ доступа отозван', 'info');
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось удалить приглашение',
+          err instanceof Error ? err.message : 'Не удалось отозвать ключ доступа',
           'error'
         );
       }
@@ -622,12 +675,17 @@ export function useOrganization({
     personalRequestsCount: context.personalRequestsCount,
     isOrgAdmin: activeMembership?.role === 'admin',
     isLoadingOrg,
+    pendingInviteModal,
+    pendingJoinProfile,
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
     handleRenameOrganization,
     handleDeleteOrganization,
+    handlePreviewInviteCode,
     handleJoinByInviteCode,
+    handleConfirmPendingInvite,
+    handleDismissPendingInvite,
     handleCreateInvite,
     handleDeleteInvite,
     handleUpdateMember,

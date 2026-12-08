@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import {
@@ -21,18 +20,16 @@ import {
   signUpWithEmail,
 } from '../services/authService';
 import {
+  captureInviteCodeFromLocation,
   clearPendingInviteCode,
   getPendingInviteCode,
-  previewOrgInvite,
   savePendingJoinProfile,
-  setPendingInviteCode,
 } from '../services/organizationService';
 import {
   getRememberMePreference,
   getRememberedEmail,
   setRememberMePreference,
 } from '../services/supabaseClient';
-import type { InvitePreview } from '../types/procurement';
 import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
 import { markPendingSignupWelcome } from '../utils/welcome';
 
@@ -78,7 +75,6 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
   const [inviteCode, setInviteCode] = useState<string | null>(null);
-  const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -118,21 +114,14 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   }, [loginId, mode]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const urlCode = params.get('invite')?.trim().toUpperCase() || '';
-    const storedCode = getPendingInviteCode() || '';
-    const activeCode = urlCode || storedCode;
+    const captured = captureInviteCodeFromLocation();
+    const activeCode = captured || getPendingInviteCode();
     if (!activeCode) return;
 
-    setPendingInviteCode(activeCode);
     setInviteCode(activeCode);
-    if (urlCode) {
+    if (captured) {
       setMode('register');
     }
-    void previewOrgInvite(activeCode).then((preview) => {
-      setInvitePreview(preview);
-    });
   }, []);
 
   const handleSwitchMode = (nextMode: 'login' | 'register') => {
@@ -224,36 +213,16 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
 
       <div className="ios-sheet w-full max-w-sm rounded-3xl p-6">
         {inviteCode && (
-          <div
-            className={`mb-3 flex items-start justify-between gap-2 rounded-2xl border px-3 py-2 text-xs ${
-              invitePreview?.valid === false
-                ? 'border-[#FF3B30]/25 bg-[#FF3B30]/10 text-[#D70015] dark:text-[#FF6961]'
-                : 'border-[#0062CC]/25 bg-[#0062CC]/10 text-[#0058B8] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/15 dark:text-[#64D2FF]'
-            }`}
-          >
+          <div className="mb-3 flex items-start justify-between gap-2 rounded-2xl border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 py-2.5 text-xs text-[#0058B8] dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/15 dark:text-[#64D2FF]">
             <div className="flex min-w-0 items-start gap-2">
               <Building2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 leading-snug">
-                {invitePreview?.valid ? (
-                  <>
-                    <div className="font-semibold">
-                      Доступ в «{invitePreview.orgName}»
-                    </div>
-                    <div className="text-xs opacity-90">
-                      Роль:{' '}
-                      {invitePreview.role
-                        ? ORG_ROLE_META[invitePreview.role].label
-                        : 'Участник'}
-                      {invitePreview.siteName ? ` · ${invitePreview.siteName}` : ''}
-                    </div>
-                  </>
-                ) : invitePreview?.error ? (
-                  <span>
-                    Код {inviteCode}: {invitePreview.error}
-                  </span>
-                ) : (
-                  <span>Подключение к компании ({inviteCode})</span>
-                )}
+                <div className="font-semibold">
+                  У вас есть приглашение в компанию ({inviteCode})
+                </div>
+                <div className="mt-0.5 opacity-90">
+                  Войдите или зарегистрируйтесь, чтобы вступить.
+                </div>
               </div>
             </div>
             <button
@@ -261,17 +230,6 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
               onClick={() => {
                 clearPendingInviteCode();
                 setInviteCode(null);
-                setInvitePreview(null);
-                if (typeof window !== 'undefined' && window.location.search.includes('invite=')) {
-                  const params = new URLSearchParams(window.location.search);
-                  params.delete('invite');
-                  const qs = params.toString();
-                  window.history.replaceState(
-                    null,
-                    '',
-                    `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
-                  );
-                }
               }}
               aria-label="Сбросить ключ доступа"
               title="Убрать ключ доступа"

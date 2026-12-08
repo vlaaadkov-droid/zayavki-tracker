@@ -10,7 +10,8 @@ import type {
 import { triggerPushForNotification } from './pushService';
 import { supabaseClient } from './supabaseClient';
 
-export const PENDING_INVITE_STORAGE_KEY = 'procurement_pending_org_invite_v1';
+export const PENDING_INVITE_STORAGE_KEY = 'procurement_pending_invite';
+const LEGACY_PENDING_INVITE_STORAGE_KEY = 'procurement_pending_org_invite_v1';
 export const PENDING_JOIN_PROFILE_STORAGE_KEY = 'procurement_pending_join_profile_v1';
 export const ACTIVE_WORKSPACE_STORAGE_KEY = 'procurement_active_workspace_v1';
 
@@ -79,20 +80,67 @@ export function clearSavedWorkspaceId(userId?: string | null): void {
   }
 }
 
+export function normalizeInviteCodeForCompare(raw: string): string {
+  return extractInviteCodeFromInput(raw).replace(/[^A-Z0-9]/g, '');
+}
+
+export function extractInviteCodeFromInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  let candidate = trimmed;
+  const queryMatch = trimmed.match(/[?&]invite=([^&#\s]+)/i);
+  if (queryMatch?.[1]) {
+    try {
+      candidate = decodeURIComponent(queryMatch[1]);
+    } catch {
+      candidate = queryMatch[1];
+    }
+  } else if (/^invite=/i.test(trimmed)) {
+    const val = trimmed.slice('invite='.length);
+    try {
+      candidate = decodeURIComponent(val);
+    } catch {
+      candidate = val;
+    }
+  } else if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const fromParam = parsed.searchParams.get('invite');
+      if (fromParam) candidate = fromParam;
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  return candidate
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .replace(/[^A-Z0-9-]/g, '');
+}
+
 export function getPendingInviteCode(): string | null {
   try {
-    const raw = getStorage()?.getItem(PENDING_INVITE_STORAGE_KEY);
-    return raw ? raw.trim().toUpperCase() : null;
+    const storage = getStorage();
+    const raw =
+      storage?.getItem(PENDING_INVITE_STORAGE_KEY) ||
+      storage?.getItem(LEGACY_PENDING_INVITE_STORAGE_KEY);
+    if (!raw) return null;
+    const clean = extractInviteCodeFromInput(raw);
+    return clean || null;
   } catch {
     return null;
   }
 }
 
 export function setPendingInviteCode(code: string): void {
-  const clean = code.trim().toUpperCase();
+  const clean = extractInviteCodeFromInput(code);
   if (!clean) return;
   try {
-    getStorage()?.setItem(PENDING_INVITE_STORAGE_KEY, clean);
+    const storage = getStorage();
+    storage?.setItem(PENDING_INVITE_STORAGE_KEY, clean);
+    storage?.removeItem(LEGACY_PENDING_INVITE_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -100,9 +148,31 @@ export function setPendingInviteCode(code: string): void {
 
 export function clearPendingInviteCode(): void {
   try {
-    getStorage()?.removeItem(PENDING_INVITE_STORAGE_KEY);
+    const storage = getStorage();
+    storage?.removeItem(PENDING_INVITE_STORAGE_KEY);
+    storage?.removeItem(LEGACY_PENDING_INVITE_STORAGE_KEY);
   } catch {
     // ignore
+  }
+}
+
+export function captureInviteCodeFromLocation(): string | null {
+  if (typeof window === 'undefined' || !window.location) return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawInvite = params.get('invite');
+    if (!rawInvite) return null;
+    const clean = extractInviteCodeFromInput(rawInvite);
+    if (clean) {
+      setPendingInviteCode(clean);
+    }
+    params.delete('invite');
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+    return clean || null;
+  } catch {
+    return null;
   }
 }
 
@@ -136,11 +206,27 @@ export function consumePendingJoinProfile(): { fullName: string; position: strin
 }
 
 export function buildInviteUrl(code: string): string {
-  const clean = code.trim().toUpperCase();
+  const clean = extractInviteCodeFromInput(code);
   if (typeof window === 'undefined' || !window.location) {
     return `?invite=${encodeURIComponent(clean)}`;
   }
   return `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(clean)}`;
+}
+
+export function buildInviteShareText(params: {
+  code: string;
+  orgName?: string;
+  roleLabel?: string;
+  siteName?: string | null;
+}): string {
+  const cleanCode = extractInviteCodeFromInput(params.code);
+  const url = buildInviteUrl(cleanCode);
+  const orgPart = params.orgName ? ` в «${params.orgName}»` : '';
+  const details: string[] = [];
+  if (params.roleLabel) details.push(`Роль: ${params.roleLabel}`);
+  if (params.siteName) details.push(`Площадка: ${params.siteName}`);
+  const detailsLine = details.length > 0 ? `\n${details.join(' · ')}` : '';
+  return `Приглашение${orgPart} в трекер закупок.${detailsLine}\nСсылка для входа: ${url}\nКод доступа: ${cleanCode}\n\nЕсли открываете установленное приложение на iPhone — скопируйте код и вставьте во вкладке «Компания» → «Вступить в компанию».`;
 }
 
 export async function fetchMyOrganizationContext(
@@ -351,15 +437,15 @@ export async function previewOrgInvite(
   code: string,
   client: SupabaseClient | null = supabaseClient
 ): Promise<InvitePreview> {
-  const clean = code.trim().toUpperCase();
+  const clean = extractInviteCodeFromInput(code);
   if (!clean || !client) {
-    return { valid: false, error: 'Код приглашения не найден' };
+    return { valid: false, error: 'Код доступа не указан' };
   }
   const { data, error } = await client.rpc('preview_org_invite', { p_code: clean });
   if (error) {
-    return { valid: false, error: error.message || 'Не удалось проверить приглашение' };
+    return { valid: false, error: error.message || 'Не удалось проверить ключ доступа' };
   }
-  return (data ?? { valid: false, error: 'Приглашение не найдено' }) as InvitePreview;
+  return (data ?? { valid: false, error: 'Ключ доступа не найден' }) as InvitePreview;
 }
 
 export async function acceptOrgInvite(
@@ -367,23 +453,30 @@ export async function acceptOrgInvite(
   fullName = '',
   position = '',
   client: SupabaseClient | null = supabaseClient
-): Promise<{ orgId: string; orgName: string; role: OrgRole }> {
+): Promise<{ orgId: string; orgName: string; role: OrgRole; alreadyMember: boolean }> {
   if (!client) {
     throw new Error('Требуется вход в облачный аккаунт');
   }
+  const clean = extractInviteCodeFromInput(code);
   const { data, error } = await client.rpc('accept_org_invite', {
-    p_code: code.trim().toUpperCase(),
+    p_code: clean,
     p_full_name: fullName.trim(),
     p_position: position.trim(),
   });
   if (error) {
-    throw new Error(error.message || 'Не удалось принять приглашение');
+    throw new Error(error.message || 'Не удалось применить ключ доступа');
   }
-  const payload = (data ?? {}) as { orgId?: string; orgName?: string; role?: OrgRole };
+  const payload = (data ?? {}) as {
+    orgId?: string;
+    orgName?: string;
+    role?: OrgRole;
+    alreadyMember?: boolean;
+  };
   return {
     orgId: payload.orgId ?? '',
     orgName: payload.orgName ?? 'Компания',
     role: payload.role ?? 'initiator',
+    alreadyMember: Boolean(payload.alreadyMember),
   };
 }
 
@@ -407,23 +500,30 @@ export async function createOrgInvite(
     p_site_id: params.siteId || null,
     p_label: (params.label ?? '').trim(),
     p_max_uses: params.maxUses ?? 5,
-    p_days_valid: params.daysValid ?? 14,
+    p_days_valid: params.daysValid ?? 7,
   });
   if (error) {
-    throw new Error(error.message || 'Не удалось создать приглашение');
+    throw new Error(error.message || 'Не удалось выпустить ключ доступа');
   }
   return data as OrganizationInvite;
+}
+
+export async function revokeOrgInvite(
+  inviteId: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) return;
+  const { error } = await client.rpc('revoke_org_invite', { p_invite_id: inviteId });
+  if (error) {
+    throw new Error(error.message || 'Не удалось отозвать ключ доступа');
+  }
 }
 
 export async function deleteOrgInvite(
   inviteId: string,
   client: SupabaseClient | null = supabaseClient
 ): Promise<void> {
-  if (!client) return;
-  const { error } = await client.from('organization_invites').delete().eq('id', inviteId);
-  if (error) {
-    throw new Error(error.message || 'Не удалось удалить приглашение');
-  }
+  await revokeOrgInvite(inviteId, client);
 }
 
 export async function updateOrgMember(

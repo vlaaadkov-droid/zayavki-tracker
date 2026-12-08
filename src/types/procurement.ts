@@ -125,11 +125,13 @@ export interface OrganizationContextData {
 
 export interface InvitePreview {
   valid: boolean;
+  orgId?: string;
   orgName?: string;
   role?: OrgRole;
   siteName?: string | null;
   label?: string;
   expiresAt?: string;
+  alreadyMember?: boolean;
   error?: string;
 }
 

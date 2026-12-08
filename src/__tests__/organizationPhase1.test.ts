@@ -22,13 +22,17 @@ import {
   URGENCY_WEIGHT,
 } from '../constants/organization';
 import {
+  buildInviteShareText,
   buildInviteUrl,
   clearPendingInviteCode,
   clearSavedWorkspaceId,
   deleteOrganization,
+  extractInviteCodeFromInput,
   fetchMyOrganizationContext,
   getPendingInviteCode,
   getSavedWorkspaceId,
+  normalizeInviteCodeForCompare,
+  PENDING_INVITE_STORAGE_KEY,
   setPendingInviteCode,
   setSavedWorkspaceId,
 } from '../services/organizationService';
@@ -80,11 +84,37 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
     expect(getPendingInviteCode()).toBeNull();
     expect(buildInviteUrl('zvk-xy99')).toBe('?invite=ZVK-XY99');
 
-    // Обратная совместимость со старыми кодами формата PTF-
+    // Обратная совместимость со старыми кодами формата PTF- и legacy-ключом localStorage
     setPendingInviteCode('  ptf-ab12cd  ');
     expect(getPendingInviteCode()).toBe('PTF-AB12CD');
+    expect(globalThis.localStorage.getItem(PENDING_INVITE_STORAGE_KEY)).toBe('PTF-AB12CD');
     clearPendingInviteCode();
     expect(buildInviteUrl('ptf-xy99')).toBe('?invite=PTF-XY99');
+
+    globalThis.localStorage.setItem('procurement_pending_org_invite_v1', 'al-7k9m2p');
+    expect(getPendingInviteCode()).toBe('AL-7K9M2P');
+    clearPendingInviteCode();
+    expect(getPendingInviteCode()).toBeNull();
+
+    // Умный парсинг вставленных ссылок и кодов
+    expect(
+      extractInviteCodeFromInput(
+        'https://vlaaadkov-droid.github.io/zayavki-tracker/?invite=al-7k9m2p#top'
+      )
+    ).toBe('AL-7K9M2P');
+    expect(extractInviteCodeFromInput('  al - 7k 9m 2p  ')).toBe('AL-7K9M2P');
+    expect(normalizeInviteCodeForCompare('al-7k9m2p')).toBe('AL7K9M2P');
+
+    const shareText = buildInviteShareText({
+      code: 'al-7k9m2p',
+      orgName: 'Агрофирма Липецк',
+      roleLabel: 'Отдел закупок',
+      siteName: 'Площадка №1',
+    });
+    expect(shareText).toContain('AL-7K9M2P');
+    expect(shareText).toContain('?invite=AL-7K9M2P');
+    expect(shareText).toContain('Агрофирма Липецк');
+    expect(shareText).toContain('iPhone');
 
     setSavedWorkspaceId('  org-123  ');
     expect(getSavedWorkspaceId()).toBe('org-123');

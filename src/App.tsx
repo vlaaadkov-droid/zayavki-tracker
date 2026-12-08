@@ -11,6 +11,7 @@ import { ExcelDropZone } from './components/ExcelDropZone';
 import { ExcelImportConfirmModal } from './components/ExcelImportConfirmModal';
 import { FilterBar, type BuyerQueueFilter, type RequestsViewMode } from './components/FilterBar';
 import { Header } from './components/Header';
+import { InviteConfirmModal } from './components/InviteConfirmModal';
 import { ItemEditModal } from './components/ItemEditModal';
 import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
@@ -352,12 +353,17 @@ export function App() {
     invites,
     personalRequestsCount,
     isLoadingOrg,
+    pendingInviteModal,
+    pendingJoinProfile,
     refreshOrganization,
     handleSelectWorkspace,
     handleCreateOrganization,
     handleRenameOrganization,
     handleDeleteOrganization,
+    handlePreviewInviteCode,
     handleJoinByInviteCode,
+    handleConfirmPendingInvite,
+    handleDismissPendingInvite,
     handleCreateInvite,
     handleDeleteInvite,
     handleUpdateMember,
@@ -1313,6 +1319,7 @@ export function App() {
               onCreateOrganization={handleCreateOrganization}
               onRenameOrganization={handleRenameOrganization}
               onDeleteOrganization={handleDeleteOrganization}
+              onPreviewInvite={handlePreviewInviteCode}
               onJoinByInviteCode={handleJoinByInviteCode}
               onCreateInvite={handleCreateInvite}
               onDeleteInvite={handleDeleteInvite}
@@ -1571,6 +1578,14 @@ export function App() {
             setIsSettingsOpen(true);
           }}
           onOpenApprovals={() => setActiveView('approvals')}
+        />
+
+        <InviteConfirmModal
+          modal={pendingInviteModal}
+          defaultFullName={pendingJoinProfile.fullName || membership?.fullName || ''}
+          defaultPosition={pendingJoinProfile.position || membership?.position || ''}
+          onConfirm={handleConfirmPendingInvite}
+          onDismiss={handleDismissPendingInvite}
         />
 
         {toast && (
