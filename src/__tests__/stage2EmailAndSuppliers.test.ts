@@ -41,7 +41,11 @@ import {
   saveYandexMailConfig,
   sendYandexSmtpEmail,
 } from '../services/mailService';
-import { createOrgSupplier, fetchOrgSuppliers } from '../services/supplierService';
+import {
+  createOrgSupplier,
+  fetchOrgSuppliers,
+  updateOrgSupplier,
+} from '../services/supplierService';
 import { clearCrossUserBrowserState, saveUserSettings } from '../services/userSettingsService';
 
 function installMemoryLocalStorage() {
@@ -400,5 +404,54 @@ describe('Stage 2 Yandex Mail, suppliers & Excel base64 export', () => {
     expect(cfg.appPassword).toBe('abcdefghijklmnop');
     expect(hasYandexMailAutoConfig(cfg)).toBe(true);
     clearLocalYandexMailConfig();
+  });
+
+  it('updates organization supplier contact info and validates email/name', async () => {
+    const singleSpy = vi.fn().mockResolvedValue({
+      data: {
+        id: 'sup-1',
+        org_id: 'org-1',
+        name: 'Комплекс СП',
+        contact_name: 'Дмитриев Антон Викторович',
+        email: 'anton@kompleks-sp.ru',
+        phone: '+79001112233',
+        notes: '',
+        created_at: '2026-12-08T10:00:00Z',
+      },
+      error: null,
+    });
+    const selectSpy = vi.fn(() => ({ single: singleSpy }));
+    const eqSpy = vi.fn(() => ({ select: selectSpy }));
+    const updateSpy = vi.fn(() => ({ eq: eqSpy }));
+    const client = {
+      from: vi.fn(() => ({ update: updateSpy })),
+    } as unknown as SupabaseClient;
+
+    await expect(
+      updateOrgSupplier('sup-1', { name: 'А', email: 'bad' }, client)
+    ).rejects.toThrow();
+    await expect(
+      updateOrgSupplier('sup-1', { name: 'Комплекс СП', email: 'invalid-email' }, client)
+    ).rejects.toThrow();
+
+    const updated = await updateOrgSupplier(
+      'sup-1',
+      {
+        name: ' Комплекс СП ',
+        contactName: 'Дмитриев Антон Викторович',
+        email: 'Anton@Kompleks-SP.ru ',
+        phone: '+79001112233',
+      },
+      client
+    );
+    expect(updated.email).toBe('anton@kompleks-sp.ru');
+    expect(updated.contactName).toBe('Дмитриев Антон Викторович');
+    expect(updateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Комплекс СП',
+        email: 'anton@kompleks-sp.ru',
+        contact_name: 'Дмитриев Антон Викторович',
+      })
+    );
   });
 });

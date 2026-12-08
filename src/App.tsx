@@ -45,6 +45,7 @@ import {
   createOrgSupplier,
   deleteOrgSupplier,
   fetchOrgSuppliers,
+  updateOrgSupplier,
 } from './services/supplierService';
 import { isSupabaseConfigured, supabaseClient } from './services/supabaseClient';
 import { storageService } from './services/storageService';
@@ -524,6 +525,36 @@ export function App() {
       }
     },
     [organization?.id, showToast]
+  );
+
+  const handleUpdateOrgSupplier = useCallback(
+    async (
+      supplierId: string,
+      params: {
+        name: string;
+        email?: string;
+        contactName?: string;
+        phone?: string;
+      }
+    ) => {
+      try {
+        const updated = await updateOrgSupplier(supplierId, params);
+        setSuppliers((prev) =>
+          prev
+            .map((s) => (s.id === supplierId ? updated : s))
+            .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+        );
+        showToast(`Поставщик «${updated.name}» обновлён`, 'success');
+        return true;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Не удалось обновить поставщика',
+          'error'
+        );
+        return false;
+      }
+    },
+    [showToast]
   );
 
   const handleDeleteOrgSupplier = useCallback(
@@ -1446,6 +1477,7 @@ export function App() {
               onDeleteWorkshop={handleDeleteWorkshop}
               suppliers={suppliers}
               onAddSupplier={async (params) => Boolean(await handleAddOrgSupplier(params))}
+              onUpdateSupplier={handleUpdateOrgSupplier}
               onDeleteSupplier={handleDeleteOrgSupplier}
               onMigratePersonalRequests={handleMigratePersonalRequests}
               onCopyText={(text, label) => void handleCopyText(text, label)}
@@ -1529,6 +1561,7 @@ export function App() {
           canViewBudgets={canViewBudgets}
           canManageBudgets={canManageBudgets}
           onLoadBudgetsForMonth={loadMonthBudgets}
+          orgSuppliers={suppliers}
         />
 
         <SheetPickerModal
@@ -1609,6 +1642,16 @@ export function App() {
           aiKeyVersion={aiKeyVersion}
           orgMembers={members}
           orgSuppliers={suppliers}
+          primarySupplierId={
+            typeof organization?.settings?.primarySupplierId === 'string'
+              ? organization.settings.primarySupplierId
+              : null
+          }
+          orgSupplyEmail={
+            typeof organization?.settings?.supplyEmail === 'string'
+              ? organization.settings.supplyEmail
+              : null
+          }
           knownEmails={knownEmails}
           onRememberEmails={handleRememberEmails}
           currentUserId={authUser?.id ?? null}

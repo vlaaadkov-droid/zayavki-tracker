@@ -87,6 +87,48 @@ export async function createOrgSupplier(
   return mapSupplierRow(data as DbSupplierRow);
 }
 
+export async function updateOrgSupplier(
+  supplierId: string,
+  params: {
+    name: string;
+    email?: string;
+    contactName?: string;
+    phone?: string;
+    notes?: string;
+  },
+  client: SupabaseClient | null = supabaseClient
+): Promise<OrganizationSupplier> {
+  if (!client) {
+    throw new Error('Справочник поставщиков доступен в облачном аккаунте');
+  }
+  const cleanName = params.name.trim();
+  if (cleanName.length < 2) {
+    throw new Error('Укажите название поставщика (минимум 2 символа)');
+  }
+  const cleanEmail = (params.email ?? '').trim().toLowerCase();
+  if (cleanEmail && !cleanEmail.includes('@')) {
+    throw new Error('Укажите корректный email поставщика');
+  }
+
+  const { data, error } = await client
+    .from('organization_suppliers')
+    .update({
+      name: cleanName,
+      email: cleanEmail,
+      contact_name: (params.contactName ?? '').trim(),
+      phone: (params.phone ?? '').trim(),
+      notes: (params.notes ?? '').trim(),
+    })
+    .eq('id', supplierId)
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Не удалось обновить поставщика');
+  }
+  return mapSupplierRow(data as DbSupplierRow);
+}
+
 export async function deleteOrgSupplier(
   supplierId: string,
   client: SupabaseClient | null = supabaseClient

@@ -1,8 +1,8 @@
 # Прогресс проекта (`PROGRESS.md`)
 
 ## Актуальное состояние
-- **Ветка:** `main`, последний коммит кода: `b759a58` (`ui: enlarge header controls and unify tab icons`).
-- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (25 файлов / 142 теста пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
+- **Ветка:** `main`, актуальная версия (после `5e00063`).
+- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (25 файлов / 143 теста пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
 - **Применённые SQL-миграции в Supabase:** `v2`–`v9` (включая `migration_v7_org_invites_hardening.sql`, `migration_v8_universal_smtp.sql`, `migration_v9_site_budgets.sql`). Файл `supabase/finalize_multitenant_pk.sql` не запускался (ждёт явного решения).
 - **Облачная функция Yandex Cloud (`send-yandex-mail`):** обновлена до версии `d4eg9kr86dvc3f33lmle` (универсальный SMTP + SSRF-защита + тестовая отправка).
 
@@ -18,6 +18,12 @@
    - Таблица `site_budgets` + `budget_month` в `requests`, RLS с настройкой ролей просмотра (`budgetViewerRoles` в настройках компании).
    - Вкладка **«Бюджеты»** ([SiteBudgetsView.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/SiteBudgetsView.tsx)) с периодами `1/2/3/6/12` мес., копированием с прошлого месяца, двухцветной шкалой Факт/Резерв, напоминанием о незаданных лимитах и виджетом в карточке согласования ([RequestDetailDrawer.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/RequestDetailDrawer.tsx)).
    - Укрупнённая шапка ([Header.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/Header.tsx)) с едиными иконками на всех 5 вкладках.
+
+4. **Основной поставщик, редактирование справочника, дедупликация в письмах и чипсы в счетах:**
+   - В [supplierService.ts](file:///f:/VibeCOD/Заявки_Статус/src/services/supplierService.ts) добавлен `updateOrgSupplier`; в [CompanyView.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/CompanyView.tsx) — отметка «★ Основной» (`primarySupplierId` в `organization.settings`, без SQL-миграций), сортировка и инлайн-редактирование.
+   - В [EmailTemplatesModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/EmailTemplatesModal.tsx) — приоритет `buyer` → `primarySupplierId` → `orgSupplyEmail`, дедупликация чипсов с `orgMembers` и автопереключение на запрос КП при выборе неосновного поставщика.
+   - В [RequestDetailDrawer.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/RequestDetailDrawer.tsx) и [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx) — быстрые кликабельные чипсы поставщиков при добавлении/редактировании счёта; в [stage2EmailAndSuppliers.test.ts](file:///f:/VibeCOD/Заявки_Статус/src/__tests__/stage2EmailAndSuppliers.test.ts) добавлен тест `updateOrgSupplier`.
+   - Проверки: `typecheck` (`0`), `vitest` (`25/143`), `vite build`, браузерная проверка на `1440×900` и `430×932` в светлой и тёмной темах (`0` ошибок).
 
 ## Следующий шаг
 - Готово к следующим доработкам по запросу пользователя (начинать новый чат можно с чтения `GEMINI.md`, `DESIGN.md` и `PROGRESS.md`).

@@ -83,6 +83,8 @@ interface EmailTemplatesModalProps {
   aiKeyVersion?: number;
   orgMembers?: OrganizationMember[];
   orgSuppliers?: OrganizationSupplier[];
+  primarySupplierId?: string | null;
+  orgSupplyEmail?: string | null;
   knownEmails?: KnownEmailEntry[];
   onRememberEmails?: (items: Array<string | { email: string; label?: string }>) => void;
   currentUserId?: string | null;
@@ -149,6 +151,8 @@ export function EmailTemplatesModal({
   aiKeyVersion = 0,
   orgMembers = [],
   orgSuppliers = [],
+  primarySupplierId = null,
+  orgSupplyEmail = null,
   knownEmails = [],
   onRememberEmails,
   currentUserId = null,
@@ -278,9 +282,16 @@ export function EmailTemplatesModal({
       };
     }
     if (rec === 'anton') {
+      const primarySupplier = primarySupplierId
+        ? orgSuppliers.find((s) => s.id === primarySupplierId && Boolean(s.email))
+        : undefined;
+      const fallbackSupplyEmail =
+        buyerEmail ||
+        normalizeEmailToken(primarySupplier?.email ?? '') ||
+        normalizeEmailToken(orgSupplyEmail ?? '');
       return {
-        to: buyerEmail ? [buyerEmail] : [],
-        cc: dirEmail && dirEmail !== buyerEmail ? [dirEmail] : [],
+        to: fallbackSupplyEmail ? [fallbackSupplyEmail] : [],
+        cc: dirEmail && dirEmail !== fallbackSupplyEmail ? [dirEmail] : [],
       };
     }
     return { to: [], cc: [] };
@@ -657,6 +668,29 @@ export function EmailTemplatesModal({
       updateCcEmails((prev) =>
         prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
       );
+    }
+  };
+
+  const handleSelectSupplierChip = (supplier: OrganizationSupplier) => {
+    const mail = normalizeEmailToken(supplier.email);
+    if (!mail) return;
+    const isAdding = !toEmails.includes(mail);
+    const nextTo = isAdding
+      ? [...toEmails, mail]
+      : toEmails.filter((e) => e !== mail);
+    updateToEmails(() => nextTo);
+
+    if (
+      isAdding &&
+      supplier.id !== primarySupplierId &&
+      !isBodyManuallyEditedRef.current
+    ) {
+      const kpTpl = EMAIL_TEMPLATES.find((t) => t.id === 'supplier_kp_request');
+      if (kpTpl) {
+        setRecipient(kpTpl.recipient);
+        setSelectedId(kpTpl.id);
+        rebuildDraft(kpTpl, primaryContact, additionalContacts, prefs, nextTo, kpTpl.recipient);
+      }
     }
   };
 
@@ -1589,12 +1623,29 @@ export function EmailTemplatesModal({
                       );
                     })}
 
-                  {orgSuppliers
-                    .filter((s) => Boolean(s.email))
-                    .map((s) => {
+                  {(() => {
+                    const memberEmailSet = new Set(
+                      orgMembers
+                        .filter((m) => m.isActive && m.email)
+                        .map((m) => normalizeEmailToken(m.email ?? ''))
+                        .filter(Boolean)
+                    );
+                    const visibleSuppliers = orgSuppliers
+                      .filter((s) => {
+                        const mail = normalizeEmailToken(s.email);
+                        return Boolean(mail) && !memberEmailSet.has(mail);
+                      })
+                      .sort((a, b) => {
+                        if (a.id === primarySupplierId) return -1;
+                        if (b.id === primarySupplierId) return 1;
+                        return a.name.localeCompare(b.name, 'ru');
+                      });
+
+                    return visibleSuppliers.map((s) => {
                       const mail = normalizeEmailToken(s.email);
                       const inTo = toEmails.includes(mail);
                       const inCc = ccEmails.includes(mail);
+                      const isPrimary = s.id === primarySupplierId;
                       return (
                         <div
                           key={s.id}
@@ -1602,7 +1653,12 @@ export function EmailTemplatesModal({
                         >
                           <button
                             type="button"
-                            onClick={() => toggleEmailInTarget('to', mail)}
+                            onClick={() => handleSelectSupplierChip(s)}
+                            title={
+                              isPrimary
+                                ? 'Основной поставщик'
+                                : 'Подставить поставщика и открыть шаблон запроса КП'
+                            }
                             className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition ${
                               inTo
                                 ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
@@ -1610,7 +1666,7 @@ export function EmailTemplatesModal({
                             }`}
                           >
                             <Store className="h-3 w-3 opacity-75" />
-                            <span>{s.name}</span>
+                            <span>{isPrimary ? `★ ${s.name}` : s.name}</span>
                           </button>
                           <button
                             type="button"
@@ -1626,7 +1682,8 @@ export function EmailTemplatesModal({
                           </button>
                         </div>
                       );
-                    })}
+                    });
+                  })()}
                 </div>
               </div>
             )}

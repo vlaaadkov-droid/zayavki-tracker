@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
+  Star,
   Store,
   Trash2,
   UserPlus,
@@ -116,6 +117,15 @@ interface CompanyViewProps {
     contactName?: string;
     phone?: string;
   }) => Promise<boolean>;
+  onUpdateSupplier?: (
+    supplierId: string,
+    params: {
+      name: string;
+      email?: string;
+      contactName?: string;
+      phone?: string;
+    }
+  ) => Promise<boolean>;
   onDeleteSupplier?: (supplierId: string) => Promise<void>;
   onMigratePersonalRequests: (defaultSiteId?: string | null) => Promise<void>;
   onCopyText: (text: string, label: string) => void;
@@ -161,6 +171,7 @@ export function CompanyView({
   onDeleteWorkshop,
   suppliers = [],
   onAddSupplier,
+  onUpdateSupplier,
   onDeleteSupplier,
   onMigratePersonalRequests,
   onCopyText,
@@ -217,6 +228,13 @@ export function CompanyView({
   const [supContact, setSupContact] = useState('');
   const [supPhone, setSupPhone] = useState('');
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
+  const [editSupName, setEditSupName] = useState('');
+  const [editSupEmail, setEditSupEmail] = useState('');
+  const [editSupContact, setEditSupContact] = useState('');
+  const [editSupPhone, setEditSupPhone] = useState('');
+  const [isSavingSupplier, setIsSavingSupplier] = useState(false);
+  const [togglingPrimarySupplierId, setTogglingPrimarySupplierId] = useState<string | null>(null);
 
   const [showDeleteOrgConfirm, setShowDeleteOrgConfirm] = useState(false);
   const [deleteOrgConfirmName, setDeleteOrgConfirmName] = useState('');
@@ -1682,7 +1700,17 @@ export function CompanyView({
       </div>
 
       {/* Общий справочник поставщиков и дилеров компании */}
-      {onAddSupplier && (
+      {onAddSupplier && (() => {
+        const primarySupplierId =
+          typeof organization.settings?.primarySupplierId === 'string'
+            ? organization.settings.primarySupplierId
+            : '';
+        const sortedSuppliers = [...suppliers].sort((a, b) => {
+          if (a.id === primarySupplierId) return -1;
+          if (b.id === primarySupplierId) return 1;
+          return a.name.localeCompare(b.name, 'ru');
+        });
+        return (
         <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1692,7 +1720,7 @@ export function CompanyView({
               </h3>
             </div>
             <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-              Доступны всем участникам компании при отправке писем
+              ★ Основной поставщик — резерв для новых заявок без снабженца; остальные — для запроса КП
             </span>
           </div>
 
@@ -1758,54 +1786,189 @@ export function CompanyView({
             </button>
           </form>
 
-          {suppliers.length === 0 ? (
+          {sortedSuppliers.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-4 text-center text-[13px] text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-              Добавьте постоянных поставщиков и дилеров (например, Агромакс, Топикс, Триол),
-              чтобы выбирать их в 1 клик при отправке заявки на почту.
+              Добавьте постоянных поставщиков и дилеров (например, Комплекс СП, Агромакс, Топэкс),
+              чтобы выбирать их в 1 клик при отправке писем и в счетах.
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {suppliers.map((sup) => (
-                <div
-                  key={sup.id}
-                  className="flex items-start justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-xs dark:border-white/[0.09] dark:bg-white/[0.035]"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      {sup.name}
-                    </div>
-                    {sup.email && (
-                      <button
-                        type="button"
-                        onClick={() => onCopyText(sup.email, `E-mail ${sup.name} скопирован`)}
-                        className="block truncate font-mono text-xs text-[#0062CC] hover:underline dark:text-[#64D2FF]"
-                      >
-                        {sup.email}
-                      </button>
-                    )}
-                    {(sup.contactName || sup.phone) && (
-                      <div className="truncate text-xs text-[#475569] dark:text-[#CBD5E1]">
-                        {[sup.contactName, sup.phone].filter(Boolean).join(' · ')}
-                      </div>
-                    )}
-                  </div>
+              {sortedSuppliers.map((sup) => {
+                const isPrimary = sup.id === primarySupplierId;
+                const isEditingSup = editingSupplierId === sup.id;
 
-                  {onDeleteSupplier && (
-                    <button
-                      type="button"
-                      onClick={() => void onDeleteSupplier(sup.id)}
-                      title="Удалить поставщика"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                if (isEditingSup && onUpdateSupplier) {
+                  return (
+                    <form
+                      key={sup.id}
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (isSavingSupplier || editSupName.trim().length < 2) return;
+                        setIsSavingSupplier(true);
+                        try {
+                          const ok = await onUpdateSupplier(sup.id, {
+                            name: editSupName,
+                            email: editSupEmail,
+                            contactName: editSupContact,
+                            phone: editSupPhone,
+                          });
+                          if (ok) setEditingSupplierId(null);
+                        } finally {
+                          setIsSavingSupplier(false);
+                        }
+                      }}
+                      className="space-y-2 rounded-2xl border border-[#0062CC]/30 bg-white/80 p-3 text-xs dark:border-[#0A84FF]/35 dark:bg-white/[0.05]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                      <input
+                        type="text"
+                        required
+                        value={editSupName}
+                        onChange={(e) => setEditSupName(e.target.value)}
+                        placeholder="Название фирмы"
+                        className={INPUT_CLASS}
+                      />
+                      <input
+                        type="text"
+                        value={editSupContact}
+                        onChange={(e) => setEditSupContact(e.target.value)}
+                        placeholder="Контактное лицо"
+                        className={INPUT_CLASS}
+                      />
+                      <input
+                        type="email"
+                        value={editSupEmail}
+                        onChange={(e) => setEditSupEmail(e.target.value)}
+                        placeholder="E-mail"
+                        className={INPUT_CLASS}
+                      />
+                      <input
+                        type="text"
+                        value={editSupPhone}
+                        onChange={(e) => setEditSupPhone(e.target.value)}
+                        placeholder="Телефон"
+                        className={INPUT_CLASS}
+                      />
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingSupplierId(null)}
+                          className="ios-pill-btn inline-flex h-8 items-center rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium dark:border-white/[0.14] dark:bg-white/[0.08]"
+                        >
+                          Отмена
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingSupplier || editSupName.trim().length < 2}
+                          className="ios-btn-blue inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          Сохранить
+                        </button>
+                      </div>
+                    </form>
+                  );
+                }
+
+                return (
+                  <div
+                    key={sup.id}
+                    className={`flex items-start justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                      isPrimary
+                        ? 'border-[#FF9500]/35 bg-[#FF9500]/[0.07] dark:border-[#FFD60A]/35 dark:bg-[#FFD60A]/[0.08]'
+                        : 'border-slate-900/[0.08] bg-slate-900/[0.025] dark:border-white/[0.09] dark:bg-white/[0.035]'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                          {sup.name}
+                        </span>
+                        {isPrimary && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FF9500]/20 px-2 py-0.5 text-[11px] font-semibold text-[#B25000] dark:bg-[#FFD60A]/20 dark:text-[#FFD60A]">
+                            ★ Основной
+                          </span>
+                        )}
+                      </div>
+                      {sup.email && (
+                        <button
+                          type="button"
+                          onClick={() => onCopyText(sup.email, `E-mail ${sup.name} скопирован`)}
+                          className="block truncate font-mono text-xs text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                        >
+                          {sup.email}
+                        </button>
+                      )}
+                      {(sup.contactName || sup.phone) && (
+                        <div className="truncate text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          {[sup.contactName, sup.phone].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {(isOrgAdmin || isPlatformAdmin) && onRenameOrganization && (
+                        <button
+                          type="button"
+                          disabled={togglingPrimarySupplierId === sup.id}
+                          onClick={async () => {
+                            setTogglingPrimarySupplierId(sup.id);
+                            try {
+                              await onRenameOrganization(organization.id, organization.name, {
+                                ...(organization.settings ?? {}),
+                                primarySupplierId: isPrimary ? '' : sup.id,
+                              });
+                            } finally {
+                              setTogglingPrimarySupplierId(null);
+                            }
+                          }}
+                          title={
+                            isPrimary
+                              ? 'Снять отметку основного поставщика'
+                              : 'Сделать основным поставщиком'
+                          }
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                            isPrimary
+                              ? 'bg-[#FF9500]/20 text-[#B25000] dark:bg-[#FFD60A]/20 dark:text-[#FFD60A]'
+                              : 'text-[#64748B] hover:bg-slate-900/[0.06] hover:text-[#B25000] dark:text-[#94A3B8] dark:hover:bg-white/[0.1] dark:hover:text-[#FFD60A]'
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${isPrimary ? 'fill-current' : ''}`} />
+                        </button>
+                      )}
+                      {onUpdateSupplier && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSupplierId(sup.id);
+                            setEditSupName(sup.name);
+                            setEditSupContact(sup.contactName);
+                            setEditSupEmail(sup.email);
+                            setEditSupPhone(sup.phone);
+                          }}
+                          title="Редактировать поставщика"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {onDeleteSupplier && (
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteSupplier(sup.id)}
+                          title="Удалить поставщика"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#475569] dark:text-[#CBD5E1] hover:bg-[#FF3B30]/12 hover:text-[#D70015] dark:hover:text-[#FF6961]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {(organization.canDelete || isPlatformAdmin) && onDeleteOrganization && (
         <div className="ios-card space-y-3 rounded-3xl border border-[#FF3B30]/20 p-4 sm:p-5 dark:border-[#FF453A]/25">

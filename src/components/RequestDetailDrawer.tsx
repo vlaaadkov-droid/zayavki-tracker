@@ -52,6 +52,7 @@ import type {
   Organization,
   OrganizationMember,
   OrganizationSite,
+  OrganizationSupplier,
   OrganizationWorkshop,
   OrgRole,
   ProcurementRequest,
@@ -168,6 +169,7 @@ interface RequestDetailDrawerProps {
   canViewBudgets?: boolean;
   canManageBudgets?: boolean;
   onLoadBudgetsForMonth?: (orgId: string, month: string) => Promise<SiteBudget[]>;
+  orgSuppliers?: OrganizationSupplier[];
 }
 
 const DEBOUNCE_DELAY_MS = 600;
@@ -269,6 +271,7 @@ export function RequestDetailDrawer({
   canViewBudgets = false,
   canManageBudgets = false,
   onLoadBudgetsForMonth,
+  orgSuppliers = [],
 }: RequestDetailDrawerProps) {
   const workspacePrefs = useWorkspacePrefs();
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -2439,6 +2442,31 @@ export function RequestDetailDrawer({
                             placeholder="ЭТМ / Русский Свет"
                             className={`${FIELD_INPUT_CLASS} disabled:opacity-80`}
                           />
+                          {canEditInvoices && orgSuppliers.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              {orgSuppliers.slice(0, 6).map((sup) => (
+                                <button
+                                  key={sup.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const nextDraft = { ...draft, supplier: sup.name };
+                                    setInvoiceDrafts((prev) => ({
+                                      ...prev,
+                                      [inv.id]: nextDraft,
+                                    }));
+                                    void onUpdateInvoice(request, inv.id, { supplier: sup.name });
+                                  }}
+                                  className={`rounded-full border px-2 py-0.5 text-xs transition ${
+                                    draft.supplier.trim().toLowerCase() === sup.name.trim().toLowerCase()
+                                      ? 'border-[#0062CC]/40 bg-[#0062CC]/15 font-semibold text-[#0062CC] dark:border-[#64D2FF]/40 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
+                                      : 'border-slate-900/[0.12] bg-white/80 text-[#475569] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#CBD5E1]'
+                                  }`}
+                                >
+                                  {sup.name}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </label>
 
                         <label className="block space-y-1">
