@@ -104,6 +104,37 @@ export interface RecentActivityItem {
   isUnread: boolean;
 }
 
+export interface RecentInWorkItem {
+  id: string;
+  code: string;
+  title: string;
+  amount: number;
+  status: RequestStatus;
+  statusLabel: string;
+  days: number;
+}
+
+export interface BuyerInvoiceQueueItem {
+  id: string;
+  code: string;
+  title: string;
+  itemsCount: number;
+  days: number;
+  isOverdue: boolean;
+  siteName: string;
+}
+
+export interface DeliveryControlItem {
+  id: string;
+  code: string;
+  title: string;
+  status: RequestStatus;
+  expectedDeliveryDate?: string;
+  days: number;
+  isOverdue: boolean;
+  siteName: string;
+}
+
 export interface HomeDashboardStats {
   period: HomePeriodFilter;
   periodMonths: string[];
@@ -138,6 +169,9 @@ export interface HomeDashboardStats {
   approvalQueue: AttentionTask[];
   attentionTasks: AttentionTask[];
   recentActivity: RecentActivityItem[];
+  recentInWorkRequests: RecentInWorkItem[];
+  buyerInvoiceQueue: BuyerInvoiceQueueItem[];
+  deliveryControlRequests: DeliveryControlItem[];
 }
 
 export interface BuildHomeDashboardStatsInput {
@@ -726,6 +760,62 @@ export function buildHomeDashboardStats({
     }
   }
 
+  const recentInWorkRequests: RecentInWorkItem[] = periodRequests
+    .filter((r) => r.status !== 'completed' && r.status !== 'rejected')
+    .sort((a, b) => Date.parse(b.statusUpdatedAt || b.createdAt) - Date.parse(a.statusUpdatedAt || a.createdAt))
+    .slice(0, 4)
+    .map((r) => ({
+      id: r.id,
+      code: formatShortRequestCode(r.id),
+      title: r.title,
+      amount: getRequestBudgetAmount(r),
+      status: r.status,
+      statusLabel: getStatusMeta(r.status, prefs, isInOrganization).shortLabel,
+      days: slaCache.get(r.id)?.days ?? 0,
+    }));
+
+  const buyerInvoiceQueue: BuyerInvoiceQueueItem[] = periodRequests
+    .filter((r) => r.status === 'waiting_invoice')
+    .sort((a, b) => (slaCache.get(b.id)?.days ?? 0) - (slaCache.get(a.id)?.days ?? 0))
+    .slice(0, 5)
+    .map((r) => {
+      const sla = slaCache.get(r.id);
+      const site = r.siteId ? siteMap.get(r.siteId) : undefined;
+      return {
+        id: r.id,
+        code: formatShortRequestCode(r.id),
+        title: r.title,
+        itemsCount: r.items?.length ?? 0,
+        days: sla?.days ?? 0,
+        isOverdue: sla?.level === 'danger',
+        siteName: site?.name || '',
+      };
+    });
+
+  const deliveryControlRequests: DeliveryControlItem[] = periodRequests
+    .filter((r) => r.status === 'in_delivery' || r.status === 'partial')
+    .sort((a, b) => {
+      const aOver = slaCache.get(a.id)?.level === 'danger' ? 1 : 0;
+      const bOver = slaCache.get(b.id)?.level === 'danger' ? 1 : 0;
+      if (aOver !== bOver) return bOver - aOver;
+      return (slaCache.get(b.id)?.days ?? 0) - (slaCache.get(a.id)?.days ?? 0);
+    })
+    .slice(0, 5)
+    .map((r) => {
+      const sla = slaCache.get(r.id);
+      const site = r.siteId ? siteMap.get(r.siteId) : undefined;
+      return {
+        id: r.id,
+        code: formatShortRequestCode(r.id),
+        title: r.title,
+        status: r.status,
+        expectedDeliveryDate: r.expectedDeliveryDate,
+        days: sla?.days ?? 0,
+        isOverdue: sla?.level === 'danger',
+        siteName: site?.name || '',
+      };
+    });
+
   return {
     period,
     periodMonths,
@@ -760,5 +850,8 @@ export function buildHomeDashboardStats({
     approvalQueue,
     attentionTasks,
     recentActivity,
+    recentInWorkRequests,
+    buyerInvoiceQueue,
+    deliveryControlRequests,
   };
 }

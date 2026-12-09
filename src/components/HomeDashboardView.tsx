@@ -1,20 +1,26 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Building2,
   CheckCircle2,
   Clock,
+  Database,
   Download,
   FileSpreadsheet,
   FileText,
+  KeyRound,
   Layers,
+  Mail,
   MessageSquare,
   PackageCheck,
+  Paperclip,
   Plus,
   ShieldCheck,
   Sparkles,
   Truck,
   Upload,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState, type DragEvent } from 'react';
@@ -50,15 +56,19 @@ interface HomeDashboardViewProps {
   siteBudgetsByMonth: Record<string, SiteBudget[]>;
   notifications: AppNotification[];
   messages?: RequestComment[];
+  members?: OrganizationMember[];
   organization: Organization | null;
   membership: OrganizationMember | null;
   userDisplayName: string;
   canViewBudgets: boolean;
+  isMailConfigured?: boolean;
+  isPushSubscribed?: boolean;
   onOpenRequest: (requestId: string) => void;
   onOpenSiteRequests: (siteId: string) => void;
   onOpenStageRequests: (status: RequestStatus) => void;
   onOpenBudgets: () => void;
   onOpenApprovals: () => void;
+  onOpenCompany: () => void;
   onExcelFile: (file: File) => void;
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
@@ -71,9 +81,9 @@ const ROLE_PREVIEW_OPTIONS: ReadonlyArray<{
   id: HomeRoleFocus;
   label: string;
 }> = [
-  { id: 'admin', label: 'Командный центр' },
+  { id: 'admin', label: 'Администратор' },
   { id: 'director', label: 'Руководитель' },
-  { id: 'buyer', label: 'Снабжение' },
+  { id: 'buyer', label: 'Снабженец' },
   { id: 'initiator', label: 'Инженер' },
 ];
 
@@ -93,15 +103,19 @@ export function HomeDashboardView({
   siteBudgetsByMonth,
   notifications,
   messages = [],
+  members = [],
   organization,
   membership,
   userDisplayName,
   canViewBudgets,
+  isMailConfigured = false,
+  isPushSubscribed = false,
   onOpenRequest,
   onOpenSiteRequests,
   onOpenStageRequests,
   onOpenBudgets,
   onOpenApprovals,
+  onOpenCompany,
   onExcelFile,
   onTriggerExcelUpload,
   onOpenQuickDraft,
@@ -165,108 +179,6 @@ export function HomeDashboardView({
     : 'Личное пространство';
   const positionLabel = membership?.position?.trim();
 
-  const kpiCards =
-    effectiveFocus === 'director' || effectiveFocus === 'admin'
-      ? [
-          {
-            id: 'fact',
-            title: stats.totalLimit > 0 ? 'Освоено (Факт)' : 'В пути и закрыто',
-            value: formatCurrency(stats.totalFact),
-            subtitle:
-              stats.totalLimit > 0
-                ? `${stats.totalPercentUsed}% от лимита ${formatCurrency(stats.totalLimit)}`
-                : `Лимит площадок не задан`,
-            tone: 'emerald' as const,
-            icon: Wallet,
-            onClick: () => (canViewBudgets ? onOpenBudgets() : onOpenStageRequests('completed')),
-          },
-          {
-            id: 'reserve',
-            title: 'На согласовании (Резерв)',
-            value: formatCurrency(stats.waitingApprovalAmount),
-            subtitle: `${stats.waitingApprovalCount} заявок ждут решения`,
-            tone: 'amber' as const,
-            icon: ShieldCheck,
-            onClick: () =>
-              organization ? onOpenApprovals() : onOpenStageRequests('waiting_approval'),
-          },
-          {
-            id: 'delivery',
-            title: 'В пути / Оплачено',
-            value: formatCurrency(stats.inDeliveryAmount + stats.partialAmount),
-            subtitle: `Закрыто в срок: ${stats.onTimePercent}%`,
-            tone: 'blue' as const,
-            icon: Truck,
-            onClick: () => onOpenStageRequests('in_delivery'),
-          },
-          {
-            id: 'risk',
-            title: 'Задержки и перерасход',
-            value: `${stats.overdueCount + stats.totalOverrunCount}`,
-            subtitle:
-              stats.totalOverrunCount > 0
-                ? `Просрочек: ${stats.overdueCount} · Перерасход: ${stats.totalOverrunCount}`
-                : stats.overdueCount > 0
-                  ? `Превышен срок этапа: ${stats.overdueCount}`
-                  : 'Отклонений нет',
-            tone: stats.overdueCount + stats.totalOverrunCount > 0 ? ('coral' as const) : ('blue' as const),
-            icon: AlertTriangle,
-            onClick: () => onOpenStageRequests('waiting_invoice'),
-          },
-        ]
-      : [
-          {
-            id: 'in_work',
-            title: 'Заявки в работе',
-            value: `${stats.inWorkCount}`,
-            subtitle: `На сумму ${formatCurrency(stats.inWorkAmount)}`,
-            tone: 'blue' as const,
-            icon: Layers,
-            onClick: () => onOpenStageRequests('waiting_invoice'),
-          },
-          {
-            id: 'waiting',
-            title: effectiveFocus === 'buyer' ? 'Ждут счёт от поставщика' : 'Ждут счёт / На согласовании',
-            value: `${
-              effectiveFocus === 'buyer'
-                ? stats.waitingInvoiceCount
-                : stats.waitingInvoiceCount + stats.waitingApprovalCount
-            }`,
-            subtitle:
-              effectiveFocus === 'buyer'
-                ? `На сумму ${formatCurrency(stats.waitingInvoiceAmount)}`
-                : `Счёт: ${stats.waitingInvoiceCount} · Виза: ${stats.waitingApprovalCount}`,
-            tone: 'amber' as const,
-            icon: FileText,
-            onClick: () => onOpenStageRequests('waiting_invoice'),
-          },
-          {
-            id: 'partial',
-            title: effectiveFocus === 'buyer' ? 'Согласовано · В пути' : 'Частичный приход',
-            value: `${
-              effectiveFocus === 'buyer' ? stats.inDeliveryCount : stats.partialCount
-            }`,
-            subtitle:
-              effectiveFocus === 'buyer'
-                ? `Ожидаем поставку (${formatCurrency(stats.inDeliveryAmount)})`
-                : 'Требуется приёмка остатка',
-            tone: 'emerald' as const,
-            icon: effectiveFocus === 'buyer' ? Truck : PackageCheck,
-            onClick: () =>
-              onOpenStageRequests(effectiveFocus === 'buyer' ? 'in_delivery' : 'partial'),
-          },
-          {
-            id: 'overdue',
-            title: 'Превышен срок этапа',
-            value: `${stats.overdueCount}`,
-            subtitle:
-              stats.overdueCount > 0 ? 'Требуется ускорение по срокам' : 'Все заявки в нормативе',
-            tone: stats.overdueCount > 0 ? ('coral' as const) : ('blue' as const),
-            icon: Clock,
-            onClick: () => onOpenStageRequests('waiting_invoice'),
-          },
-        ];
-
   const toneGlowMap = {
     blue: 'bg-[#0062CC]/[0.10] dark:bg-[#0A84FF]/[0.16]',
     amber: 'bg-[#F59E0B]/[0.10] dark:bg-[#FBBF24]/[0.15]',
@@ -281,18 +193,436 @@ export function HomeDashboardView({
     coral: 'text-[#FF3B30] dark:text-[#FF453A]',
   } as const;
 
+  const kpiCards = (() => {
+    if (effectiveFocus === 'director') {
+      return [
+        {
+          id: 'dir-budget',
+          title: 'Общий бюджет периода',
+          value: stats.totalLimit > 0 ? formatCurrency(stats.totalLimit) : 'Не задан',
+          subtitle: `Лимит по ${stats.siteMetrics.length} площ.`,
+          tone: 'amber' as const,
+          icon: Wallet,
+          onClick: () => (canViewBudgets ? onOpenBudgets() : onOpenStageRequests('completed')),
+        },
+        {
+          id: 'dir-fact',
+          title: 'Согласовано (Факт)',
+          value: formatCurrency(stats.totalFact),
+          subtitle:
+            stats.totalLimit > 0
+              ? `Оплачено и в пути, ${stats.totalPercentUsed}% лимита`
+              : 'Оплачено и в пути',
+          tone: 'emerald' as const,
+          icon: CheckCircle2,
+          onClick: () => onOpenStageRequests('in_delivery'),
+        },
+        {
+          id: 'dir-reserve',
+          title: 'На согласовании (Резерв)',
+          value: formatCurrency(stats.waitingApprovalAmount),
+          subtitle: `${stats.waitingApprovalCount} счетов ждут решения`,
+          tone: 'amber' as const,
+          icon: ShieldCheck,
+          onClick: () => (organization ? onOpenApprovals() : onOpenStageRequests('waiting_approval')),
+        },
+        {
+          id: 'dir-remaining',
+          title: 'Свободный остаток',
+          value: stats.totalLimit > 0 ? formatCurrency(stats.totalRemaining) : '—',
+          subtitle:
+            stats.totalOverrunCount > 0
+              ? `Перерасход на ${stats.totalOverrunCount} площ.`
+              : 'Доступно по лимитам',
+          tone: stats.totalOverrunCount > 0 ? ('coral' as const) : ('blue' as const),
+          icon: Layers,
+          onClick: () => (canViewBudgets ? onOpenBudgets() : onOpenStageRequests('waiting_approval')),
+        },
+      ];
+    }
+
+    if (effectiveFocus === 'buyer') {
+      return [
+        {
+          id: 'buy-no-inv',
+          title: 'Без счёта (в работе)',
+          value: `${stats.waitingInvoiceCount}`,
+          subtitle: 'Ждут счёт от поставщика',
+          tone: 'amber' as const,
+          icon: FileText,
+          onClick: () => onOpenStageRequests('waiting_invoice'),
+        },
+        {
+          id: 'buy-app',
+          title: 'На согласовании',
+          value: `${stats.waitingApprovalCount}`,
+          subtitle: `Счетов на ${formatCurrency(stats.waitingApprovalAmount)}`,
+          tone: 'blue' as const,
+          icon: ShieldCheck,
+          onClick: () => onOpenStageRequests('waiting_approval'),
+        },
+        {
+          id: 'buy-del',
+          title: 'Согласовано / В пути',
+          value: `${stats.inDeliveryCount + stats.partialCount}`,
+          subtitle: `Ожидаем поставку (${formatCurrency(stats.inDeliveryAmount + stats.partialAmount)})`,
+          tone: 'emerald' as const,
+          icon: Truck,
+          onClick: () => onOpenStageRequests('in_delivery'),
+        },
+        {
+          id: 'buy-over',
+          title: 'Просрочена поставка',
+          value: `${stats.overdueCount}`,
+          subtitle: stats.overdueCount > 0 ? 'Задержка по сроку этапа' : 'Задержек нет',
+          tone: stats.overdueCount > 0 ? ('coral' as const) : ('blue' as const),
+          icon: AlertTriangle,
+          onClick: () => onOpenStageRequests('in_delivery'),
+        },
+      ];
+    }
+
+    if (effectiveFocus === 'initiator') {
+      return [
+        {
+          id: 'init-work',
+          title: 'Мои заявки в работе',
+          value: `${stats.inWorkCount}`,
+          subtitle: `На сумму ${formatCurrency(stats.inWorkAmount)}`,
+          tone: 'blue' as const,
+          icon: Layers,
+          onClick: () => onOpenStageRequests('waiting_invoice'),
+        },
+        {
+          id: 'init-inv',
+          title: 'Ждут счёт (у снабжения)',
+          value: `${stats.waitingInvoiceCount}`,
+          subtitle: 'Переданы в отдел закупок',
+          tone: 'amber' as const,
+          icon: FileText,
+          onClick: () => onOpenStageRequests('waiting_invoice'),
+        },
+        {
+          id: 'init-app',
+          title: 'На согласовании',
+          value: `${stats.waitingApprovalCount}`,
+          subtitle: 'Ожидают решения руководителя',
+          tone: 'blue' as const,
+          icon: ShieldCheck,
+          onClick: () => onOpenStageRequests('waiting_approval'),
+        },
+        {
+          id: 'init-part',
+          title: 'Частичный приход',
+          value: `${stats.partialCount}`,
+          subtitle: 'Требуется приёмка остатка',
+          tone: 'emerald' as const,
+          icon: PackageCheck,
+          onClick: () => onOpenStageRequests('partial'),
+        },
+      ];
+    }
+
+    // admin
+    return [
+      {
+        id: 'adm-total',
+        title: 'Всего заявок',
+        value: `${stats.totalRequestsCount}`,
+        subtitle: `В работе: ${stats.inWorkCount}, закрыто: ${stats.completedCount}`,
+        tone: 'blue' as const,
+        icon: Layers,
+        onClick: () => onOpenStageRequests('waiting_invoice'),
+      },
+      {
+        id: 'adm-budget',
+        title: 'Освоено бюджетов',
+        value: formatCurrency(stats.totalFact),
+        subtitle:
+          stats.totalLimit > 0
+            ? `Из ${formatCurrency(stats.totalLimit)} · Резерв: ${formatCurrency(stats.totalReserve)}`
+            : `Резерв: ${formatCurrency(stats.totalReserve)}`,
+        tone: 'emerald' as const,
+        icon: Wallet,
+        onClick: () => (canViewBudgets ? onOpenBudgets() : onOpenStageRequests('completed')),
+      },
+      {
+        id: 'adm-users',
+        title: 'Активных пользователей',
+        value: `${members.filter((m) => m.isActive).length || 1}`,
+        subtitle: `Участников компании: ${members.length || 1}`,
+        tone: 'blue' as const,
+        icon: Users,
+        onClick: onOpenCompany,
+      },
+      {
+        id: 'adm-sla',
+        title: 'Задержки по срокам',
+        value: `${stats.overdueCount}`,
+        subtitle:
+          stats.overdueCount > 0 ? 'Превышен нормативный срок этапа' : 'Нарушений сроков нет',
+        tone: stats.overdueCount > 0 ? ('coral' as const) : ('blue' as const),
+        icon: Clock,
+        onClick: () => onOpenStageRequests('waiting_invoice'),
+      },
+    ];
+  })();
+
   const isDatabaseEmpty = requests.length === 0;
+
+  const renderSiteBudgetRingsCard = () => (
+    <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+          <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+            Контроль бюджетов площадок
+          </h3>
+        </div>
+        {canViewBudgets && (
+          <button
+            type="button"
+            onClick={onOpenBudgets}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
+          >
+            <span>Настроить лимиты</span>
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+
+      {stats.siteMetrics.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+          Площадки ещё не добавлены. Добавьте их во вкладке «Компания», чтобы видеть аналитику по объектам.
+        </div>
+      ) : (
+        <div className="mt-3 space-y-2.5">
+          {stats.siteMetrics.map((site) => {
+            const hasLimit = site.limit > 0;
+            const clampedPct = hasLimit ? Math.min(100, Math.max(0, site.percentUsed)) : 0;
+            const radius = 20;
+            const circumference = 2 * Math.PI * radius;
+            const dashOffset = circumference - (clampedPct / 100) * circumference;
+            const ringStroke = !hasLimit
+              ? '#64748B'
+              : site.overrun > 0 || site.percentUsed > 100
+                ? '#FF3B30'
+                : site.percentUsed >= 80
+                  ? '#F59E0B'
+                  : '#34C759';
+
+            return (
+              <button
+                key={site.siteId}
+                type="button"
+                onClick={() => onOpenSiteRequests(site.siteId)}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-left transition hover:border-[#0062CC]/35 hover:bg-slate-900/[0.04] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45 dark:hover:bg-white/[0.06]"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
+                      {site.siteName}
+                    </span>
+                    {site.overrun > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF6961]">
+                        Перерасход +{formatCurrency(site.overrun)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#475569] tabular-nums dark:text-[#CBD5E1]">
+                    <span>Освоено: {formatCurrency(site.fact)}</span>
+                    <span>Резерв: {formatCurrency(site.reserve)}</span>
+                    {hasLimit ? (
+                      <span>
+                        Остаток: {formatCurrency(site.remaining)} из {formatCurrency(site.limit)}
+                      </span>
+                    ) : (
+                      <span className="text-[#64748B] dark:text-[#94A3B8]">Лимит не задан</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                  <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={radius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="4.5"
+                      className="text-slate-900/[0.1] dark:text-white/[0.1]"
+                    />
+                    {hasLimit && (
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r={radius}
+                        fill="none"
+                        stroke={ringStroke}
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={dashOffset}
+                        style={{ transition: 'stroke-dashoffset 500ms ease' }}
+                      />
+                    )}
+                  </svg>
+                  <span className="absolute text-[10px] font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                    {hasLimit ? `${site.percentUsed}%` : '—'}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderRecentChatsCard = (titleText: string, colSpan = 'lg:col-span-6') => (
+    <div className={`ios-card rounded-3xl p-4 sm:p-5 ${colSpan}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+          <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+            {titleText}
+          </h3>
+        </div>
+      </div>
+
+      {stats.recentActivity.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+          Пока нет новых сообщений и событий по заявкам.
+        </div>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {stats.recentActivity.map((act) => {
+            const matchingNotif = notifications.find((n) => n.id === act.id);
+            return (
+              <div
+                key={act.id}
+                className="flex items-start justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {act.isUnread && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]" />
+                    )}
+                    <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      {act.actor}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                      {act.requestCode}
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-[11px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
+                    {act.text}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    {formatDateTime(act.createdAt)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (matchingNotif) {
+                        onOpenNotificationTarget(matchingNotif);
+                      } else if (act.requestId) {
+                        onOpenRequest(act.requestId);
+                      }
+                    }}
+                    className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF]"
+                  >
+                    Открыть чат
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderExcelDropzoneCard = (colSpan = 'lg:col-span-6') => (
+    <div className={`ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 ${colSpan}`}>
+      <div className="flex items-center gap-2">
+        <FileSpreadsheet className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+        <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+          Быстрый импорт и создание заявок
+        </h3>
+      </div>
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDraggingExcel(true);
+        }}
+        onDragLeave={() => setIsDraggingExcel(false)}
+        onDrop={handleDropExcel}
+        onClick={onTriggerExcelUpload}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onTriggerExcelUpload();
+          }
+        }}
+        className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-5 text-center transition ${
+          isDraggingExcel
+            ? 'border-[#0062CC] bg-[#0062CC]/10 dark:border-[#0A84FF] dark:bg-[#0A84FF]/15'
+            : 'border-slate-900/[0.16] bg-slate-900/[0.02] hover:border-[#0062CC]/45 hover:bg-slate-900/[0.04] dark:border-white/[0.14] dark:bg-white/[0.02] dark:hover:border-[#0A84FF]/50'
+        }`}
+      >
+        <Upload className="h-6 w-6 text-[#0062CC] dark:text-[#64D2FF]" />
+        <p className="mt-2 text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
+          Перетащите .xlsx заявку сюда или нажмите «Загрузить Excel»
+        </p>
+        <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+          Автоматически извлекаются позиции, артикулы, ссылки и суммы
+        </p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onTriggerExcelUpload}
+          className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs"
+        >
+          <FileSpreadsheet className="h-3.5 w-3.5" />
+          <span>Выбрать файл .xlsx</span>
+        </button>
+        <button
+          type="button"
+          onClick={onDownloadTemplate}
+          className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Скачать шаблон .xlsx</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenQuickDraft}
+          className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Создать вручную</span>
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <section aria-label="Главная — командный центр" className="space-y-4">
-      {/* 2.1. Шапка приветствия и управление видом */}
+      {/* Шапка приветствия и управление видом */}
       <div className="ios-card flex flex-col gap-3 rounded-3xl p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold tracking-tight text-[#0F172A] sm:text-lg dark:text-[#F5F5F7]">
-              Добро пожаловать, {userDisplayName}
-            </h2>
-          </div>
+          <h2 className="text-base font-bold tracking-tight text-[#0F172A] sm:text-lg dark:text-[#F5F5F7]">
+            Добро пожаловать, {userDisplayName}
+          </h2>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {organization && (
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] px-2.5 py-0.5 font-medium text-[#1E293B] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
@@ -313,7 +643,7 @@ export function HomeDashboardView({
 
         <div className="flex flex-wrap items-center gap-2">
           {isAdminUser && (
-            <div className="inline-flex max-w-full overflow-x-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] p-1 dark:border-white/[0.12] dark:bg-white/[0.06]">
+            <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full border border-slate-900/[0.12] bg-slate-900/[0.04] p-1 dark:border-white/[0.12] dark:bg-white/[0.06]">
               {ROLE_PREVIEW_OPTIONS.map((opt) => {
                 const active = effectiveFocus === opt.id;
                 return (
@@ -321,7 +651,7 @@ export function HomeDashboardView({
                     key={opt.id}
                     type="button"
                     onClick={() => setAdminFocusOverride(opt.id)}
-                    className={`ios-pill-btn whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition ${
+                    className={`ios-pill-btn shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition ${
                       active
                         ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
                         : 'font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white'
@@ -347,7 +677,7 @@ export function HomeDashboardView({
         </div>
       </div>
 
-      {/* 2.4. Состояние пустой базы (когда в компании 0 заявок) */}
+      {/* Пустое состояние */}
       {isDatabaseEmpty ? (
         <div className="ios-card rounded-3xl p-5 sm:p-7">
           <div className="mx-auto max-w-2xl text-center">
@@ -410,7 +740,7 @@ export function HomeDashboardView({
         </div>
       ) : (
         <>
-          {/* 2.2. Верхний ряд: 4 ключевые карточки метрик (KPI) */}
+          {/* Верхний ряд: 4 KPI-карточки для активной роли */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {kpiCards.map((card) => {
               const Icon = card.icon;
@@ -442,127 +772,17 @@ export function HomeDashboardView({
             })}
           </div>
 
-          {/* 2.3. Центральная сетка виджетов (12 колонок на ПК, 1 колонка на смартфоне) */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Виджет 1: Контроль лимитов площадок (SVG-кольца) */}
-            <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Контроль лимитов площадок
-                  </h3>
-                </div>
-                {canViewBudgets && (
-                  <button
-                    type="button"
-                    onClick={onOpenBudgets}
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
-                  >
-                    <span>Настроить лимиты</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+          {/* 1. МАКЕТ РУКОВОДИТЕЛЯ */}
+          {effectiveFocus === 'director' && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {renderSiteBudgetRingsCard()}
 
-              {stats.siteMetrics.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-                  Площадки ещё не добавлены. Добавьте их во вкладке «Компания», чтобы видеть аналитику по объектам.
-                </div>
-              ) : (
-                <div className="mt-3 space-y-2.5">
-                  {stats.siteMetrics.map((site) => {
-                    const hasLimit = site.limit > 0;
-                    const clampedPct = hasLimit ? Math.min(100, Math.max(0, site.percentUsed)) : 0;
-                    const radius = 20;
-                    const circumference = 2 * Math.PI * radius;
-                    const dashOffset = circumference - (clampedPct / 100) * circumference;
-                    const ringStroke = !hasLimit
-                      ? '#64748B'
-                      : site.overrun > 0 || site.percentUsed > 100
-                        ? '#FF3B30'
-                        : site.percentUsed >= 80
-                          ? '#F59E0B'
-                          : '#34C759';
-
-                    return (
-                      <button
-                        key={site.siteId}
-                        type="button"
-                        onClick={() => onOpenSiteRequests(site.siteId)}
-                        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-left transition hover:border-[#0062CC]/35 hover:bg-slate-900/[0.04] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45 dark:hover:bg-white/[0.06]"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
-                              {site.siteName}
-                            </span>
-                            {site.overrun > 0 && (
-                              <span className="inline-flex items-center rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF6961]">
-                                Перерасход +{formatCurrency(site.overrun)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#475569] tabular-nums dark:text-[#CBD5E1]">
-                            <span>Факт: {formatCurrency(site.fact)}</span>
-                            <span>Резерв: {formatCurrency(site.reserve)}</span>
-                            {hasLimit ? (
-                              <span>
-                                Остаток: {formatCurrency(site.remaining)} из {formatCurrency(site.limit)}
-                              </span>
-                            ) : (
-                              <span className="text-[#64748B] dark:text-[#94A3B8]">
-                                Лимит не задан
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
-                          <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
-                            <circle
-                              cx="24"
-                              cy="24"
-                              r={radius}
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="4.5"
-                              className="text-slate-900/[0.1] dark:text-white/[0.1]"
-                            />
-                            {hasLimit && (
-                              <circle
-                                cx="24"
-                                cy="24"
-                                r={radius}
-                                fill="none"
-                                stroke={ringStroke}
-                                strokeWidth="4.5"
-                                strokeLinecap="round"
-                                strokeDasharray={circumference}
-                                strokeDashoffset={dashOffset}
-                                style={{ transition: 'stroke-dashoffset 500ms ease' }}
-                              />
-                            )}
-                          </svg>
-                          <span className="absolute text-[10px] font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
-                            {hasLimit ? `${site.percentUsed}%` : '—'}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Виджет 2: Очередь согласования (для director) ИЛИ Быстрый запуск Excel (для остальных) */}
-            {effectiveFocus === 'director' ? (
               <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-[#B25000] dark:text-[#FFD60A]" />
                     <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                      Очередь согласования счетов ({stats.waitingApprovalCount})
+                      Требует согласования (Счета на подпись): {stats.waitingApprovalCount}
                     </h3>
                   </div>
                   <button
@@ -613,226 +833,34 @@ export function HomeDashboardView({
                             </span>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenRequest(item.requestId)}
-                          className="ios-btn-blue rounded-full px-3 py-1.5 text-xs"
-                        >
-                          Согласовать
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpenRequest(item.requestId)}
+                            className="rounded-full bg-[#34C759]/15 px-3 py-1.5 text-xs font-semibold text-[#1B7A34] transition hover:bg-[#34C759]/25 dark:bg-[#30D158]/20 dark:text-[#30D158]"
+                          >
+                            Согласовать
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenRequest(item.requestId)}
+                            className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]"
+                          >
+                            Подробнее
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
-                <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+
+              {/* Сравнение План vs Факт */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Быстрый запуск и импорт Excel
+                    Сравнение: План (расчёт Excel) vs Факт (счета поставщиков)
                   </h3>
-                </div>
-
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDraggingExcel(true);
-                  }}
-                  onDragLeave={() => setIsDraggingExcel(false)}
-                  onDrop={handleDropExcel}
-                  onClick={onTriggerExcelUpload}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onTriggerExcelUpload();
-                    }
-                  }}
-                  className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-6 text-center transition ${
-                    isDraggingExcel
-                      ? 'border-[#0062CC] bg-[#0062CC]/10 dark:border-[#0A84FF] dark:bg-[#0A84FF]/15'
-                      : 'border-slate-900/[0.16] bg-slate-900/[0.02] hover:border-[#0062CC]/45 hover:bg-slate-900/[0.04] dark:border-white/[0.14] dark:bg-white/[0.02] dark:hover:border-[#0A84FF]/50'
-                  }`}
-                >
-                  <Upload className="h-6 w-6 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <p className="mt-2 text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
-                    Перетащите .xlsx заявку сюда или нажмите для выбора
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
-                    Автоматически извлекаются позиции, артикулы, ссылки и суммы
-                  </p>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onTriggerExcelUpload}
-                    className="ios-btn-blue inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5" />
-                    <span>Выбрать .xlsx</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenQuickDraft}
-                    className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Создать заявку вручную</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onDownloadTemplate}
-                    className="ios-pill-btn inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Скачать шаблон .xlsx</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Виджет 3: Требует решения прямо сейчас (Оперативный радар) */}
-            <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-7">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-[#FF9500] dark:text-[#FFD60A]" />
-                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Требует решения прямо сейчас
-                  </h3>
-                </div>
-                <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  {stats.attentionTasks.length} задач
-                </span>
-              </div>
-
-              {stats.attentionTasks.length === 0 ? (
-                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34C759] dark:text-[#30D158]" />
-                  <span>Срочных задач и просрочек по выбранному фокусу нет.</span>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  {stats.attentionTasks.map((task) => {
-                    const badgeClass =
-                      task.reasonTone === 'danger'
-                        ? 'bg-[#FF3B30]/12 text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
-                        : task.reasonTone === 'warning'
-                          ? 'bg-[#F59E0B]/15 text-[#B25000] dark:bg-[#FBBF24]/20 dark:text-[#FFD60A]'
-                          : 'bg-[#0062CC]/12 text-[#0062CC] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]';
-
-                    return (
-                      <div
-                        key={task.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span className="font-mono text-[#64748B] dark:text-[#94A3B8]">
-                              {task.requestCode}
-                            </span>
-                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                              {task.title}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
-                            <span className={`rounded-full px-2 py-0.5 font-semibold ${badgeClass}`}>
-                              {task.reasonLabel}
-                            </span>
-                            {task.siteName && <span>· {task.siteName}</span>}
-                            {task.workshopName && <span>· {task.workshopName}</span>}
-                            {task.amount > 0 && (
-                              <span className="font-mono font-medium">
-                                · {formatCurrency(task.amount)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenRequest(task.requestId)}
-                          className="ios-pill-btn rounded-full border border-[#0062CC]/30 bg-[#0062CC]/10 px-3 py-1.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#0A84FF]/40 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
-                        >
-                          {task.actionLabel}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Виджет 4: Чат и последние обсуждения */}
-            <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Последние обсуждения и события
-                  </h3>
-                </div>
-              </div>
-
-              {stats.recentActivity.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-                  Пока нет новых сообщений и событий по заявкам.
-                </div>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  {stats.recentActivity.map((act) => {
-                    const matchingNotif = notifications.find((n) => n.id === act.id);
-                    return (
-                      <button
-                        key={act.id}
-                        type="button"
-                        onClick={() => {
-                          if (matchingNotif) {
-                            onOpenNotificationTarget(matchingNotif);
-                          } else if (act.requestId) {
-                            onOpenRequest(act.requestId);
-                          }
-                        }}
-                        className="flex w-full items-start justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-left transition hover:border-[#0062CC]/35 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5 text-xs">
-                            {act.isUnread && (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#007AFF] dark:bg-[#0A84FF]" />
-                            )}
-                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                              {act.actor}
-                            </span>
-                            <span className="shrink-0 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                              {act.requestCode}
-                            </span>
-                          </div>
-                          <p className="line-clamp-2 text-[11px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
-                            {act.text}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-[10px] text-[#64748B] dark:text-[#94A3B8]">
-                          {formatDateTime(act.createdAt)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Нижний блок аналитики (2 компактных SVG-графика) */}
-            {/* Слева: План (Excel) vs Факт (Счёт) или Затраты по цехам */}
-            <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                  {stats.planVsFact.length > 0
-                    ? 'Сравнение: План (расчёт Excel) и Факт (счёт)'
-                    : 'Затраты по цехам'}
-                </h3>
-                {stats.planVsFact.length > 0 && (
                   <div className="flex items-center gap-3 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
                     <span className="inline-flex items-center gap-1">
                       <span className="h-2 w-2 rounded-full bg-[#0A84FF]" />
@@ -843,134 +871,463 @@ export function HomeDashboardView({
                       Факт
                     </span>
                   </div>
+                </div>
+                {stats.planVsFact.length === 0 ? (
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    График появится, когда по заявкам будут прикреплены счета с суммой.
+                  </div>
+                ) : (
+                  <div className="mt-3">
+                    {(() => {
+                      const maxVal = Math.max(
+                        1,
+                        ...stats.planVsFact.flatMap((d) => [d.planAmount, d.factAmount])
+                      );
+                      const width = 480;
+                      const height = 165;
+                      const groupWidth = width / Math.max(1, stats.planVsFact.length);
+                      return (
+                        <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible">
+                          {stats.planVsFact.map((item, idx) => {
+                            const xCenter = idx * groupWidth + groupWidth / 2;
+                            const planH = Math.max(6, Math.round((item.planAmount / maxVal) * 115));
+                            const factH = Math.max(6, Math.round((item.factAmount / maxVal) * 115));
+                            return (
+                              <g
+                                key={item.requestId}
+                                onClick={() => onOpenRequest(item.requestId)}
+                                className="cursor-pointer"
+                              >
+                                <title>
+                                  {`${item.requestCode} — ${item.title}\nПлан: ${formatCurrency(item.planAmount)}\nФакт: ${formatCurrency(item.factAmount)}`}
+                                </title>
+                                <rect
+                                  x={xCenter - 16}
+                                  y={132 - planH}
+                                  width="13"
+                                  height={planH}
+                                  rx="4"
+                                  fill="#0A84FF"
+                                  fillOpacity="0.85"
+                                />
+                                <rect
+                                  x={xCenter + 3}
+                                  y={132 - factH}
+                                  width="13"
+                                  height={factH}
+                                  rx="4"
+                                  fill="#F59E0B"
+                                  fillOpacity="0.9"
+                                />
+                                <text
+                                  x={xCenter}
+                                  y="152"
+                                  textAnchor="middle"
+                                  className="fill-[#64748B] text-[10px] font-mono dark:fill-[#94A3B8]"
+                                >
+                                  {item.requestCode.replace('REQ-', '')}
+                                </text>
+                              </g>
+                            );
+                          })}
+                        </svg>
+                      );
+                    })()}
+                  </div>
                 )}
               </div>
 
-              {stats.planVsFact.length > 0 ? (
-                <div className="mt-3">
-                  {(() => {
-                    const maxVal = Math.max(
-                      1,
-                      ...stats.planVsFact.flatMap((d) => [d.planAmount, d.factAmount])
-                    );
-                    const width = 480;
-                    const height = 165;
-                    const groupWidth = width / Math.max(1, stats.planVsFact.length);
+              {renderRecentChatsCard('Срочные обсуждения в чатах', 'lg:col-span-6')}
+            </div>
+          )}
 
-                    return (
-                      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible">
-                        {stats.planVsFact.map((item, idx) => {
-                          const xCenter = idx * groupWidth + groupWidth / 2;
-                          const planH = Math.max(6, Math.round((item.planAmount / maxVal) * 115));
-                          const factH = Math.max(6, Math.round((item.factAmount / maxVal) * 115));
-                          return (
-                            <g
-                              key={item.requestId}
-                              onClick={() => onOpenRequest(item.requestId)}
-                              className="cursor-pointer"
-                            >
-                              <title>
-                                {`${item.requestCode} — ${item.title}\nПлан: ${formatCurrency(item.planAmount)}\nФакт: ${formatCurrency(item.factAmount)}`}
-                              </title>
-                              <rect
-                                x={xCenter - 16}
-                                y={132 - planH}
-                                width="13"
-                                height={planH}
-                                rx="4"
-                                fill="#0A84FF"
-                                fillOpacity="0.85"
-                              />
-                              <rect
-                                x={xCenter + 3}
-                                y={132 - factH}
-                                width="13"
-                                height={factH}
-                                rx="4"
-                                fill="#F59E0B"
-                                fillOpacity="0.9"
-                              />
-                              <text
-                                x={xCenter}
-                                y="152"
-                                textAnchor="middle"
-                                className="fill-[#64748B] text-[10px] font-mono dark:fill-[#94A3B8]"
-                              >
-                                {item.requestCode.replace('REQ-', '')}
-                              </text>
-                            </g>
-                          );
-                        })}
-                      </svg>
-                    );
-                  })()}
+          {/* 2. МАКЕТ ИНЖЕНЕРА / ИНИЦИАТОРА */}
+          {effectiveFocus === 'initiator' && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {renderExcelDropzoneCard('lg:col-span-6')}
+
+              {/* Требует внимания сегодня (до 3 задач) */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-[#FF9500] dark:text-[#FFD60A]" />
+                    <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      Требует внимания сегодня
+                    </h3>
+                  </div>
+                  <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {Math.min(3, stats.attentionTasks.length)} задачи
+                  </span>
                 </div>
-              ) : stats.workshopSpends.length > 0 ? (
-                <div className="mt-3 space-y-2.5">
-                  {(() => {
-                    const maxSpend = Math.max(1, ...stats.workshopSpends.map((w) => w.amount));
-                    return stats.workshopSpends.map((ws) => {
-                      const pct = Math.max(4, Math.round((ws.amount / maxSpend) * 100));
-                      return (
-                        <div key={ws.workshopId} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="truncate font-medium text-[#0F172A] dark:text-[#F5F5F7]">
-                              {ws.workshopName}
-                              {ws.siteName ? ` (${ws.siteName})` : ''}
+                {stats.attentionTasks.length === 0 ? (
+                  <div className="mt-4 flex items-center gap-2 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34C759] dark:text-[#30D158]" />
+                    <span>Срочных задач на сегодня нет.</span>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {stats.attentionTasks.slice(0, 3).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="font-mono text-[#64748B] dark:text-[#94A3B8]">
+                              {task.requestCode}
                             </span>
-                            <span className="font-mono font-semibold tabular-nums text-[#334155] dark:text-[#CBD5E1]">
-                              {formatCurrency(ws.amount)}
+                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                              {task.title}
                             </span>
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/[0.08] dark:bg-white/[0.1]">
-                            <div
-                              className="h-full rounded-full bg-[#0A84FF] transition-all duration-500"
-                              style={{ width: `${pct}%` }}
-                            />
+                          <div className="mt-0.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                            {task.reasonLabel}
+                            {task.workshopName ? ` · ${task.workshopName}` : ''}
                           </div>
                         </div>
-                      );
-                    });
-                  })()}
-                </div>
-              ) : (
-                <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-                  График появится после добавления счетов или привязки заявок к цехам.
-                </div>
-              )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenRequest(task.requestId)}
+                          className="ios-btn-blue rounded-full px-3 py-1.5 text-xs"
+                        >
+                          {task.actionLabel}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Мои последние заявки (В работе) */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Мои последние заявки (В работе)
+                </h3>
+                {stats.recentInWorkRequests.length === 0 ? (
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    Нет активных заявок в работе.
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {stats.recentInWorkRequests.map((req) => (
+                      <div
+                        key={req.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="font-mono text-[#64748B] dark:text-[#94A3B8]">
+                              {req.code}
+                            </span>
+                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                              {req.title}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                            <span className="font-mono font-semibold">{formatCurrency(req.amount)}</span>
+                            <span>· {req.statusLabel}</span>
+                            <span>· {req.days} дн.</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenRequest(req.id)}
+                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                        >
+                          Открыть
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Расходы по цехам */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Расходы по цехам
+                </h3>
+                {stats.workshopSpends.length === 0 ? (
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    Привяжите заявки к цехам, чтобы видеть статистику расходов по участкам.
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2.5">
+                    {(() => {
+                      const maxSpend = Math.max(1, ...stats.workshopSpends.map((w) => w.amount));
+                      return stats.workshopSpends.map((ws) => {
+                        const pct = Math.max(4, Math.round((ws.amount / maxSpend) * 100));
+                        return (
+                          <div key={ws.workshopId} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="truncate font-medium text-[#0F172A] dark:text-[#F5F5F7]">
+                                {ws.workshopName}
+                                {ws.siteName ? ` (${ws.siteName})` : ''}
+                              </span>
+                              <span className="font-mono font-semibold tabular-nums text-[#334155] dark:text-[#CBD5E1]">
+                                {formatCurrency(ws.amount)}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/[0.08] dark:bg-white/[0.1]">
+                              <div
+                                className="h-full rounded-full bg-[#0A84FF] transition-all duration-500"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {renderRecentChatsCard('Активные обсуждения (Чат по заявкам)', 'lg:col-span-12')}
             </div>
+          )}
 
-            {/* Справа: Пульс этапов снабжения */}
-            <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
-              <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                Пульс этапов снабжения
-              </h3>
-              <p className="mt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
-                Нажмите на этап, чтобы открыть заявки в этом статусе
-              </p>
+          {/* 3. МАКЕТ СНАБЖЕНЦА (СТРОГО БЕЗ БЮДЖЕТОВ И ЛИМИТОВ ПЛОЩАДОК) */}
+          {effectiveFocus === 'buyer' && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {/* Очередь запросов счетов */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-[#B25000] dark:text-[#FFD60A]" />
+                    <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      Очередь запросов счетов ({stats.waitingInvoiceCount})
+                    </h3>
+                  </div>
+                </div>
+                {stats.buyerInvoiceQueue.length === 0 ? (
+                  <div className="mt-4 flex items-center gap-2 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34C759] dark:text-[#30D158]" />
+                    <span>Все заявки уже со счетами!</span>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {stats.buyerInvoiceQueue.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="font-mono text-[#64748B] dark:text-[#94A3B8]">
+                              {item.code}
+                            </span>
+                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                              {item.title}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                            <span>{item.itemsCount} поз.</span>
+                            {item.siteName && <span>· {item.siteName}</span>}
+                            <span
+                              className={
+                                item.isOverdue
+                                  ? 'font-semibold text-[#FF3B30] dark:text-[#FF6961]'
+                                  : ''
+                              }
+                            >
+                              · Срок: {item.days} дн.{item.isOverdue ? ' (превышен)' : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenRequest(item.id)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/15 px-3 py-1.5 text-xs font-semibold text-[#1B7A34] transition hover:bg-[#34C759]/25 dark:bg-[#30D158]/20 dark:text-[#30D158]"
+                        >
+                          <Paperclip className="h-3 w-3" />
+                          <span>Прикрепить счёт PDF</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {stats.stagePulse.map((stage) => (
+              {/* Контроль поставок и логистики */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <div className="flex items-center gap-2">
+                  <Truck className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                    Контроль поставок и логистики
+                  </h3>
+                </div>
+                {stats.deliveryControlRequests.length === 0 ? (
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-900/[0.12] p-4 text-center text-xs text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
+                    Активных поставок в пути сейчас нет.
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {stats.deliveryControlRequests.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="font-mono text-[#64748B] dark:text-[#94A3B8]">
+                              {item.code}
+                            </span>
+                            <span className="truncate font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                              {item.title}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                            {item.status === 'partial' ? 'Частично на складе' : 'В пути'}
+                            {item.expectedDeliveryDate
+                              ? ` · Ожидается ${item.expectedDeliveryDate}`
+                              : ` · В этапе ${item.days} дн.`}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenRequest(item.id)}
+                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                        >
+                          Открыть
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Воронка этапов снабжения */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Воронка этапов снабжения (Заявки в обработке)
+                </h3>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {stats.stagePulse.map((stage) => (
+                    <button
+                      key={stage.status}
+                      type="button"
+                      onClick={() => onOpenStageRequests(stage.status)}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-left transition hover:border-[#0062CC]/40 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                    >
+                      <span className="text-[11px] font-medium leading-tight text-[#475569] dark:text-[#CBD5E1]">
+                        {stage.shortLabel}
+                      </span>
+                      <div className="mt-2 text-lg font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                        {stage.count}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {renderRecentChatsCard('Срочные чаты по заявкам', 'lg:col-span-6')}
+            </div>
+          )}
+
+          {/* 4. МАКЕТ АДМИНИСТРАТОРА (КОМАНДНЫЙ ЦЕНТР) */}
+          {effectiveFocus === 'admin' && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {renderSiteBudgetRingsCard()}
+
+              {/* Доступ и приглашения + Команда */}
+              <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                    <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      Команда и доступы ({members.length || 1})
+                    </h3>
+                  </div>
                   <button
-                    key={stage.status}
                     type="button"
-                    onClick={() => onOpenStageRequests(stage.status)}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-left transition hover:border-[#0062CC]/40 hover:bg-slate-900/[0.05] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45"
+                    onClick={onOpenCompany}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF]"
                   >
-                    <span className="text-[11px] font-medium leading-tight text-[#475569] dark:text-[#CBD5E1]">
-                      {stage.shortLabel}
-                    </span>
-                    <div className="mt-2 text-lg font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
-                      {stage.count}
-                    </div>
-                    <div className="mt-0.5 truncate text-[10px] font-mono text-[#64748B] dark:text-[#94A3B8]">
-                      {formatCurrency(stage.amount)}
-                    </div>
+                    <span>Управление компанией</span>
+                    <ArrowRight className="h-3 w-3" />
                   </button>
-                ))}
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {members.slice(0, 4).map((m) => (
+                    <div
+                      key={m.userId}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                          {m.fullName || m.email || m.loginId}
+                        </div>
+                        <div className="text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                          {m.position || ORG_ROLE_META[m.role]?.label}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-slate-900/[0.1] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#334155] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1]">
+                        {ORG_ROLE_META[m.role]?.shortLabel}
+                      </span>
+                    </div>
+                  ))}
+                  {members.length === 0 && (
+                    <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      Пригласите коллег и настройте площадки во вкладке «Компания».
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {renderExcelDropzoneCard('lg:col-span-6')}
+
+              {/* Статус подключения и сервисов */}
+              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Статус подключения и сервисов
+                </h3>
+                <div className="mt-3 space-y-2">
+                  <div className="flex items-center justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F5F5F7]">
+                      <Database className="h-4 w-4 text-[#34C759] dark:text-[#30D158]" />
+                      <span>База Supabase</span>
+                    </div>
+                    <span className="text-xs font-semibold text-[#1B7A34] dark:text-[#30D158]">
+                      Активна · {requests.length} заявок · {catalogItems.length} в каталоге
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F5F5F7]">
+                      <Mail className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                      <span>Почта (SMTP)</span>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold ${
+                        isMailConfigured
+                          ? 'text-[#1B7A34] dark:text-[#30D158]'
+                          : 'text-[#B25000] dark:text-[#FFD60A]'
+                      }`}
+                    >
+                      {isMailConfigured ? 'Настроена' : 'Не настроена'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F5F5F7]">
+                      <Bell className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                      <span>Push-уведомления</span>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold ${
+                        isPushSubscribed
+                          ? 'text-[#1B7A34] dark:text-[#30D158]'
+                          : 'text-[#64748B] dark:text-[#94A3B8]'
+                      }`}
+                    >
+                      {isPushSubscribed ? 'Подключены на устройстве' : 'Выключены'}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </section>

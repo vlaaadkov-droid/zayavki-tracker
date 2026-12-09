@@ -179,6 +179,9 @@ describe('homeDashboardStats', () => {
       now: NOW,
     });
     expect(buyerStats.attentionTasks[0].requestId).toBe('inv-1');
+    expect(buyerStats.buyerInvoiceQueue[0].id).toBe('inv-1');
+    expect(buyerStats.deliveryControlRequests[0].id).toBe('partial-1');
+    expect(buyerStats.recentInWorkRequests.length).toBeGreaterThan(0);
   });
 
   it('handles empty requests, empty sites, and missing budgets gracefully', () => {

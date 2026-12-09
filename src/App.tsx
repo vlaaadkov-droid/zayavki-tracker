@@ -1262,6 +1262,7 @@ export function App() {
               siteBudgets={siteBudgets}
               siteBudgetsByMonth={siteBudgetsByMonth}
               notifications={notifications}
+              members={members}
               organization={organization}
               membership={membership}
               userDisplayName={
@@ -1272,6 +1273,8 @@ export function App() {
                 'Коллега'
               }
               canViewBudgets={Boolean(organization && canViewBudgets)}
+              isMailConfigured={hasYandexMailAutoConfig()}
+              isPushSubscribed={isPushSubscribed}
               onOpenRequest={(requestId) => {
                 setActiveView('requests');
                 setSelectedId(requestId);
@@ -1289,6 +1292,7 @@ export function App() {
               }}
               onOpenBudgets={() => setActiveView('budgets')}
               onOpenApprovals={() => setActiveView('approvals')}
+              onOpenCompany={() => setActiveView('company')}
               onExcelFile={(file) => void handleExcelFile(file)}
               onTriggerExcelUpload={() => excelInputRef.current?.click()}
               onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
