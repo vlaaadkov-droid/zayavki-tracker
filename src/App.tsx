@@ -15,6 +15,7 @@ import { InviteConfirmModal } from './components/InviteConfirmModal';
 import { ItemEditModal } from './components/ItemEditModal';
 import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
+import { HomeDashboardView } from './components/HomeDashboardView';
 import { RequestsCardList } from './components/RequestsCardList';
 import { RequestsKanbanBoard } from './components/RequestsKanbanBoard';
 import { RequestsTable } from './components/RequestsTable';
@@ -94,7 +95,7 @@ interface ToastState {
 }
 
 export function App() {
-  const [activeView, setActiveView] = useState<AppView>('requests');
+  const [activeView, setActiveView] = useState<AppView>('home');
 
   const [activeTab, setActiveTab] = useState<ListTab>('active');
   const [dashboardFilter, setDashboardFilter] = useState<DashboardFilter>('all');
@@ -1252,7 +1253,57 @@ export function App() {
           )}
 
           <div key={activeView} className="ios-tab-enter space-y-5">
-          {activeView === 'requests' ? (
+          {activeView === 'home' ? (
+            <HomeDashboardView
+              requests={visibleRequests}
+              sites={sites}
+              workshops={workshops}
+              catalogItems={catalogItems}
+              siteBudgets={siteBudgets}
+              siteBudgetsByMonth={siteBudgetsByMonth}
+              notifications={notifications}
+              organization={organization}
+              membership={membership}
+              userDisplayName={
+                (membership?.fullName?.trim() && membership.fullName.trim() !== userLoginId
+                  ? membership.fullName.trim()
+                  : null) ||
+                authUser?.email?.split('@')[0] ||
+                'Коллега'
+              }
+              canViewBudgets={Boolean(organization && canViewBudgets)}
+              onOpenRequest={(requestId) => {
+                setActiveView('requests');
+                setSelectedId(requestId);
+              }}
+              onOpenSiteRequests={(nextSiteId) => {
+                setActiveView('requests');
+                setSiteFilter(nextSiteId);
+                setDashboardFilter('all');
+                setStatusFilter('all');
+              }}
+              onOpenStageRequests={(nextStatus) => {
+                setActiveView('requests');
+                setStatusFilter(nextStatus);
+                setDashboardFilter('all');
+              }}
+              onOpenBudgets={() => setActiveView('budgets')}
+              onOpenApprovals={() => setActiveView('approvals')}
+              onExcelFile={(file) => void handleExcelFile(file)}
+              onTriggerExcelUpload={() => excelInputRef.current?.click()}
+              onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
+              onDownloadTemplate={() => {
+                void import('./services/excelExporter').then(
+                  ({ exportBlankTemplateExcel }) => {
+                    const fileName = exportBlankTemplateExcel();
+                    showToast(`Скачан ${fileName}`);
+                  }
+                );
+              }}
+              onLoadDemoData={() => void handleLoadDemoData()}
+              onOpenNotificationTarget={(n) => void handleOpenNotificationTarget(n)}
+            />
+          ) : activeView === 'requests' ? (
             <>
               {organization && (
                 <RoleActionBanner

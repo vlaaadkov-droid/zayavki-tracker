@@ -3,6 +3,7 @@ import {
   ClipboardList,
   FileSpreadsheet,
   HelpCircle,
+  Home,
   Moon,
   Package,
   Plus,
@@ -95,11 +96,23 @@ export function Header({
     : null;
 
   const viewSwitcher = (
-    <div className="inline-flex w-full md:w-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+    <div className="inline-flex max-w-full w-full md:w-auto overflow-x-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+      <button
+        type="button"
+        onClick={() => onChangeView('home')}
+        className={`ios-pill-btn shrink-0 flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+          activeView === 'home'
+            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+        }`}
+      >
+        <Home className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+        <span>Главная</span>
+      </button>
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn shrink-0 flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
           activeView === 'requests'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -184,8 +197,8 @@ export function Header({
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
             <button
               type="button"
-              onClick={onOpenWelcome}
-              title="Показать приветственное окно"
+              onClick={() => onChangeView('home')}
+              title="На главную (Командный центр)"
               className="group flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-2xl pr-0.5 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-1"
             >
               <BrandLogoOrbit size="sm" />

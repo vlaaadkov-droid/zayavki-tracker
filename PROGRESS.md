@@ -1,8 +1,8 @@
 # Прогресс проекта (`PROGRESS.md`)
 
 ## Актуальное состояние
-- **Ветка:** `main`, актуальная версия (после `4353264`).
-- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (25 файлов / 143 теста пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
+- **Ветка:** `main`, актуальная версия (после `7af2923`).
+- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (26 файлов / 148 тестов пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
 - **Применённые SQL-миграции в Supabase:** `v2`–`v10` (включая `migration_v7_org_invites_hardening.sql`, `migration_v8_universal_smtp.sql`, `migration_v9_site_budgets.sql`, `migration_v10_push_service_role_grants.sql`). Файл `supabase/finalize_multitenant_pk.sql` не запускался (ждёт явного решения).
 - **Облачная функция Yandex Cloud (`send-yandex-mail`):** обновлена до версии `d4eg9kr86dvc3f33lmle` (универсальный SMTP + SSRF-защита + тестовая отправка).
 
@@ -30,6 +30,12 @@
    - Поля позиций по шаблону (характеристики, артикул, ссылка, цена и сумма) в [QuickDraftModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/QuickDraftModal.tsx).
    - Прямой импорт старых Excel-заявок в каталог без создания заявок ([CatalogView.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/CatalogView.tsx), [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx)).
    - Починен Web Push на iPhone: обновлена Edge Function [send-push-notification/index.ts](file:///f:/VibeCOD/Заявки_Статус/supabase/functions/send-push-notification/index.ts) (v4, поддержка `sb_secret_` и диагностика HTTP-ответов), применена миграция [migration_v10_push_service_role_grants.sql](file:///f:/VibeCOD/Заявки_Статус/supabase/migration_v10_push_service_role_grants.sql).
+
+6. **Стартовая вкладка «Главная» (Ролевой командный центр — Вариант 5):**
+   - Аналитический модуль [homeDashboardStats.ts](file:///f:/VibeCOD/Заявки_Статус/src/utils/homeDashboardStats.ts) и 4 теста в [homeDashboardStats.test.ts](file:///f:/VibeCOD/Заявки_Статус/src/__tests__/homeDashboardStats.test.ts) (Факт/Резерв/Перерасход по площадкам, приоритет `invoiceAmount`, периоды `current_month`/`quarter`/`all_time`, ролевые очереди, План vs Факт и цехи).
+   - Страница [HomeDashboardView.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/HomeDashboardView.tsx): приветствие и переключатель фокуса ролей (для `admin`), 4 KPI-карточки, SVG-кольца лимитов площадок, Drag-and-Drop импорт Excel / очередь согласования, «Требует решения прямо сейчас», обсуждения, SVG-графики («План vs Факт» / цехи и «Пульс этапов снабжения»), пустое состояние запуска.
+   - Интеграция стартовой вкладки `'home'` в [procurement.ts](file:///f:/VibeCOD/Заявки_Статус/src/types/procurement.ts), [Header.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/Header.tsx) и [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx).
+   - Проверки: `typecheck` (`0`), `vitest` (`26/148`), `vite build`, браузерная проверка на `1440×900` и `430×932` в светлой и тёмной темах (`0` ошибок).
 
 ## Следующий шаг
 - Готово к следующим доработкам по запросу пользователя (начинать новый чат можно с чтения `GEMINI.md`, `DESIGN.md` и `PROGRESS.md`).

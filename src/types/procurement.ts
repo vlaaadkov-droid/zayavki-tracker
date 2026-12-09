@@ -193,7 +193,7 @@ export type ListTab = 'active' | 'archive' | 'all';
 
 export type StorageMode = 'local' | 'supabase';
 
-export type AppView = 'requests' | 'approvals' | 'budgets' | 'catalog' | 'company';
+export type AppView = 'home' | 'requests' | 'approvals' | 'budgets' | 'catalog' | 'company';
 
 export interface CatalogItem {
   id: string;
