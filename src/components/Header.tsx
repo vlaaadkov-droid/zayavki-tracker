@@ -93,7 +93,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('home')}
-        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 md:px-3.5 text-[12.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
           activeView === 'home'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -105,7 +105,7 @@ export function Header({
       <button
         type="button"
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn shrink-0 flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
           activeView === 'requests'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -118,7 +118,7 @@ export function Header({
         <button
           type="button"
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+          className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
             activeView === 'approvals'
               ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -137,7 +137,7 @@ export function Header({
         <button
           type="button"
           onClick={() => onChangeView('budgets')}
-          className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+          className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
             activeView === 'budgets'
               ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
