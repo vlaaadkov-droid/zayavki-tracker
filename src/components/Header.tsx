@@ -89,11 +89,11 @@ export function Header({
   const hideCreateButtons = Boolean(organizationName && orgRole === 'director');
 
   const viewSwitcher = (
-    <div className="inline-flex max-w-full w-full md:w-auto overflow-x-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+    <div className="no-scrollbar inline-flex max-w-full w-full md:w-auto overflow-x-auto touch-pan-x rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
       <button
         type="button"
         onClick={() => onChangeView('home')}
-        className={`ios-pill-btn shrink-0 flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 md:px-3.5 text-[12.5px] sm:text-[13px] md:text-[13.5px] transition ${
           activeView === 'home'
             ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
