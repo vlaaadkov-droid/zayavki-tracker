@@ -12,7 +12,6 @@ import {
   Sun,
   Wallet,
 } from 'lucide-react';
-import { getPublicAdminRoleLabel, ORG_ROLE_META } from '../constants/organization';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -62,7 +61,6 @@ export function Header({
   unsetBudgetsCount = 0,
   organizationName,
   orgRole,
-  orgPosition,
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -89,11 +87,6 @@ export function Header({
     orgRole === 'admin' ||
     pendingApprovalsCount > 0;
   const hideCreateButtons = Boolean(organizationName && orgRole === 'director');
-  const roleLabel = orgRole
-    ? orgRole === 'admin'
-      ? `${getPublicAdminRoleLabel(orgPosition)} · ${ORG_ROLE_META.admin.label}`
-      : ORG_ROLE_META[orgRole]?.label
-    : null;
 
   const viewSwitcher = (
     <div className="inline-flex max-w-full w-full md:w-auto overflow-x-auto rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
@@ -199,25 +192,11 @@ export function Header({
               type="button"
               onClick={() => onChangeView('home')}
               title="На главную (Командный центр)"
-              className="group flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-2xl pr-0.5 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-1"
+              className="group flex shrink-0 items-center gap-1.5 rounded-2xl pr-0.5 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-1"
             >
               <BrandLogoOrbit size="sm" />
-              <div className="min-w-0 py-0.5">
+              <div className="py-0.5">
                 <BrandWordmark size="sm" as="h1" />
-                <p className="mt-0.5 hidden pl-1 text-xs font-medium leading-tight text-[#475569] lg:block dark:text-[#CBD5E1]">
-                  {organizationName ? (
-                    <>
-                      <span className="block">{organizationName}</span>
-                      {roleLabel && (
-                        <span className="block text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                          {roleLabel}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    'Оборудование, материалы, счета и каталог'
-                  )}
-                </p>
               </div>
             </button>
 
