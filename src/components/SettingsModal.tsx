@@ -672,7 +672,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
               ) : (
                 <HardDrive className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>Архив (JSON)</span>
+              <span>Резервная копия</span>
               {storageMode === 'supabase' && localBackupCount > 0 && (
                 <span
                   title={`Есть ${localBackupCount} локальных заявок для переноса`}
@@ -1595,18 +1595,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                 </div>
               )}
 
-              {isInOrganization ? (
-                <div className="ios-card rounded-2xl p-4 space-y-1.5">
-                  <div className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    Сотрудники и роли компании
-                  </div>
-                  <p className="text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
-                    Участники, должности, площадки и роли компании управляются во вкладке{' '}
-                    <strong className="text-[#0F172A] dark:text-[#F5F5F7]">«Компания»</strong> —
-                    дублировать список контактов здесь больше не нужно.
-                  </p>
-                </div>
-              ) : (() => {
+              {!isInOrganization && (() => {
                 const contactsList = getContactsList(prefsDraft);
                 const contactSelectOptions = contactsList.map((c) => ({
                   value: c.id,
@@ -2015,7 +2004,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 py-2 font-medium leading-none text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
                   <Download className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
-                  <span>Скачать архив (JSON)</span>
+                  <span>Сохранить копию заявок</span>
                 </button>
 
                 <button
@@ -2025,7 +2014,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 py-2 font-medium leading-none text-[#1C1C1E] hover:bg-slate-100 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
                   <Upload className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
-                  <span>Загрузить из JSON</span>
+                  <span>Восстановить из файла</span>
                 </button>
                 <input
                   ref={fileRef}
@@ -2060,7 +2049,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
               )}
 
               <p className="text-center text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-                Архив (JSON) содержит только заявки и позиции — пароли и ключи в него не включаются.
+                Резервная копия содержит только заявки и позиции — пароли и ключи в неё не включаются.
               </p>
             </>
           )}
