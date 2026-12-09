@@ -191,12 +191,19 @@ export function Header({
               <BrandLogoOrbit size="sm" />
               <div className="min-w-0 py-0.5">
                 <BrandWordmark size="sm" as="h1" />
-                <p className="mt-0.5 hidden truncate pl-1 text-xs font-medium text-[#475569] lg:block dark:text-[#CBD5E1]">
-                  {organizationName
-                    ? roleLabel
-                      ? `${organizationName} · ${roleLabel}`
-                      : `Компания: ${organizationName}`
-                    : 'Оборудование, материалы, счета и каталог'}
+                <p className="mt-0.5 hidden pl-1 text-xs font-medium leading-tight text-[#475569] lg:block dark:text-[#CBD5E1]">
+                  {organizationName ? (
+                    <>
+                      <span className="block">{organizationName}</span>
+                      {roleLabel && (
+                        <span className="block text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                          {roleLabel}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    'Оборудование, материалы, счета и каталог'
+                  )}
                 </p>
               </div>
             </button>
