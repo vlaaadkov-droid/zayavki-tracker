@@ -179,13 +179,64 @@ export function DashboardCards({
               key={card.id}
               type="button"
               onClick={() => onSelectFilter(isActive ? 'all' : card.id)}
-              className={`ios-card group flex flex-col justify-between rounded-2xl px-3.5 py-2.5 text-left ${
+              className={`ios-card group relative flex flex-col justify-between overflow-hidden rounded-2xl px-3.5 py-2.5 text-left ${
                 isActive
                   ? '!border-[#0062CC] ring-2 ring-[#0062CC]/25 dark:!border-[#0A84FF]/70 dark:bg-[#0A84FF]/[0.14] dark:ring-[#0A84FF]/30'
                   : ''
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
+              {/* Макет 2: мягкий световой акцент + едва заметный тематический микро-паттерн */}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -right-5 -bottom-5 h-24 w-24 rounded-full blur-2xl ${
+                  card.id === 'waiting_invoice'
+                    ? 'bg-[#0062CC]/[0.09] dark:bg-[#0A84FF]/[0.14]'
+                    : card.id === 'waiting_approval'
+                      ? 'bg-[#F59E0B]/[0.09] dark:bg-[#FBBF24]/[0.13]'
+                      : card.id === 'in_delivery_or_partial'
+                        ? 'bg-[#34C759]/[0.09] dark:bg-[#30D158]/[0.13]'
+                        : 'bg-[#FF3B30]/[0.09] dark:bg-[#FF453A]/[0.14]'
+                }`}
+              />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 120 64"
+                fill="none"
+                className="pointer-events-none absolute right-1 bottom-0.5 h-14 w-24 opacity-[0.06] dark:opacity-[0.08]"
+              >
+                {card.id === 'waiting_invoice' && (
+                  <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <rect x="64" y="10" width="44" height="48" rx="6" />
+                    <line x1="72" y1="22" x2="100" y2="22" />
+                    <line x1="72" y1="30" x2="96" y2="30" />
+                    <line x1="72" y1="38" x2="88" y2="38" />
+                    <circle cx="96" cy="46" r="4" />
+                  </g>
+                )}
+                {card.id === 'waiting_approval' && (
+                  <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M86 10l20 7v14c0 12-8.5 21.5-20 25-11.5-3.5-20-13-20-25V17l20-7z" />
+                    <path d="M77 32l6 6 12-13" />
+                  </g>
+                )}
+                {card.id === 'in_delivery_or_partial' && (
+                  <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <path d="M18 46C38 46 42 20 64 20s24 24 44 24" strokeDasharray="4 4" />
+                    <circle cx="18" cy="46" r="3.5" />
+                    <circle cx="64" cy="20" r="3.5" />
+                    <circle cx="108" cy="44" r="3.5" />
+                  </g>
+                )}
+                {card.id === 'overdue' && (
+                  <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <line x1="58" y1="58" x2="108" y2="8" />
+                    <line x1="74" y1="58" x2="116" y2="16" />
+                    <line x1="90" y1="58" x2="118" y2="30" />
+                  </g>
+                )}
+              </svg>
+
+              <div className="relative z-10 flex items-start justify-between gap-2">
                 <span className="text-xs font-semibold leading-snug text-[#1E293B] dark:text-[#D1D1D6]">
                   {card.title}
                 </span>
@@ -198,7 +249,7 @@ export function DashboardCards({
                 />
               </div>
 
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <div className="relative z-10 mt-1.5 flex items-baseline justify-between gap-2">
                 <span className="text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
                   {card.count}
                 </span>
@@ -207,7 +258,7 @@ export function DashboardCards({
                 </span>
               </div>
 
-              <div className="mt-0.5 flex items-center justify-between text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+              <div className="relative z-10 mt-0.5 flex items-center justify-between text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
                 <span className="truncate">{card.subtitle}</span>
                 {isActive && (
                   <span className="ml-1 font-semibold text-[#007AFF] dark:text-[#0A84FF]">
