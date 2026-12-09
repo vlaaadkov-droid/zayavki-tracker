@@ -941,14 +941,52 @@ export function HomeDashboardView({
                         ...stats.planVsFact.flatMap((d) => [d.planAmount, d.factAmount])
                       );
                       const width = 480;
-                      const height = 165;
-                      const groupWidth = width / Math.max(1, stats.planVsFact.length);
+                      const height = 170;
+                      const leftPad = 58;
+                      const plotWidth = width - leftPad - 12;
+                      const baseY = 140;
+                      const topY = 18;
+                      const plotH = baseY - topY;
+                      const groupWidth = plotWidth / Math.max(1, stats.planVsFact.length);
+                      const gridTicks = [0, 0.5, 1];
+                      const formatShortAxis = (v: number) =>
+                        v >= 1000 ? `${Math.round(v / 1000)}К` : `${Math.round(v)}`;
+
                       return (
-                        <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible">
+                        <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full">
+                          {gridTicks.map((ratio) => {
+                            const y = baseY - ratio * plotH;
+                            return (
+                              <g key={ratio}>
+                                <line
+                                  x1={leftPad}
+                                  y1={y}
+                                  x2={width - 8}
+                                  y2={y}
+                                  stroke="currentColor"
+                                  strokeDasharray={ratio === 0 ? undefined : '3 3'}
+                                  className={
+                                    ratio === 0
+                                      ? 'text-slate-900/[0.18] dark:text-white/[0.18]'
+                                      : 'text-slate-900/[0.08] dark:text-white/[0.08]'
+                                  }
+                                />
+                                <text
+                                  x={leftPad - 8}
+                                  y={y + 3}
+                                  textAnchor="end"
+                                  className="fill-[#64748B] text-[10px] font-mono dark:fill-[#94A3B8]"
+                                >
+                                  {formatShortAxis(maxVal * ratio)}
+                                </text>
+                              </g>
+                            );
+                          })}
+
                           {stats.planVsFact.map((item, idx) => {
-                            const xCenter = idx * groupWidth + groupWidth / 2;
-                            const planH = Math.max(6, Math.round((item.planAmount / maxVal) * 115));
-                            const factH = Math.max(6, Math.round((item.factAmount / maxVal) * 115));
+                            const xCenter = leftPad + idx * groupWidth + groupWidth / 2;
+                            const planH = Math.max(6, Math.round((item.planAmount / maxVal) * plotH));
+                            const factH = Math.max(6, Math.round((item.factAmount / maxVal) * plotH));
                             return (
                               <g
                                 key={item.requestId}
@@ -959,26 +997,26 @@ export function HomeDashboardView({
                                   {`${item.requestCode} — ${item.title}\nПлан: ${formatCurrency(item.planAmount)}\nФакт: ${formatCurrency(item.factAmount)}`}
                                 </title>
                                 <rect
-                                  x={xCenter - 16}
-                                  y={132 - planH}
-                                  width="13"
+                                  x={xCenter - 17}
+                                  y={baseY - planH}
+                                  width="14"
                                   height={planH}
                                   rx="4"
                                   fill="#0A84FF"
-                                  fillOpacity="0.85"
+                                  fillOpacity="0.88"
                                 />
                                 <rect
                                   x={xCenter + 3}
-                                  y={132 - factH}
-                                  width="13"
+                                  y={baseY - factH}
+                                  width="14"
                                   height={factH}
                                   rx="4"
                                   fill="#F59E0B"
-                                  fillOpacity="0.9"
+                                  fillOpacity="0.92"
                                 />
                                 <text
                                   x={xCenter}
-                                  y="152"
+                                  y={baseY + 16}
                                   textAnchor="middle"
                                   className="fill-[#64748B] text-[10px] font-mono dark:fill-[#94A3B8]"
                                 >
