@@ -399,50 +399,71 @@ export function HomeDashboardView({
         <div className="mt-3 space-y-2.5">
           {stats.siteMetrics.map((site) => {
             const hasLimit = site.limit > 0;
-            const clampedPct = hasLimit ? Math.min(100, Math.max(0, site.percentUsed)) : 0;
-            const radius = 20;
+            const radius = 21;
             const circumference = 2 * Math.PI * radius;
-            const dashOffset = circumference - (clampedPct / 100) * circumference;
-            const ringStroke = !hasLimit
-              ? '#64748B'
-              : site.overrun > 0 || site.percentUsed > 100
-                ? '#FF3B30'
-                : site.percentUsed >= 80
-                  ? '#F59E0B'
-                  : '#34C759';
+            const factPct = hasLimit ? Math.min(100, Math.max(0, (site.fact / site.limit) * 100)) : 0;
+            const reservePct = hasLimit
+              ? Math.min(Math.max(0, 100 - factPct), Math.max(0, (site.reserve / site.limit) * 100))
+              : 0;
+            const factLen = (factPct / 100) * circumference;
+            const reserveLen = (reservePct / 100) * circumference;
+            const isOverrun = site.overrun > 0 || site.percentUsed > 100;
 
             return (
               <button
                 key={site.siteId}
                 type="button"
                 onClick={() => onOpenSiteRequests(site.siteId)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-2.5 text-left transition hover:border-[#0062CC]/35 hover:bg-slate-900/[0.04] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45 dark:hover:bg-white/[0.06]"
+                className="flex w-full flex-col gap-3 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-3 text-left transition hover:border-[#0062CC]/35 hover:bg-slate-900/[0.04] sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45 dark:hover:bg-white/[0.06]"
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
-                      {site.siteName}
-                    </span>
-                    {site.overrun > 0 && (
-                      <span className="inline-flex items-center rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF6961]">
-                        Перерасход +{formatCurrency(site.overrun)}
-                      </span>
-                    )}
+                <div className="min-w-0 sm:w-[34%]">
+                  <div className="truncate text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
+                    {site.siteName}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#475569] tabular-nums dark:text-[#CBD5E1]">
-                    <span>Освоено: {formatCurrency(site.fact)}</span>
-                    <span>Резерв: {formatCurrency(site.reserve)}</span>
-                    {hasLimit ? (
-                      <span>
-                        Остаток: {formatCurrency(site.remaining)} из {formatCurrency(site.limit)}
-                      </span>
+                  <div className="mt-0.5 text-[11px] font-medium text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+                    {hasLimit ? `Лимит ${formatCurrency(site.limit)}` : 'Лимит не задан'}
+                  </div>
+                </div>
+
+                <div className="grid flex-1 grid-cols-3 gap-2 sm:border-l sm:border-slate-900/[0.08] sm:pl-3 dark:sm:border-white/[0.08]">
+                  <div>
+                    <div className="text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                      Освоено:
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                      {formatCurrency(site.fact)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                      Резерв:
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                      {formatCurrency(site.reserve)}
+                    </div>
+                  </div>
+                  <div>
+                    {isOverrun ? (
+                      <div className="inline-flex flex-col rounded-xl bg-[#FF3B30]/15 px-2 py-1 text-[10px] font-semibold text-[#FF3B30] dark:bg-[#FF453A]/20 dark:text-[#FF6961]">
+                        <span>Перерасход</span>
+                        <span className="font-bold tabular-nums">
+                          +{formatCurrency(site.overrun)}
+                        </span>
+                      </div>
                     ) : (
-                      <span className="text-[#64748B] dark:text-[#94A3B8]">Лимит не задан</span>
+                      <>
+                        <div className="text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                          Остаток:
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                          {hasLimit ? formatCurrency(site.remaining) : '—'}
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>
 
-                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center self-end sm:self-center">
                   <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
                     <circle
                       cx="24"
@@ -453,22 +474,58 @@ export function HomeDashboardView({
                       strokeWidth="4.5"
                       className="text-slate-900/[0.1] dark:text-white/[0.1]"
                     />
-                    {hasLimit && (
+                    {hasLimit && isOverrun ? (
                       <circle
                         cx="24"
                         cy="24"
                         r={radius}
                         fill="none"
-                        stroke={ringStroke}
+                        stroke="#FF3B30"
                         strokeWidth="4.5"
                         strokeLinecap="round"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={dashOffset}
-                        style={{ transition: 'stroke-dashoffset 500ms ease' }}
+                        strokeDasharray={`${circumference} ${circumference}`}
                       />
+                    ) : (
+                      hasLimit && (
+                        <>
+                          {factLen > 0 && (
+                            <circle
+                              cx="24"
+                              cy="24"
+                              r={radius}
+                              fill="none"
+                              stroke="#0A84FF"
+                              strokeWidth="4.5"
+                              strokeLinecap="round"
+                              strokeDasharray={`${factLen} ${circumference}`}
+                              style={{ transition: 'stroke-dasharray 500ms ease' }}
+                            />
+                          )}
+                          {reserveLen > 0 && (
+                            <circle
+                              cx="24"
+                              cy="24"
+                              r={radius}
+                              fill="none"
+                              stroke="#F59E0B"
+                              strokeWidth="4.5"
+                              strokeLinecap="round"
+                              strokeDasharray={`${reserveLen} ${circumference}`}
+                              strokeDashoffset={-factLen}
+                              style={{ transition: 'stroke-dasharray 500ms ease' }}
+                            />
+                          )}
+                        </>
+                      )
                     )}
                   </svg>
-                  <span className="absolute text-[10px] font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
+                  <span
+                    className={`absolute text-[10px] font-bold tabular-nums ${
+                      isOverrun
+                        ? 'text-[#FF3B30] dark:text-[#FF6961]'
+                        : 'text-[#0F172A] dark:text-[#F5F5F7]'
+                    }`}
+                  >
                     {hasLimit ? `${site.percentUsed}%` : '—'}
                   </span>
                 </div>
