@@ -913,7 +913,7 @@ export function HomeDashboardView({
               </div>
 
               {/* Сравнение План vs Факт */}
-              <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
+              <div className="ios-card flex flex-col rounded-3xl p-4 sm:p-5 lg:col-span-6">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                     Сравнение: План (расчёт Excel) vs Факт (счета поставщиков)
@@ -934,18 +934,18 @@ export function HomeDashboardView({
                     График появится, когда по заявкам будут прикреплены счета с суммой.
                   </div>
                 ) : (
-                  <div className="mt-3">
+                  <div className="mt-3 flex-1 min-h-[210px]">
                     {(() => {
                       const maxVal = Math.max(
                         1,
                         ...stats.planVsFact.flatMap((d) => [d.planAmount, d.factAmount])
                       );
-                      const width = 480;
-                      const height = 170;
-                      const leftPad = 58;
-                      const plotWidth = width - leftPad - 12;
-                      const baseY = 140;
-                      const topY = 18;
+                      const width = 600;
+                      const height = 240;
+                      const leftPad = 44;
+                      const plotWidth = width - leftPad - 8;
+                      const baseY = 210;
+                      const topY = 14;
                       const plotH = baseY - topY;
                       const groupWidth = plotWidth / Math.max(1, stats.planVsFact.length);
                       const gridTicks = [0, 0.5, 1];
@@ -953,7 +953,7 @@ export function HomeDashboardView({
                         v >= 1000 ? `${Math.round(v / 1000)}К` : `${Math.round(v)}`;
 
                       return (
-                        <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full">
+                        <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full min-h-[210px]">
                           {gridTicks.map((ratio) => {
                             const y = baseY - ratio * plotH;
                             return (
