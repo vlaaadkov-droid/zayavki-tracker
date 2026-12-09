@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
   ClipboardList,
@@ -88,43 +89,97 @@ export function Header({
     pendingApprovalsCount > 0;
   const hideCreateButtons = Boolean(organizationName && orgRole === 'director');
 
+  const navRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Partial<Record<AppView, HTMLButtonElement | null>>>({});
+  const [hoveredView, setHoveredView] = useState<AppView | null>(null);
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  });
+
+  useEffect(() => {
+    const updatePill = () => {
+      const targetView = hoveredView ?? activeView;
+      const btn = tabRefs.current[targetView];
+      const container = navRef.current;
+      if (!btn || !container) {
+        setPillStyle((prev) => ({ ...prev, opacity: 0 }));
+        return;
+      }
+      setPillStyle({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth,
+        opacity: 1,
+      });
+    };
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [activeView, hoveredView, pendingApprovalsCount, catalogCount, showApprovalsTab, showBudgetsTab]);
+
   const viewSwitcher = (
-    <div className="no-scrollbar inline-flex max-w-full w-full md:w-auto overflow-x-auto touch-pan-x rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]">
+    <div
+      ref={navRef}
+      onMouseLeave={() => setHoveredView(null)}
+      className="no-scrollbar relative inline-flex max-w-full w-full md:w-auto overflow-x-auto touch-pan-x rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-1 dark:border-white/[0.12] dark:bg-white/[0.08]"
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          left: `${pillStyle.left}px`,
+          width: `${pillStyle.width}px`,
+          opacity: pillStyle.opacity,
+        }}
+        className="pointer-events-none absolute top-1 bottom-1 rounded-full bg-white/95 shadow-sm ring-1 ring-slate-900/[0.08] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-white/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.25)] dark:ring-white/[0.14]"
+      />
       <button
+        ref={(el) => {
+          tabRefs.current.home = el;
+        }}
         type="button"
+        onMouseEnter={() => setHoveredView('home')}
         onClick={() => onChangeView('home')}
-        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
+        className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
           activeView === 'home'
-            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
-        <Home className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+        <Home className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
         <span>Главная</span>
       </button>
       <button
+        ref={(el) => {
+          tabRefs.current.requests = el;
+        }}
         type="button"
+        onMouseEnter={() => setHoveredView('requests')}
         onClick={() => onChangeView('requests')}
-        className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
+        className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
           activeView === 'requests'
-            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
-        <ClipboardList className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+        <ClipboardList className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
         <span>Заявки</span>
       </button>
       {showApprovalsTab && (
         <button
+          ref={(el) => {
+            tabRefs.current.approvals = el;
+          }}
           type="button"
+          onMouseEnter={() => setHoveredView('approvals')}
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
+          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
             activeView === 'approvals'
-              ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+              ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
           }`}
         >
-          <ShieldCheck className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+          <ShieldCheck className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
           <span>Согласование</span>
           {pendingApprovalsCount > 0 && (
             <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#FF3B30] px-1.5 text-[11px] font-bold leading-4 text-white tabular-nums dark:bg-[#FF453A]">
@@ -135,15 +190,19 @@ export function Header({
       )}
       {showBudgetsTab && (
         <button
+          ref={(el) => {
+            tabRefs.current.budgets = el;
+          }}
           type="button"
+          onMouseEnter={() => setHoveredView('budgets')}
           onClick={() => onChangeView('budgets')}
-          className={`ios-pill-btn shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition ${
+          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
             activeView === 'budgets'
-              ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+              ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
           }`}
         >
-          <Wallet className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+          <Wallet className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
           <span>Бюджеты</span>
           {unsetBudgetsCount > 0 && (
             <span
@@ -154,30 +213,38 @@ export function Header({
         </button>
       )}
       <button
+        ref={(el) => {
+          tabRefs.current.catalog = el;
+        }}
         type="button"
+        onMouseEnter={() => setHoveredView('catalog')}
         onClick={() => onChangeView('catalog')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
           activeView === 'catalog'
-            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
-        <Package className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+        <Package className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
         <span>Каталог</span>
         <span className="hidden sm:inline font-mono text-xs opacity-80 tabular-nums">
           {catalogCount}
         </span>
       </button>
       <button
+        ref={(el) => {
+          tabRefs.current.company = el;
+        }}
         type="button"
+        onMouseEnter={() => setHoveredView('company')}
         onClick={() => onChangeView('company')}
-        className={`ios-pill-btn flex-1 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 sm:px-3 md:px-3.5 text-[11.5px] sm:text-[13px] md:text-[13.5px] transition ${
+        className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
           activeView === 'company'
-            ? 'bg-white font-semibold text-[#0F172A] shadow-sm ring-1 ring-slate-900/[0.08] dark:bg-white/[0.16] dark:text-[#F5F5F7] dark:ring-0'
+            ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
             : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
         }`}
       >
-        <Building2 className="hidden h-4 w-4 shrink-0 opacity-80 xl:inline" />
+        <Building2 className="hidden h-4 w-4 shrink-0 opacity-80 2xl:inline" />
         <span>Компания</span>
       </button>
     </div>
