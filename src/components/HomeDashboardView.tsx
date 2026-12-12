@@ -1297,21 +1297,63 @@ export function HomeDashboardView({
                   Воронка этапов снабжения (Заявки в обработке)
                 </h3>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  {stats.stagePulse.map((stage) => (
-                    <button
-                      key={stage.status}
-                      type="button"
-                      onClick={() => onOpenStageRequests(stage.status)}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-left transition hover:border-[#0062CC]/40 dark:border-white/[0.08] dark:bg-white/[0.03]"
-                    >
-                      <span className="text-[11px] font-medium leading-tight text-[#475569] dark:text-[#CBD5E1]">
-                        {stage.shortLabel}
-                      </span>
-                      <div className="mt-2 text-lg font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F7]">
-                        {stage.count}
-                      </div>
-                    </button>
-                  ))}
+                  {stats.stagePulse.map((stage) => {
+                    const isActive = stage.count > 0;
+                    const stagePalette: Record<string, { card: string; dot: string; count: string }> = {
+                      waiting_invoice: {
+                        card: 'border-blue-500/35 bg-blue-500/[0.08] shadow-[0_0_18px_rgba(59,130,246,0.15)] dark:border-blue-400/35 dark:bg-blue-500/[0.13]',
+                        dot: 'bg-blue-500 dark:bg-blue-400',
+                        count: 'text-blue-700 dark:text-blue-300',
+                      },
+                      waiting_approval: {
+                        card: 'border-amber-500/35 bg-amber-500/[0.08] shadow-[0_0_18px_rgba(245,158,11,0.15)] dark:border-amber-400/35 dark:bg-amber-500/[0.13]',
+                        dot: 'bg-amber-500 dark:bg-amber-400',
+                        count: 'text-amber-700 dark:text-amber-300',
+                      },
+                      in_delivery: {
+                        card: 'border-violet-500/35 bg-violet-500/[0.08] shadow-[0_0_18px_rgba(139,92,246,0.15)] dark:border-violet-400/35 dark:bg-violet-500/[0.13]',
+                        dot: 'bg-violet-500 dark:bg-violet-400',
+                        count: 'text-violet-700 dark:text-violet-300',
+                      },
+                      partial: {
+                        card: 'border-cyan-500/35 bg-cyan-500/[0.08] shadow-[0_0_18px_rgba(6,182,212,0.15)] dark:border-cyan-400/35 dark:bg-cyan-500/[0.13]',
+                        dot: 'bg-cyan-500 dark:bg-cyan-400',
+                        count: 'text-cyan-700 dark:text-cyan-300',
+                      },
+                      completed: {
+                        card: 'border-emerald-500/35 bg-emerald-500/[0.08] shadow-[0_0_18px_rgba(16,185,129,0.15)] dark:border-emerald-400/35 dark:bg-emerald-500/[0.13]',
+                        dot: 'bg-emerald-500 dark:bg-emerald-400',
+                        count: 'text-emerald-700 dark:text-emerald-300',
+                      },
+                    };
+                    const palette = stagePalette[stage.status];
+                    return (
+                      <button
+                        key={stage.status}
+                        type="button"
+                        onClick={() => onOpenStageRequests(stage.status)}
+                        className={`flex flex-col justify-between rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 ${
+                          isActive && palette
+                            ? palette.card
+                            : 'border-slate-900/[0.08] bg-slate-900/[0.025] hover:border-[#0062CC]/40 dark:border-white/[0.08] dark:bg-white/[0.03]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-[11px] font-medium leading-tight text-[#475569] dark:text-[#CBD5E1]">
+                          {isActive && palette && (
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${palette.dot}`} />
+                          )}
+                          <span>{stage.shortLabel}</span>
+                        </span>
+                        <div
+                          className={`mt-2 text-lg font-bold tabular-nums ${
+                            isActive && palette ? palette.count : 'text-[#0F172A] dark:text-[#F5F5F7]'
+                          }`}
+                        >
+                          {stage.count}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
