@@ -983,6 +983,16 @@ export function HomeDashboardView({
                             );
                           })}
 
+                          <defs>
+                            <linearGradient id="planGlassGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.45" />
+                              <stop offset="100%" stopColor="#0A84FF" stopOpacity="0.16" />
+                            </linearGradient>
+                            <linearGradient id="factGlassGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.48" />
+                              <stop offset="100%" stopColor="#D97706" stopOpacity="0.16" />
+                            </linearGradient>
+                          </defs>
                           {stats.planVsFact.map((item, idx) => {
                             const xCenter = leftPad + idx * groupWidth + groupWidth / 2;
                             const planH = Math.max(6, Math.round((item.planAmount / maxVal) * plotH));
@@ -1002,8 +1012,11 @@ export function HomeDashboardView({
                                   width="14"
                                   height={planH}
                                   rx="4"
-                                  fill="#0A84FF"
-                                  fillOpacity="0.88"
+                                  fill="url(#planGlassGrad)"
+                                  stroke="#3B82F6"
+                                  strokeOpacity="0.65"
+                                  strokeWidth="1.2"
+                                  style={{ filter: 'drop-shadow(0 0 8px rgba(59,130,246,0.28))' }}
                                 />
                                 <rect
                                   x={xCenter + 3}
@@ -1011,8 +1024,11 @@ export function HomeDashboardView({
                                   width="14"
                                   height={factH}
                                   rx="4"
-                                  fill="#F59E0B"
-                                  fillOpacity="0.92"
+                                  fill="url(#factGlassGrad)"
+                                  stroke="#F59E0B"
+                                  strokeOpacity="0.65"
+                                  strokeWidth="1.2"
+                                  style={{ filter: 'drop-shadow(0 0 8px rgba(245,158,11,0.28))' }}
                                 />
                                 <text
                                   x={xCenter}
