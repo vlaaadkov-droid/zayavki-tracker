@@ -323,17 +323,56 @@ export function Header({
                   onToggleTheme();
                 });
                 transition.ready.then(() => {
+                  const points = 40;
+                  const steps = [0, 0.16, 0.34, 0.54, 0.74, 0.9, 1];
+                  const keyframes = steps.map((progress, stepIdx) => {
+                    if (progress === 0) {
+                      const zeroPts = Array.from({ length: points }, () => `${x}px ${y}px`);
+                      return `polygon(${zeroPts.join(', ')})`;
+                    }
+                    if (progress === 1) {
+                      const fullR = endRadius * 1.25;
+                      const fullPts = Array.from({ length: points }, (_, i) => {
+                        const angle = (i / points) * Math.PI * 2;
+                        return `${(x + Math.cos(angle) * fullR).toFixed(1)}px ${(y + Math.sin(angle) * fullR).toFixed(1)}px`;
+                      });
+                      return `polygon(${fullPts.join(', ')})`;
+                    }
+                    const baseR = endRadius * progress;
+                    const jaggedAmp = Math.sin(progress * Math.PI) * 0.28;
+                    const pts = Array.from({ length: points }, (_, i) => {
+                      const angle = (i / points) * Math.PI * 2;
+                      const wave =
+                        Math.sin(angle * 5 + stepIdx * 1.1) * 0.5 +
+                        Math.cos(angle * 9 - stepIdx * 0.8) * 0.35 +
+                        Math.sin(angle * 15 + stepIdx * 1.7) * 0.25;
+                      const r = Math.max(0, baseR * (1 + wave * jaggedAmp));
+                      return `${(x + Math.cos(angle) * r).toFixed(1)}px ${(y + Math.sin(angle) * r).toFixed(1)}px`;
+                    });
+                    return `polygon(${pts.join(', ')})`;
+                  });
+
                   document.documentElement.animate(
                     {
-                      clipPath: [
-                        `circle(0px at ${x}px ${y}px)`,
-                        `circle(${endRadius}px at ${x}px ${y}px)`,
-                      ],
+                      clipPath: keyframes,
+                      opacity: [0, 0.28, 0.58, 0.82, 0.95, 0.99, 1],
                     },
                     {
-                      duration: 520,
+                      duration: 850,
                       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                      fill: 'forwards',
                       pseudoElement: '::view-transition-new(root)',
+                    }
+                  );
+                  document.documentElement.animate(
+                    {
+                      opacity: [1, 0.82, 0.6, 0.36, 0.14, 0],
+                    },
+                    {
+                      duration: 850,
+                      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                      fill: 'forwards',
+                      pseudoElement: '::view-transition-old(root)',
                     }
                   );
                 }).catch(() => {});
