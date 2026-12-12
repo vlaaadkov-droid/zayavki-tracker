@@ -408,15 +408,36 @@ export function HomeDashboardView({
             const factLen = (factPct / 100) * circumference;
             const reserveLen = (reservePct / 100) * circumference;
             const isOverrun = site.overrun > 0 || site.percentUsed > 100;
+            const isWarning = !isOverrun && site.percentUsed >= 75;
+            const fillWidth = hasLimit ? Math.min(100, Math.max(0, site.percentUsed)) : 0;
+            const rowToneClass = isOverrun
+              ? 'border-[#FF3B30]/35 hover:border-[#FF3B30]/60 dark:border-[#FF453A]/35 dark:hover:border-[#FF453A]/60'
+              : isWarning
+                ? 'border-amber-500/35 hover:border-amber-500/60 dark:border-amber-400/35 dark:hover:border-amber-400/60'
+                : hasLimit && fillWidth > 0
+                  ? 'border-emerald-500/30 hover:border-emerald-500/55 dark:border-emerald-400/30 dark:hover:border-emerald-400/55'
+                  : 'border-slate-900/[0.08] hover:border-[#0062CC]/35 dark:border-white/[0.08] dark:hover:border-[#0A84FF]/45';
+            const fillGradientClass = isOverrun
+              ? 'from-[#FF3B30]/18 via-[#FF3B30]/10 to-transparent dark:from-[#FF453A]/22 dark:via-[#FF453A]/10'
+              : isWarning
+                ? 'from-amber-500/18 via-amber-500/8 to-transparent dark:from-amber-400/20 dark:via-amber-400/10'
+                : 'from-emerald-500/16 via-emerald-500/8 to-transparent dark:from-emerald-400/18 dark:via-emerald-400/8';
 
             return (
               <button
                 key={site.siteId}
                 type="button"
                 onClick={() => onOpenSiteRequests(site.siteId)}
-                className="flex w-full flex-col gap-3 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3.5 py-3 text-left transition hover:border-[#0062CC]/35 hover:bg-slate-900/[0.04] sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-[#0A84FF]/45 dark:hover:bg-white/[0.06]"
+                className={`relative flex w-full flex-col gap-3 overflow-hidden rounded-2xl border bg-slate-900/[0.025] px-3.5 py-3 text-left transition hover:bg-slate-900/[0.04] sm:flex-row sm:items-center sm:justify-between dark:bg-white/[0.03] dark:hover:bg-white/[0.06] ${rowToneClass}`}
               >
-                <div className="min-w-0 sm:w-[34%]">
+                {fillWidth > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r transition-all duration-500 ${fillGradientClass}`}
+                    style={{ width: `${fillWidth}%` }}
+                  />
+                )}
+                <div className="relative z-10 min-w-0 sm:w-[34%]">
                   <div className="truncate text-xs font-semibold text-[#0F172A] sm:text-[13px] dark:text-[#F5F5F7]">
                     {site.siteName}
                   </div>
