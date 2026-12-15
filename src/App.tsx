@@ -1145,12 +1145,12 @@ export function App() {
           activeView={activeView}
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
-          pendingApprovalsCount={effectivePendingApprovalsCount}
+          pendingApprovalsCount={isAdminInInitiatorMode ? 0 : effectivePendingApprovalsCount}
           showBudgetsTab={canViewBudgets}
           unsetBudgetsCount={canManageBudgets ? unsetBudgetSitesCurrentMonth.length : 0}
           organizationName={organization?.name ?? null}
-          orgRole={membership?.role ?? null}
-          orgPosition={membership?.position ?? null}
+          orgRole={effectiveMembership?.role ?? null}
+          orgPosition={effectiveMembership?.position ?? null}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
