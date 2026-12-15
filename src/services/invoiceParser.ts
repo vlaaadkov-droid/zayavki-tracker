@@ -74,6 +74,8 @@ function cleanInvoiceCandidate(raw: string): string | undefined {
   if (!trimmed || trimmed.length > 32) return undefined;
   if (STOP_WORDS.has(trimmed.toLowerCase())) return undefined;
   if (!/\d/.test(trimmed)) return undefined;
+  // Отсекаем 20-значные банковские р/с и к/с (например, 30101810145250000411)
+  if (/^\d{16,24}$/.test(trimmed)) return undefined;
   return trimmed;
 }
 
