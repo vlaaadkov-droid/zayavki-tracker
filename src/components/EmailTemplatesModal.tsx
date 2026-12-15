@@ -26,6 +26,7 @@ import {
   improveEmailDraft,
 } from '../services/aiEmailService';
 import { downloadStorageFileAsBase64 } from '../services/invoiceFileStore';
+import { extractInvoiceNumber } from '../services/invoiceParser';
 import {
   appendEmailSignature,
   buildEmailDraftKey,
@@ -507,6 +508,23 @@ export function EmailTemplatesModal({
 
   if (!isOpen || !request) return null;
 
+  const isBankAccountNum = (val?: string) => Boolean(val && /^\d{16,24}$/.test(val.trim()));
+  const sanitizedInvoices = (request.invoices ?? []).map((inv) => {
+    if (!isBankAccountNum(inv.number)) return inv;
+    const fromFile = inv.fileName ? extractInvoiceNumber('', inv.fileName) : undefined;
+    return { ...inv, number: fromFile || '' };
+  });
+  const sanitizedInvoiceNumber = isBankAccountNum(request.invoiceNumber)
+    ? sanitizedInvoices.map((i) => i.number.trim()).find(Boolean) ||
+      (request.excelFileName ? extractInvoiceNumber('', request.excelFileName) : undefined) ||
+      undefined
+    : request.invoiceNumber;
+  const sanitizedRequest: ProcurementRequest = {
+    ...request,
+    invoices: sanitizedInvoices,
+    invoiceNumber: sanitizedInvoiceNumber,
+  };
+
   const primaryContact = findContactById(contacts, primaryContactId) ?? contacts[0];
   const additionalContacts = additionalContactIds
     .map((id) => findContactById(contacts, id))
@@ -886,7 +904,7 @@ export function EmailTemplatesModal({
     nextRec = recipient
   ) => {
     isBodyManuallyEditedRef.current = false;
-    setSubject(tpl.buildSubject(request));
+    setSubject(tpl.buildSubject(sanitizedRequest));
     setBody(buildDraftFor(tpl, nextPrimary, nextAdditional, nextPrefs, nextToEmails, nextRec));
     setPreviousBody(null);
     setAiError(null);
@@ -1075,10 +1093,10 @@ export function EmailTemplatesModal({
     const snapshot = body;
     try {
       const realInvoiceNumber =
-        (request.invoices ?? [])
+        (sanitizedRequest.invoices ?? [])
           .map((inv) => inv.number.trim())
           .filter(Boolean)
-          .join(', ') || request.invoiceNumber;
+          .join(', ') || sanitizedRequest.invoiceNumber;
 
       const participants = [primaryContact, ...additionalContacts]
         .filter((c): c is EmailContact => Boolean(c))
