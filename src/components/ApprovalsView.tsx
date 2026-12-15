@@ -340,7 +340,7 @@ export function ApprovalsView({
                       </span>
                     )}
                   </div>
-                  <span className="font-medium text-[#0062CC] dark:text-[#64D2FF]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition group-hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:group-hover:bg-white/[0.14]">
                     Открыть заявку →
                   </span>
                 </div>

@@ -2074,7 +2074,7 @@ export function EmailTemplatesModal({
                     setSignatureDraft(effectiveSignature);
                     setIsEditingSignature((v) => !v);
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                 >
                   <Pencil className="h-3 w-3" />
                   <span>
@@ -2155,7 +2155,7 @@ export function EmailTemplatesModal({
                 <button
                   type="button"
                   onClick={onOpenAiSettings}
-                  className="text-xs font-semibold text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                 >
                   Подключить ключ
                 </button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet } from 'lucide-react';
+import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet, ArrowRight } from 'lucide-react';
 import { AdminModePickerModal, type AdminSessionMode } from './components/AdminModePickerModal';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
@@ -1245,11 +1245,14 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setActiveView('company')}
-                  className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                 >
-                  {effectiveMembership?.role === 'admin'
-                    ? 'Управление компанией →'
-                    : 'Коллеги и поставщики →'}
+                  <span>
+                    {effectiveMembership?.role === 'admin'
+                      ? 'Управление компанией'
+                      : 'Коллеги и поставщики'}
+                  </span>
+                  <ArrowRight className="h-3 w-3" />
                 </button>
               )}
             </div>

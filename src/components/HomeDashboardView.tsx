@@ -866,9 +866,10 @@ export function HomeDashboardView({
                   <button
                     type="button"
                     onClick={onOpenApprovals}
-                    className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                   >
-                    Открыть все →
+                    <span>Открыть все</span>
+                    <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
 
@@ -1415,7 +1416,7 @@ export function HomeDashboardView({
                   <button
                     type="button"
                     onClick={onOpenCompany}
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF]"
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                   >
                     <span>Управление компанией</span>
                     <ArrowRight className="h-3 w-3" />
