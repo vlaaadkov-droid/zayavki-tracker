@@ -1,10 +1,10 @@
 # Прогресс проекта (`PROGRESS.md`)
 
 ## Актуальное состояние
-- **Ветка:** `main`, актуальная версия (после `7af2923`).
-- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (26 файлов / 148 тестов пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
+- **Ветка:** `main`, актуальная версия (после `0a6e875`).
+- **Тесты и сборка:** `npm run typecheck` (`0` ошибок), `npm test` (26 файлов / 149 тестов пройдено), `npm run build` (`dist/` и `dist/sw.js` собраны).
 - **Применённые SQL-миграции в Supabase:** `v2`–`v10` (включая `migration_v7_org_invites_hardening.sql`, `migration_v8_universal_smtp.sql`, `migration_v9_site_budgets.sql`, `migration_v10_push_service_role_grants.sql`). Файл `supabase/finalize_multitenant_pk.sql` не запускался (ждёт явного решения).
-- **Облачная функция Yandex Cloud (`send-yandex-mail`):** обновлена до версии `d4eg9kr86dvc3f33lmle` (универсальный SMTP + SSRF-защита + тестовая отправка).
+- **Облачная функция Yandex Cloud (`send-yandex-mail`):** обновлена до версии `d4erckqevuotgc5ugeml` (универсальный SMTP + SSRF-защита + тестовая отправка + проверка `info.accepted` + сохранение копии в папку «Отправленные» через IMAP `APPEND`).
 
 ## Последние завершённые этапы
 1. **Ключи доступа и перехват приглашений (Пункт 1, коммит `5c56d21`, SQL v7):**
