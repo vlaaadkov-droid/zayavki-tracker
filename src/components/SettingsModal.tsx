@@ -148,6 +148,9 @@ interface SettingsModalProps {
   onTogglePush?: () => Promise<void>;
   onSendTestPush?: () => Promise<void>;
   onRefreshPushDiagnostics?: () => Promise<unknown>;
+  isRealAdmin?: boolean;
+  adminSessionMode?: 'admin' | 'initiator' | null;
+  onChangeAdminSessionMode?: (mode: 'admin' | 'initiator') => void;
 }
 
 export function SettingsModal({
@@ -185,6 +188,9 @@ export function SettingsModal({
   onTogglePush,
   onSendTestPush,
   onRefreshPushDiagnostics,
+  isRealAdmin = false,
+  adminSessionMode,
+  onChangeAdminSessionMode,
 }: SettingsModalProps) {
 interface SettingsResumeState {
   open?: boolean;
@@ -1318,6 +1324,38 @@ function readSettingsResumeState(): SettingsResumeState | null {
                         </button>
                       )}
                     </div>
+
+                    {isRealAdmin && onChangeAdminSessionMode && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.07] pt-2.5 dark:border-white/[0.08]">
+                        <span className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                          Режим сессии:
+                        </span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onChangeAdminSessionMode('admin')}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                              (adminSessionMode ?? 'admin') === 'admin'
+                                ? 'bg-[#0062CC] text-white shadow-xs dark:bg-[#0A84FF]'
+                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            Администратор
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChangeAdminSessionMode('initiator')}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                              adminSessionMode === 'initiator'
+                                ? 'bg-emerald-600 text-white shadow-xs dark:bg-emerald-500'
+                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            Только Инженер
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {onSaveLoginId && (isEditingLoginId || !userLoginId) && (
                       <div className="flex flex-wrap items-center gap-2 border-t border-slate-900/[0.07] pt-2.5 dark:border-white/[0.08]">

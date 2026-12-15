@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet } from 'lucide-react';
+import { AdminModePickerModal, type AdminSessionMode } from './components/AdminModePickerModal';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
 import { CatalogView } from './components/CatalogView';
@@ -416,13 +417,71 @@ export function App() {
     onOrgRequestsChanged: handleReloadRequestsOnly,
   });
 
+  const [adminSessionMode, setAdminSessionMode] = useState<AdminSessionMode | null>(null);
+  const adminSessionStorageKey = `procurement_admin_session_mode_v1:${authUser?.id || 'guest'}`;
+
+  useEffect(() => {
+    if (!authUser?.id) {
+      setAdminSessionMode(null);
+      return;
+    }
+    try {
+      const saved = sessionStorage.getItem(adminSessionStorageKey);
+      if (saved === 'admin' || saved === 'initiator') {
+        setAdminSessionMode(saved);
+      } else {
+        setAdminSessionMode(null);
+      }
+    } catch {
+      setAdminSessionMode(null);
+    }
+  }, [adminSessionStorageKey, authUser?.id]);
+
+  const handleSelectAdminSessionMode = useCallback(
+    (mode: AdminSessionMode) => {
+      setAdminSessionMode(mode);
+      try {
+        sessionStorage.setItem(adminSessionStorageKey, mode);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [adminSessionStorageKey]
+  );
+
+  const clearAdminSessionMode = useCallback(() => {
+    setAdminSessionMode(null);
+    try {
+      sessionStorage.removeItem(adminSessionStorageKey);
+    } catch {
+      // ignore storage errors
+    }
+  }, [adminSessionStorageKey]);
+
+  const isRealAdmin = membership?.role === 'admin';
+  const isAdminInInitiatorMode = isRealAdmin && adminSessionMode === 'initiator';
+  const effectiveMembership = useMemo(
+    () =>
+      membership && isAdminInInitiatorMode
+        ? { ...membership, role: 'initiator' as const }
+        : membership,
+    [isAdminInInitiatorMode, membership]
+  );
+  const effectiveIsPlatformAdmin = isAdminInInitiatorMode ? false : isPlatformAdmin;
+
   const canViewBudgets = useMemo(
-    () => canUserViewBudgets(organization, membership, authUser?.id ?? null),
-    [authUser?.id, membership, organization]
+    () =>
+      isAdminInInitiatorMode
+        ? true
+        : canUserViewBudgets(organization, effectiveMembership, authUser?.id ?? null),
+    [authUser?.id, effectiveMembership, isAdminInInitiatorMode, organization]
   );
   const canManageBudgets = useMemo(
-    () => canUserManageBudgets(organization, membership, authUser?.id ?? null),
-    [authUser?.id, membership, organization]
+    () =>
+      isAdminInInitiatorMode
+        ? false
+        : canUserManageBudgets(organization, effectiveMembership, authUser?.id ?? null),
+    [authUser?.id, effectiveMembership, isAdminInInitiatorMode, organization]
   );
 
   const {
@@ -696,11 +755,12 @@ export function App() {
     [effectivePendingApprovals]
   );
 
-  const canShowApprovalsTab =
-    !organization ||
-    membership?.role === 'director' ||
-    membership?.role === 'admin' ||
-    effectivePendingApprovalsCount > 0;
+  const canShowApprovalsTab = isAdminInInitiatorMode
+    ? false
+    : !organization ||
+      effectiveMembership?.role === 'director' ||
+      effectiveMembership?.role === 'admin' ||
+      effectivePendingApprovalsCount > 0;
 
   useEffect(() => {
     if (activeView === 'approvals' && !canShowApprovalsTab) {
@@ -1120,7 +1180,7 @@ export function App() {
             <div className="ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Building2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-                {isPlatformAdmin || organizations.length > 1 || personalRequestsCount > 0 ? (
+                {effectiveIsPlatformAdmin || organizations.length > 1 || personalRequestsCount > 0 ? (
                   <>
                     <span className="font-medium text-[#475569] dark:text-[#CBD5E1]">
                       Пространство:
@@ -1149,13 +1209,13 @@ export function App() {
                     {organization?.name || organizations[0].name}
                   </span>
                 )}
-                {membership && (
-                  membership.role === 'admin' ? (
+                {effectiveMembership && (
+                  effectiveMembership.role === 'admin' ? (
                     <div className="inline-flex flex-wrap items-center gap-1.5">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
                       >
-                        {getPublicAdminRoleLabel(membership.position)}
+                        {getPublicAdminRoleLabel(effectiveMembership.position)}
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ORG_ROLE_META.admin.badgeClass}`}
@@ -1163,13 +1223,19 @@ export function App() {
                         {ORG_ROLE_META.admin.label}
                       </span>
                     </div>
+                  ) : isAdminInInitiatorMode ? (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
+                    >
+                      {getPublicAdminRoleLabel(effectiveMembership.position)}
+                    </span>
                   ) : (
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        ORG_ROLE_META[membership.role].badgeClass
+                        ORG_ROLE_META[effectiveMembership.role].badgeClass
                       }`}
                     >
-                      {ORG_ROLE_META[membership.role].label}
+                      {ORG_ROLE_META[effectiveMembership.role].label}
                     </span>
                   )
                 )}
@@ -1181,7 +1247,7 @@ export function App() {
                   onClick={() => setActiveView('company')}
                   className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                 >
-                  {membership?.role === 'admin'
+                  {effectiveMembership?.role === 'admin'
                     ? 'Управление компанией →'
                     : 'Коллеги и поставщики →'}
                 </button>
@@ -1264,7 +1330,7 @@ export function App() {
               notifications={notifications}
               members={members}
               organization={organization}
-              membership={membership}
+              membership={effectiveMembership}
               userDisplayName={
                 (membership?.fullName?.trim() && membership.fullName.trim() !== userLoginId
                   ? membership.fullName.trim()
@@ -1346,8 +1412,8 @@ export function App() {
               />
 
               {(!organization ||
-                membership?.role === 'admin' ||
-                membership?.role === 'initiator') && (
+                effectiveMembership?.role === 'admin' ||
+                effectiveMembership?.role === 'initiator') && (
                 <ExcelDropZone
                   isProcessing={isParsingExcel}
                   onFileSelected={(file) => void handleExcelFile(file)}
@@ -1388,7 +1454,7 @@ export function App() {
                 onUrgencyFilterChange={setUrgencyFilter}
                 showBuyerFilter={Boolean(
                   organization &&
-                    (membership?.role === 'buyer' || membership?.role === 'admin')
+                    (effectiveMembership?.role === 'buyer' || effectiveMembership?.role === 'admin')
                 )}
                 buyerFilter={buyerFilter}
                 onBuyerFilterChange={setBuyerFilter}
@@ -1574,14 +1640,14 @@ export function App() {
             <CompanyView
               isCloudAccount={Boolean(authUser) && storageService.mode === 'supabase'}
               isLoading={isLoadingOrg}
-              isPlatformAdmin={isPlatformAdmin}
+              isPlatformAdmin={effectiveIsPlatformAdmin}
               canCreateOrganization={canCreateOrganization}
               ownedOrganizationsCount={ownedOrganizationsCount}
               organizations={organizations}
               activeWorkspaceId={activeWorkspaceId}
               onSelectWorkspace={handleSelectWorkspace}
               organization={organization}
-              membership={membership}
+              membership={effectiveMembership}
               members={members}
               sites={sites}
               workshops={workshops}
@@ -1686,8 +1752,8 @@ export function App() {
           orgWorkshops={workshops}
           orgMembers={members}
           currentUserId={authUser?.id ?? null}
-          currentUserRole={membership?.role ?? null}
-          isPlatformAdmin={isPlatformAdmin}
+          currentUserRole={effectiveMembership?.role ?? null}
+          isPlatformAdmin={effectiveIsPlatformAdmin}
           onAssignBuyer={handleAssignBuyer}
           allOrgRequests={visibleRequests}
           siteBudgetsByMonth={siteBudgetsByMonth}
@@ -1729,7 +1795,7 @@ export function App() {
           sites={sites}
           workshops={workshops}
           defaultSiteId={membership?.siteId ?? null}
-          canChooseSite={membership?.role === 'admin'}
+          canChooseSite={effectiveMembership?.role === 'admin'}
           isInOrganization={Boolean(organization)}
           onCreate={handleCreateQuickDraft}
         />
@@ -1835,7 +1901,13 @@ export function App() {
           workspacePrefs={workspacePrefs}
           emailSignature={emailSignature}
           onSaveEmailSignature={handleSaveEmailSignature}
-          onSignOut={handleSignOut}
+          onSignOut={async () => {
+            clearAdminSessionMode();
+            await handleSignOut();
+          }}
+          isRealAdmin={isRealAdmin}
+          adminSessionMode={adminSessionMode}
+          onChangeAdminSessionMode={handleSelectAdminSessionMode}
           onSaveMyProfile={authUser ? handleUpdateMyProfile : undefined}
           onSaveLoginId={async (nextLoginId) => {
             const ok = await handleSaveLoginId(nextLoginId);
@@ -1887,6 +1959,12 @@ export function App() {
           defaultPosition={pendingJoinProfile.position || membership?.position || ''}
           onConfirm={handleConfirmPendingInvite}
           onDismiss={handleDismissPendingInvite}
+        />
+
+        <AdminModePickerModal
+          isOpen={Boolean(authUser && organization && isRealAdmin && adminSessionMode === null)}
+          positionLabel={getPublicAdminRoleLabel(membership?.position)}
+          onSelectMode={handleSelectAdminSessionMode}
         />
 
         {toast && (

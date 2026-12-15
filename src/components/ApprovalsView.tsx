@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -349,12 +350,14 @@ export function ApprovalsView({
         </div>
       )}
 
-      {/* Модалка детального просмотра и согласования заявки */}
-      {selectedItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm md:items-center md:p-6"
-          onClick={handleCloseModal}
-        >
+      {/* Модалка детального просмотра и согласования заявки (через portal поверх шапки) */}
+      {selectedItem &&
+        (() => {
+          const modalNode = (
+            <div
+              className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-sm md:items-center md:p-6"
+              onClick={handleCloseModal}
+            >
           <div
             className="ios-sheet relative flex h-[100dvh] w-full flex-col overflow-hidden md:h-[min(92vh,880px)] md:max-w-[1440px] md:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
@@ -713,7 +716,11 @@ export function ApprovalsView({
             </footer>
           </div>
         </div>
-      )}
+          );
+          return typeof document !== 'undefined'
+            ? createPortal(modalNode, document.body)
+            : modalNode;
+        })()}
     </section>
   );
 }
