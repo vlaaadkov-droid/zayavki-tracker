@@ -1337,7 +1337,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                             className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                               (adminSessionMode ?? 'admin') === 'admin'
                                 ? 'bg-[#0062CC] text-white shadow-xs dark:bg-[#0A84FF]'
-                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]'
                             }`}
                           >
                             Администратор
@@ -1348,7 +1348,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                             className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                               adminSessionMode === 'initiator'
                                 ? 'bg-emerald-600 text-white shadow-xs dark:bg-emerald-500'
-                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                                : 'border border-slate-900/[0.12] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]'
                             }`}
                           >
                             Только Инженер

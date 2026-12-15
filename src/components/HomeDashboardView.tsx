@@ -370,8 +370,8 @@ export function HomeDashboardView({
 
   const isDatabaseEmpty = requests.length === 0;
 
-  const renderSiteBudgetRingsCard = () => (
-    <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
+  const renderSiteBudgetRingsCard = (colSpanClass = 'lg:col-span-6', readOnly = false) => (
+    <div className={`ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 ${colSpanClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Wallet className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
@@ -385,7 +385,7 @@ export function HomeDashboardView({
             onClick={onOpenBudgets}
             className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
           >
-            <span>Настроить лимиты</span>
+            <span>{readOnly ? 'Смотреть бюджеты' : 'Настроить лимиты'}</span>
             <ArrowRight className="h-3 w-3" />
           </button>
         )}
@@ -611,7 +611,7 @@ export function HomeDashboardView({
                         onOpenRequest(act.requestId);
                       }
                     }}
-                    className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF]"
+                    className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0062CC] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
                   >
                     Открыть чат
                   </button>
@@ -923,7 +923,7 @@ export function HomeDashboardView({
                           <button
                             type="button"
                             onClick={() => onOpenRequest(item.requestId)}
-                            className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1]"
+                            className="rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]"
                           >
                             Подробнее
                           </button>
@@ -1165,7 +1165,7 @@ export function HomeDashboardView({
                         <button
                           type="button"
                           onClick={() => onOpenRequest(req.id)}
-                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                         >
                           Открыть
                         </button>
@@ -1215,7 +1215,11 @@ export function HomeDashboardView({
                 )}
               </div>
 
-              {renderRecentChatsCard('Активные обсуждения (Чат по заявкам)', 'lg:col-span-12')}
+              {canViewBudgets && renderSiteBudgetRingsCard('lg:col-span-6', true)}
+              {renderRecentChatsCard(
+                'Активные обсуждения (Чат по заявкам)',
+                canViewBudgets ? 'lg:col-span-6' : 'lg:col-span-12'
+              )}
             </div>
           )}
 
@@ -1319,7 +1323,7 @@ export function HomeDashboardView({
                         <button
                           type="button"
                           onClick={() => onOpenRequest(item.id)}
-                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                          className="rounded-full border border-slate-900/[0.12] bg-white px-3 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                         >
                           Открыть
                         </button>

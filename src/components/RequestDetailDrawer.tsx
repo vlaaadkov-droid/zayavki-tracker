@@ -2460,7 +2460,7 @@ export function RequestDetailDrawer({
                                   className={`rounded-full border px-2 py-0.5 text-xs transition ${
                                     draft.supplier.trim().toLowerCase() === sup.name.trim().toLowerCase()
                                       ? 'border-[#0062CC]/40 bg-[#0062CC]/15 font-semibold text-[#0062CC] dark:border-[#64D2FF]/40 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
-                                      : 'border-slate-900/[0.12] bg-white/80 text-[#475569] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#CBD5E1]'
+                                      : 'border-slate-900/[0.12] bg-white/80 text-[#475569] hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]'
                                   }`}
                                 >
                                   {sup.name}
