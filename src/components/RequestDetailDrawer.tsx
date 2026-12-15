@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   CalendarClock,
@@ -791,7 +792,7 @@ export function RequestDetailDrawer({
     };
   })();
 
-  return (
+  const drawerNode = (
     <div
       className="ios-backdrop-anim fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
       onClick={handleCloseDrawer}
@@ -2820,4 +2821,6 @@ export function RequestDetailDrawer({
       </aside>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(drawerNode, document.body) : drawerNode;
 }
