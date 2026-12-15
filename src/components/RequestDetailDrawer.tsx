@@ -793,7 +793,7 @@ export function RequestDetailDrawer({
 
   return (
     <div
-      className="ios-backdrop-anim fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
+      className="ios-backdrop-anim fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
       onClick={handleCloseDrawer}
     >
       <aside
