@@ -668,7 +668,12 @@ export async function sendYandexSmtpEmail(params: {
   senderName?: string;
   attachments?: EmailAttachmentPayload[];
   config?: YandexMailConfig;
-}): Promise<{ messageId: string | null }> {
+}): Promise<{
+  messageId: string | null;
+  savedToSent?: boolean;
+  sentFolder?: string | null;
+  sentFolderError?: string | null;
+}> {
   const cfg = params.config ?? getYandexMailConfig();
   if (!hasYandexMailAutoConfig(cfg)) {
     throw new Error(
@@ -720,6 +725,9 @@ export async function sendYandexSmtpEmail(params: {
   const data = (await response.json().catch(() => ({}))) as {
     ok?: boolean;
     messageId?: string | null;
+    savedToSent?: boolean;
+    sentFolder?: string | null;
+    sentFolderError?: string | null;
     error?: string;
     errorMessage?: string;
   };
@@ -728,7 +736,12 @@ export async function sendYandexSmtpEmail(params: {
       data.error || data.errorMessage || `Не удалось отправить письмо (HTTP ${response.status})`
     );
   }
-  return { messageId: data.messageId ?? null };
+  return {
+    messageId: data.messageId ?? null,
+    savedToSent: data.savedToSent,
+    sentFolder: data.sentFolder ?? null,
+    sentFolderError: data.sentFolderError ?? null,
+  };
 }
 
 interface DbEmailRow {

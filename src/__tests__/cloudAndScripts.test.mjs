@@ -21,6 +21,8 @@ import {
   formatSmtpError,
   handler as sendYandexMailHandler,
   isBlockedIp,
+  parseImapSentFolder,
+  resolveImapHost,
   validateAndResolveSmtpHost,
   validateSmtpHost,
 } from '../../yandex-cloud/send-yandex-mail/index.mjs';
@@ -189,5 +191,22 @@ describe('Cloud function & telegram-digest security audit fixes', () => {
       }),
     });
     expect(resSsrfHost.statusCode).toBe(400);
+  });
+
+  it('resolves IMAP hosts and parses Sent folder from IMAP LIST', () => {
+    expect(resolveImapHost('smtp.yandex.ru')).toBe('imap.yandex.ru');
+    expect(resolveImapHost('smtp.mail.ru')).toBe('imap.mail.ru');
+    expect(resolveImapHost('smtp.rambler.ru')).toBe('imap.rambler.ru');
+    expect(resolveImapHost('smtp.gmail.com')).toBeNull();
+
+    const yandexList = [
+      '* LIST (\\HasNoChildren) "|" "INBOX"',
+      '* LIST (\\HasNoChildren \\Sent) "|" "&BB4EQgQ,BEAEMAQyBDsENQQ9BD0ESwQ1-"',
+    ].join('\r\n');
+    expect(parseImapSentFolder(yandexList)).toBe('&BB4EQgQ,BEAEMAQyBDsENQQ9BD0ESwQ1-');
+
+    const fallbackList = '* LIST (\\HasNoChildren) "/" "Sent Items"';
+    expect(parseImapSentFolder(fallbackList)).toBe('Sent Items');
+    expect(parseImapSentFolder('')).toBe('Sent');
   });
 });

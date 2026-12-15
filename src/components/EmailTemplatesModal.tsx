@@ -784,7 +784,7 @@ export function EmailTemplatesModal({
       }
 
       const senderMember = orgMembers.find((m) => m.userId === currentUserId);
-      await sendYandexSmtpEmail({
+      const sendResult = await sendYandexSmtpEmail({
         to: finalTo,
         cc: finalCc,
         subject: finalSubject,
@@ -811,7 +811,11 @@ export function EmailTemplatesModal({
       }
 
       onNotify?.(
-        `Письмо отправлено (${finalTo.join(', ')})`,
+        sendResult.savedToSent
+          ? `Письмо отправлено (${finalTo.join(', ')}) и сохранено в «Отправленные»`
+          : sendResult.sentFolderError
+            ? `Письмо отправлено (${finalTo.join(', ')}), но не сохранено в «Отправленные»: ${sendResult.sentFolderError}`
+            : `Письмо отправлено (${finalTo.join(', ')})`,
         'success'
       );
       onRememberEmails?.([...finalTo, ...finalCc]);

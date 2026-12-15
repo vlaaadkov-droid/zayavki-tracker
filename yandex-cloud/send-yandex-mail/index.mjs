@@ -1,5 +1,6 @@
 import dns from 'node:dns';
 import net from 'node:net';
+import tls from 'node:tls';
 import nodemailer from 'nodemailer';
 
 const DEFAULT_ALLOWED_ORIGINS = new Set([
@@ -409,22 +410,71 @@ export async function handler(event) {
     });
   }
 
+  const mailOptions = {
+    from: fromHeader,
+    to: toList.join(', '),
+    ...(ccList.length > 0 ? { cc: ccList.join(', ') } : {}),
+    ...(bccList.length > 0 ? { bcc: bccList.join(', ') } : {}),
+    subject,
+    text,
+    attachments,
+  };
+
   try {
-    const info = await transporter.sendMail({
-      from: fromHeader,
-      to: toList.join(', '),
-      ...(ccList.length > 0 ? { cc: ccList.join(', ') } : {}),
-      ...(bccList.length > 0 ? { bcc: bccList.join(', ') } : {}),
-      subject,
-      text,
-      attachments,
-    });
+    const info = await transporter.sendMail(mailOptions);
+    if (Array.isArray(info?.accepted) && info.accepted.length === 0) {
+      return respond(
+        502,
+        {
+          error: 'Почтовый сервер не принял ни одного получателя — проверьте адреса и настройки ящика',
+        },
+        corsHeaders
+      );
+    }
+
+    let savedToSent = false;
+    let sentFolder = null;
+    let sentFolderError = null;
+    const imapHost = resolveImapHost(hostCheck.host);
+    if (imapHost) {
+      try {
+        const imapHostCheck = await validateAndResolveSmtpHost(imapHost);
+        if (imapHostCheck.ok) {
+          const streamTransporter = nodemailer.createTransport({
+            streamTransport: true,
+            buffer: true,
+            newline: 'crlf',
+          });
+          const compiled = await streamTransporter.sendMail({
+            ...mailOptions,
+            ...(info?.messageId ? { messageId: info.messageId } : {}),
+          });
+          if (compiled?.message && Buffer.isBuffer(compiled.message)) {
+            const imapRes = await appendToSentViaImap({
+              host: imapHostCheck.host,
+              port: 993,
+              user: smtpLogin,
+              pass: smtpPassword,
+              rawMessage: compiled.message,
+            });
+            savedToSent = true;
+            sentFolder = imapRes.folder;
+          }
+        }
+      } catch (imapErr) {
+        sentFolderError =
+          imapErr instanceof Error ? imapErr.message : 'Не удалось сохранить копию в «Отправленные»';
+      }
+    }
 
     return respond(
       200,
       {
         ok: true,
         messageId: info.messageId || null,
+        savedToSent,
+        sentFolder,
+        sentFolderError,
       },
       corsHeaders
     );
@@ -437,4 +487,142 @@ export async function handler(event) {
       corsHeaders
     );
   }
+}
+
+export function resolveImapHost(smtpHost) {
+  const host = String(smtpHost || '').trim().toLowerCase();
+  if (host === 'smtp.yandex.ru' || host === 'smtp.yandex.com') return 'imap.yandex.ru';
+  if (
+    host === 'smtp.mail.ru' ||
+    host === 'smtp.bk.ru' ||
+    host === 'smtp.list.ru' ||
+    host === 'smtp.inbox.ru'
+  ) {
+    return 'imap.mail.ru';
+  }
+  if (host === 'smtp.rambler.ru') return 'imap.rambler.ru';
+  return null;
+}
+
+export function parseImapSentFolder(listOutput) {
+  const lines = String(listOutput || '').split(/\r?\n/);
+  let fallbackByName = null;
+  for (const line of lines) {
+    if (!line.startsWith('* LIST ')) continue;
+    const match = line.match(/^\* LIST \(([^)]*)\)\s+(?:"[^"]*"|NIL)\s+(.+)$/i);
+    if (!match) continue;
+    const flags = match[1] || '';
+    let folder = (match[2] || '').trim();
+    if (folder.startsWith('"') && folder.endsWith('"')) {
+      folder = folder.slice(1, -1).replace(/\\(["\\])/g, '$1');
+    }
+    if (!folder) continue;
+    if (/\\Sent\b/i.test(flags)) {
+      return folder;
+    }
+    if (!fallbackByName && /^(Sent|Sent Items|Sent Messages|Отправленные)$/i.test(folder)) {
+      fallbackByName = folder;
+    }
+  }
+  return fallbackByName || 'Sent';
+}
+
+function escapeImapString(value) {
+  return `"${String(value || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+export function appendToSentViaImap({ host, port = 993, user, pass, rawMessage, timeoutMs = 10_000 }) {
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({
+      host,
+      port,
+      servername: host,
+      rejectUnauthorized: true,
+    });
+    let buffer = '';
+    let settled = false;
+    let stage = 'greeting';
+    let sentFolder = 'Sent';
+
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      reject(err instanceof Error ? err : new Error(String(err)));
+    };
+
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      socket.end();
+      resolve({ folder: sentFolder });
+    };
+
+    socket.setTimeout(timeoutMs, () => {
+      finishErr(new Error('Таймаут подключения к IMAP-серверу'));
+    });
+
+    socket.on('error', (err) => finishErr(err));
+
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString('utf8');
+
+      if (stage === 'greeting' && /\r\n/.test(buffer)) {
+        if (/^\*\s+NO|^\*\s+BAD/i.test(buffer)) {
+          finishErr(new Error('IMAP-сервер отклонил подключение'));
+          return;
+        }
+        buffer = '';
+        stage = 'login';
+        socket.write(`A1 LOGIN ${escapeImapString(user)} ${escapeImapString(pass)}\r\n`);
+        return;
+      }
+
+      if (stage === 'login' && /^A1\s+(OK|NO|BAD)\b/im.test(buffer)) {
+        if (!/^A1\s+OK\b/im.test(buffer)) {
+          finishErr(new Error('IMAP не принял логин или пароль (проверьте, включён ли доступ IMAP в настройках почты)'));
+          return;
+        }
+        buffer = '';
+        stage = 'list';
+        socket.write('A2 LIST "" "*"\r\n');
+        return;
+      }
+
+      if (stage === 'list' && /^A2\s+(OK|NO|BAD)\b/im.test(buffer)) {
+        sentFolder = parseImapSentFolder(buffer);
+        buffer = '';
+        stage = 'append_wait';
+        socket.write(
+          `A3 APPEND ${escapeImapString(sentFolder)} (\\Seen) {${rawMessage.length}}\r\n`
+        );
+        return;
+      }
+
+      if (stage === 'append_wait') {
+        if (/^\+/m.test(buffer)) {
+          buffer = '';
+          stage = 'append_done';
+          socket.write(rawMessage);
+          socket.write('\r\n');
+          return;
+        }
+        if (/^A3\s+(NO|BAD)\b/im.test(buffer)) {
+          finishErr(new Error(`Не удалось открыть папку «${sentFolder}» по IMAP`));
+          return;
+        }
+      }
+
+      if (stage === 'append_done' && /^A3\s+(OK|NO|BAD)\b/im.test(buffer)) {
+        if (!/^A3\s+OK\b/im.test(buffer)) {
+          finishErr(new Error(`Не удалось сохранить письмо в папку «${sentFolder}»`));
+          return;
+        }
+        buffer = '';
+        stage = 'logout';
+        socket.write('A4 LOGOUT\r\n');
+        finishOk();
+      }
+    });
+  });
 }
