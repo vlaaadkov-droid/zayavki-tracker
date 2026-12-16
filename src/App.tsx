@@ -1149,10 +1149,6 @@ export function App() {
           organizationName={organization?.name ?? null}
           orgRole={effectiveMembership?.role ?? null}
           orgPosition={effectiveMembership?.position ?? null}
-          isRealAdmin={isRealAdmin}
-          adminSessionMode={adminSessionMode}
-          adminPositionLabel={getPublicAdminRoleLabel(membership?.position)}
-          onChangeAdminSessionMode={handleSelectAdminSessionMode}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
