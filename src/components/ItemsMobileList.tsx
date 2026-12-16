@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
 interface ItemsMobileListProps {
@@ -127,9 +128,9 @@ export function ItemsMobileList({
                 </button>
 
                 <div className="flex shrink-0 items-center gap-1">
-                  {item.link && (
+                  {sanitizeExternalUrl(item.link) && (
                     <a
-                      href={item.link}
+                      href={sanitizeExternalUrl(item.link)}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="Открыть товар в магазине"

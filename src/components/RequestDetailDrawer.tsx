@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { STATUS_ORDER, getStatusMeta } from '../constants/statuses';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { Clock as ApprovalClockIcon, Loader2, RotateCcw as ApprovalResetIcon } from 'lucide-react';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import {
@@ -2640,11 +2641,11 @@ export function RequestDetailDrawer({
                     >
                       Ссылка на письмо / переписку (необязательно)
                     </label>
-                    {emailUrlDraft.trim() && (
+                    {sanitizeExternalUrl(emailUrlDraft) && (
                       <a
-                        href={emailUrlDraft.trim()}
+                        href={sanitizeExternalUrl(emailUrlDraft)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
                       >
                         <span>Открыть</span>

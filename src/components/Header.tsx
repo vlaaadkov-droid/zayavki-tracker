@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import { formatShortPersonName, getInitials } from '../utils/avatar';
+import { sanitizeAvatarUrl } from '../utils/urlSecurity';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -491,9 +492,9 @@ export function Header({
                   className="inline-flex h-9 md:h-10 items-center gap-2 rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] p-0.5 xl:pr-3 text-left shadow-xs transition hover:border-[#0062CC]/45 hover:bg-white dark:border-white/[0.14] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
                 >
                   <span className="relative inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
-                    {userAvatarUrl ? (
+                    {sanitizeAvatarUrl(userAvatarUrl) ? (
                       <img
-                        src={userAvatarUrl}
+                        src={sanitizeAvatarUrl(userAvatarUrl)}
                         alt={userFullName || 'Профиль'}
                         className="h-full w-full object-cover"
                       />

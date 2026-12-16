@@ -4,6 +4,7 @@ import { URGENCY_META } from '../constants/organization';
 import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatDate, formatInvoiceDelta } from '../utils/formatters';
 import { getNextActionForRequest, canQuickAttachInvoiceInList } from '../utils/roleGuides';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { SlaBadge, StatusBadge, StatusProgressBar } from './StatusBadge';
 
 interface RequestsTableProps {
@@ -333,9 +334,9 @@ export function RequestsTable({
                           <span className="leading-none">Взять себе</span>
                         </button>
                       )}
-                    {request.emailUrl && (
+                    {sanitizeExternalUrl(request.emailUrl) && (
                       <a
-                        href={request.emailUrl}
+                        href={sanitizeExternalUrl(request.emailUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Открыть цепочку в Яндекс.Почте"

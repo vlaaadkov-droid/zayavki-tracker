@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { CATALOG_CATEGORIES, countCatalogDuplicates } from '../services/catalogService';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import type {
   CatalogItem,
   OrganizationSite,
@@ -559,9 +560,9 @@ export function CatalogView({
                         <Copy className="h-3 w-3 opacity-55" />
                       </button>
                     )}
-                    {item.link && (
+                    {sanitizeExternalUrl(item.link) && (
                       <a
-                        href={item.link}
+                        href={sanitizeExternalUrl(item.link)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs"

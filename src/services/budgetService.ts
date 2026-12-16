@@ -114,3 +114,56 @@ export async function copyBudgetsFromPreviousMonth(
   }
   return rows.length;
 }
+
+export interface ServerSiteBudgetSummary {
+  siteId: string;
+  periodMonth: string;
+  limitAmount: number;
+  factAmount: number;
+  reserveAmount: number;
+  totalCommitted: number;
+  remainingAmount: number;
+  overrunAmount: number;
+}
+
+export async function fetchOrgSiteBudgetSummaryServer(
+  orgId: string,
+  periodMonth: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<ServerSiteBudgetSummary[] | null> {
+  if (!orgId || !periodMonth || !client) return null;
+
+  const { data, error } = await client.rpc('get_org_site_budget_summary', {
+    p_org_id: orgId,
+    p_period_month: periodMonth,
+  });
+
+  if (error) {
+    const code = (error as { code?: string }).code ?? '';
+    const msg = error.message ?? '';
+    if (
+      code === '42883' ||
+      code === 'PGRST202' ||
+      /get_org_site_budget_summary/i.test(msg)
+    ) {
+      return null;
+    }
+    throw new Error(msg || 'Не удалось выполнить серверную сверку бюджетов');
+  }
+
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => {
+    const item = (row ?? {}) as Record<string, unknown>;
+    return {
+      siteId: String(item.siteId ?? ''),
+      periodMonth: String(item.periodMonth ?? periodMonth),
+      limitAmount: Math.max(0, Number(item.limitAmount) || 0),
+      factAmount: Math.max(0, Number(item.factAmount) || 0),
+      reserveAmount: Math.max(0, Number(item.reserveAmount) || 0),
+      totalCommitted: Math.max(0, Number(item.totalCommitted) || 0),
+      remainingAmount: Math.max(0, Number(item.remainingAmount) || 0),
+      overrunAmount: Math.max(0, Number(item.overrunAmount) || 0),
+    };
+  });
+}

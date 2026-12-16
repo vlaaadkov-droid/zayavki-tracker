@@ -15,7 +15,10 @@ import { useEffect, useState } from 'react';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import type { Theme } from '../hooks/useTheme';
 import {
+  MIN_NEW_PASSWORD_LENGTH,
   checkLoginIdAvailable,
+  completePasswordReset,
+  requestPasswordReset,
   signInWithEmail,
   signUpWithEmail,
 } from '../services/authService';
@@ -64,10 +67,17 @@ function tryStoreBrowserCredential(email: string, password: string, displayName?
 interface AuthScreenProps {
   theme: Theme;
   onToggleTheme: () => void;
+  isPasswordRecovery?: boolean;
+  onPasswordRecoveryComplete?: () => void;
 }
 
-export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+export function AuthScreen({
+  theme,
+  onToggleTheme,
+  isPasswordRecovery = false,
+  onPasswordRecoveryComplete,
+}: AuthScreenProps) {
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState(() => getRememberedEmail());
   const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
   const [loginId, setLoginId] = useState('');
@@ -124,7 +134,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
     }
   }, []);
 
-  const handleSwitchMode = (nextMode: 'login' | 'register') => {
+  const handleSwitchMode = (nextMode: 'login' | 'register' | 'forgot') => {
     setMode(nextMode);
     setError(null);
     setInfo(null);
@@ -135,10 +145,51 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
     setError(null);
     setInfo(null);
 
+    if (isPasswordRecovery) {
+      if (password.length < MIN_NEW_PASSWORD_LENGTH) {
+        setError(`Пароль должен содержать минимум ${MIN_NEW_PASSWORD_LENGTH} символов`);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Пароли не совпадают');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        await completePasswordReset(password);
+        setPassword('');
+        setConfirmPassword('');
+        setInfo('Пароль обновлён! Войдите с новым паролем.');
+        setMode('login');
+        onPasswordRecoveryComplete?.();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Не удалось обновить пароль');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (!email.trim()) {
       setError('Введите адрес электронной почты');
       return;
     }
+
+    if (mode === 'forgot') {
+      setIsSubmitting(true);
+      try {
+        await requestPasswordReset(email);
+        setInfo(
+          'Если аккаунт с этой почтой существует, мы отправили одноразовую ссылку для сброса пароля. Проверьте «Входящие» и «Спам».'
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Не удалось отправить ссылку для сброса');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     const cleanLogin = normalizeLoginId(loginId);
     if (mode === 'register' && !isValidLoginId(cleanLogin)) {
       setError(
@@ -146,8 +197,9 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       );
       return;
     }
-    if (password.length < 6) {
-      setError('Пароль должен содержать минимум 6 символов');
+    const minPasswordLen = mode === 'register' ? MIN_NEW_PASSWORD_LENGTH : 6;
+    if (password.length < minPasswordLen) {
+      setError(`Пароль должен содержать минимум ${minPasswordLen} символов`);
       return;
     }
     if (mode === 'register' && password !== confirmPassword) {
@@ -240,30 +292,54 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
-          <button
-            type="button"
-            onClick={() => handleSwitchMode('login')}
-            className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
-              mode === 'login'
-                ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
-            }`}
-          >
-            Вход
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchMode('register')}
-            className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
-              mode === 'register'
-                ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
-            }`}
-          >
-            Регистрация
-          </button>
-        </div>
+        {!isPasswordRecovery && mode !== 'forgot' && (
+          <div className="grid grid-cols-2 rounded-full border border-slate-900/[0.12] bg-slate-900/[0.06] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('login')}
+              className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
+                mode === 'login'
+                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              Вход
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('register')}
+              className={`inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-medium leading-none transition ${
+                mode === 'register'
+                  ? 'bg-white text-[#1C1C1E] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
+                  : 'text-[#475569] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              Регистрация
+            </button>
+          </div>
+        )}
+
+        {isPasswordRecovery && (
+          <div className="mb-1 space-y-1">
+            <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              Установка нового пароля
+            </h2>
+            <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+              Придумайте новый пароль (минимум {MIN_NEW_PASSWORD_LENGTH} символов). После сохранения все старые сессии будут завершены.
+            </p>
+          </div>
+        )}
+
+        {!isPasswordRecovery && mode === 'forgot' && (
+          <div className="mb-1 space-y-1">
+            <h2 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              Восстановление пароля
+            </h2>
+            <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+              Укажите почту аккаунта — мы отправим одноразовую ссылку с ограниченным сроком действия.
+            </p>
+          </div>
+        )}
 
         <form
           method="post"
@@ -272,26 +348,28 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
           onSubmit={(e) => void handleSubmit(e)}
           className="mt-4 space-y-3"
         >
-          <div>
-            <label
-              htmlFor="auth-email"
-              className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
-            >
-              Электронная почта
-            </label>
-            <input
-              id="auth-email"
-              name={mode === 'login' ? 'username' : 'email'}
-              type="email"
-              inputMode="email"
-              autoComplete={mode === 'login' ? 'username' : 'email'}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@yandex.ru"
-              className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-            />
-          </div>
+          {!isPasswordRecovery && (
+            <div>
+              <label
+                htmlFor="auth-email"
+                className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+              >
+                Электронная почта
+              </label>
+              <input
+                id="auth-email"
+                name={mode === 'login' ? 'username' : 'email'}
+                type="email"
+                inputMode="email"
+                autoComplete={mode === 'login' ? 'username' : 'email'}
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@yandex.ru"
+                className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              />
+            </div>
+          )}
 
           {mode === 'register' && (
             <div>
@@ -377,38 +455,55 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             </div>
           )}
 
-          <div>
-            <label
-              htmlFor="auth-password"
-              className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
-            >
-              Пароль
-            </label>
-            <div className="relative">
-              <input
-                id="auth-password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                minLength={6}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Минимум 6 символов"
-                className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-10 pl-3.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
-                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+          {(isPasswordRecovery || mode !== 'forgot') && (
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="auth-password"
+                  className="block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
+                >
+                  {isPasswordRecovery ? 'Новый пароль' : 'Пароль'}
+                </label>
+                {!isPasswordRecovery && mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('forgot')}
+                    className="text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                  >
+                    Забыли пароль?
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'login' && !isPasswordRecovery ? 'current-password' : 'new-password'}
+                  minLength={isPasswordRecovery || mode === 'register' ? MIN_NEW_PASSWORD_LENGTH : 6}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    isPasswordRecovery || mode === 'register'
+                      ? `Минимум ${MIN_NEW_PASSWORD_LENGTH} символов`
+                      : 'Минимум 6 символов'
+                  }
+                  className="w-full rounded-xl border border-slate-900/[0.14] bg-white py-2.5 pr-10 pl-3.5 text-sm text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                  className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
-          {mode === 'login' && (
+          {!isPasswordRecovery && mode === 'login' && (
             <label className="flex cursor-pointer items-start gap-2.5 pt-0.5 text-xs text-[#475569] select-none dark:text-[#CBD5E1]">
               <input
                 type="checkbox"
@@ -426,7 +521,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             </label>
           )}
 
-          {mode === 'register' && (
+          {(isPasswordRecovery || mode === 'register') && (
             <div>
               <label
                 htmlFor="auth-password-confirm"
@@ -439,7 +534,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                 name="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={MIN_NEW_PASSWORD_LENGTH}
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -467,14 +562,15 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             type="submit"
             disabled={
               isSubmitting ||
-              (mode === 'register' &&
+              (!isPasswordRecovery &&
+                mode === 'register' &&
                 (loginCheckState === 'taken' || loginCheckState === 'checking'))
             }
             className="ios-btn-blue mt-1 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm transition active:scale-[0.99] disabled:opacity-50"
           >
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
-            ) : mode === 'login' ? (
+            ) : isPasswordRecovery || mode === 'login' || mode === 'forgot' ? (
               <LogIn className="h-4 w-4" />
             ) : (
               <UserPlus className="h-4 w-4" />
@@ -482,11 +578,25 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
             <span>
               {isSubmitting
                 ? 'Подождите...'
-                : mode === 'login'
-                  ? 'Войти'
-                  : 'Создать аккаунт'}
+                : isPasswordRecovery
+                  ? 'Сохранить новый пароль'
+                  : mode === 'forgot'
+                    ? 'Отправить ссылку для сброса'
+                    : mode === 'login'
+                      ? 'Войти'
+                      : 'Создать аккаунт'}
             </span>
           </button>
+
+          {!isPasswordRecovery && mode === 'forgot' && (
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('login')}
+              className="inline-flex h-9 w-full items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              Вернуться ко входу
+            </button>
+          )}
         </form>
 
         <p className="mt-4 text-center text-[13px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">

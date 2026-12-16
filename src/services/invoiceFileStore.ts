@@ -1,6 +1,8 @@
 import { getCurrentUserId, isUsingYandexProxy, supabaseClient } from './supabaseClient';
+import { logSecurityEvent } from '../utils/securityLogger';
 
 export const MAX_YANDEX_PROXY_FILE_BYTES = 2_400_000;
+export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
 
 const DB_NAME = 'procurement_files_v1';
 const DB_VERSION = 1;
@@ -61,6 +63,113 @@ const INVOICE_EXT_TO_MIME: Record<string, string> = {
   xls: 'application/vnd.ms-excel',
 };
 
+export const ALLOWED_EXCEL_EXTENSIONS = new Set(['xlsx', 'xls']);
+
+function matchesMagicBytes(bytes: Uint8Array, ext: string): boolean {
+  if (ext === 'pdf') {
+    return (
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d
+    );
+  }
+  if (ext === 'png') {
+    return (
+      bytes.length >= 4 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    );
+  }
+  if (ext === 'jpg' || ext === 'jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (ext === 'webp') {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+  if (ext === 'xlsx') {
+    return (
+      bytes.length >= 4 &&
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      (bytes[2] === 0x03 || bytes[2] === 0x05) &&
+      (bytes[3] === 0x04 || bytes[3] === 0x06)
+    );
+  }
+  if (ext === 'xls') {
+    return (
+      bytes.length >= 4 &&
+      bytes[0] === 0xd0 &&
+      bytes[1] === 0xcf &&
+      bytes[2] === 0x11 &&
+      bytes[3] === 0xe0
+    );
+  }
+  return false;
+}
+
+export async function validateUploadedFile(
+  file: Blob,
+  fileName: string,
+  allowedExts: ReadonlySet<string> = ALLOWED_INVOICE_EXTENSIONS
+): Promise<{ ext: string; mimeType: string }> {
+  if (!file || file.size <= 0) {
+    logSecurityEvent('file_upload_rejected', { reason: 'empty_file', size: 0 });
+    throw new Error('Файл пустой — выберите корректный документ');
+  }
+  if (file.size > MAX_UPLOAD_FILE_BYTES) {
+    logSecurityEvent('file_upload_rejected', { reason: 'size_limit', size: file.size });
+    throw new Error('Размер файла превышает 10 МБ — уменьшите файл перед загрузкой');
+  }
+
+  const extFromName = fileName.trim().match(/\.([A-Za-z0-9]{2,5})$/)?.[1]?.toLowerCase() ?? '';
+  const rawMime = (file.type || '').trim().toLowerCase().split(';')[0]?.trim() ?? '';
+  const extFromMime = rawMime ? MIME_TO_INVOICE_EXT[rawMime] ?? '' : '';
+  const ext = extFromName || extFromMime;
+
+  if (!ext || !allowedExts.has(ext)) {
+    logSecurityEvent('file_upload_rejected', { reason: 'disallowed_ext', ext: ext || 'none', size: file.size });
+    throw new Error(
+      `Недопустимый формат файла «${fileName}». Разрешены: ${Array.from(allowedExts).join(', ')}`
+    );
+  }
+
+  if (rawMime && MIME_TO_INVOICE_EXT[rawMime]) {
+    const mimeExt = MIME_TO_INVOICE_EXT[rawMime];
+    const isJpegPair = (ext === 'jpg' || ext === 'jpeg') && (mimeExt === 'jpg' || mimeExt === 'jpeg');
+    if (mimeExt !== ext && !isJpegPair) {
+      logSecurityEvent('file_upload_rejected', { reason: 'mime_mismatch', ext, size: file.size });
+      throw new Error('MIME-тип файла не соответствует его расширению');
+    }
+  }
+
+  const headerBuf = await file.slice(0, 12).arrayBuffer();
+  const bytes = new Uint8Array(headerBuf);
+  if (!matchesMagicBytes(bytes, ext)) {
+    logSecurityEvent('file_upload_rejected', { reason: 'magic_bytes_mismatch', ext, size: file.size });
+    throw new Error('Содержимое файла не соответствует заявленному формату');
+  }
+
+  return {
+    ext,
+    mimeType: INVOICE_EXT_TO_MIME[ext] || rawMime || 'application/octet-stream',
+  };
+}
+
 export function extractAllowedInvoiceExtension(
   fileName?: string,
   mimeType?: string
@@ -118,6 +227,8 @@ export async function saveExcelSourceFile(
     );
   }
 
+  const validated = await validateUploadedFile(file, file.name, ALLOWED_EXCEL_EXTENSIONS);
+
   const userId = await getCurrentUserId();
   if (!userId) return undefined;
   const targetOwnerId = ownerId || userId;
@@ -127,9 +238,7 @@ export async function saveExcelSourceFile(
     .from(SUPABASE_BUCKET)
     .upload(objectPath, file, {
       upsert: true,
-      contentType:
-        file.type ||
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      contentType: validated.mimeType,
     });
 
   if (error) {
@@ -263,6 +372,8 @@ export async function saveInvoiceFile(
       );
     }
 
+    const validated = await validateUploadedFile(file, file.name, ALLOWED_INVOICE_EXTENSIONS);
+
     const userId = await getCurrentUserId();
     if (!userId) {
       throw new Error('Требуется вход в аккаунт для сохранения PDF в облако');
@@ -283,7 +394,7 @@ export async function saveInvoiceFile(
       .from(SUPABASE_BUCKET)
       .upload(objectPath, file, {
         upsert: true,
-        contentType: file.type || INVOICE_EXT_TO_MIME[ext] || 'application/octet-stream',
+        contentType: validated.mimeType || INVOICE_EXT_TO_MIME[ext] || 'application/octet-stream',
       });
 
     if (error) {
@@ -294,6 +405,7 @@ export async function saveInvoiceFile(
     return objectPath;
   }
 
+  await validateUploadedFile(file, file.name, ALLOWED_INVOICE_EXTENSIONS);
   await saveLocalInvoiceFile(getIndexedDbKey(requestId, invoiceId, 'local'), file);
   return undefined;
 }

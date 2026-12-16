@@ -3,9 +3,12 @@ import net from 'node:net';
 import tls from 'node:tls';
 import nodemailer from 'nodemailer';
 
-const DEFAULT_ALLOWED_ORIGINS = new Set([
+const PRODUCTION_ALLOWED_ORIGINS = new Set([
   'https://d5dn9geub09r5jiumj4o.xxg4zr82.apigw.yandexcloud.net',
   'https://vlaaadkov-droid.github.io',
+]);
+
+const LOCAL_DEV_ORIGINS = new Set([
   'http://localhost:5173',
   'http://localhost:4173',
   'http://localhost:4175',
@@ -15,19 +18,74 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
 
 // Ограничение JSON-тела Yandex Cloud Functions — 3.5 MB; с учётом Base64 (+33%) потолок вложений ~2,5 МБ
 const MAX_TOTAL_ATTACHMENT_BYTES = 2_500_000;
+const MAX_ATTACHMENTS_COUNT = 15;
+const MAX_RECIPIENTS_COUNT = 30;
+const MAX_SUBJECT_LENGTH = 300;
+const MAX_TEXT_LENGTH = 50_000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 15;
+const ALLOWED_EMAIL_ATTACHMENT_EXTS = new Set([
+  'pdf',
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'xlsx',
+  'xls',
+  'csv',
+  'txt',
+  'doc',
+  'docx',
+]);
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]{2,}$/;
+const CRLF_RE = /[\r\n\0]/;
+const mailRateBuckets = new Map();
+
 export const ALLOWED_SMTP_PORTS = new Set([465, 587, 2525]);
+
+function logSecurityEvent(event, details = {}) {
+  console.warn(
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      service: 'send-yandex-mail',
+      category: 'security',
+      event,
+      ...details,
+    })
+  );
+}
+
+function checkMailRateLimit(key) {
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  const prev = mailRateBuckets.get(key) ?? [];
+  const active = prev.filter((ts) => ts > cutoff);
+  if (active.length >= RATE_LIMIT_MAX_REQUESTS) {
+    const oldest = active[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    mailRateBuckets.set(key, active);
+    return { allowed: false, retryAfterSec };
+  }
+  active.push(now);
+  mailRateBuckets.set(key, active);
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) {
     return process.env.ALLOW_EMPTY_ORIGIN === 'true';
   }
   const normalized = origin.trim().replace(/\/$/, '');
-  if (DEFAULT_ALLOWED_ORIGINS.has(normalized)) return true;
+  if (PRODUCTION_ALLOWED_ORIGINS.has(normalized)) return true;
+  if (process.env.DISABLE_LOCAL_ORIGINS !== 'true' && LOCAL_DEV_ORIGINS.has(normalized)) {
+    return true;
+  }
 
   const extra = (process.env.ALLOWED_ORIGIN || '').trim();
   if (extra) {
     for (const part of extra.split(',')) {
-      if (part.trim().replace(/\/$/, '') === normalized) {
+      const cleaned = part.trim().replace(/\/$/, '');
+      if (cleaned && cleaned !== '*' && cleaned === normalized) {
         return true;
       }
     }
@@ -209,11 +267,12 @@ export function formatSmtpError(err, prefix = 'Ошибка почтового �
   return raw ? `${prefix}: ${raw}` : prefix;
 }
 
-function respond(statusCode, data, corsHeaders) {
+function respond(statusCode, data, corsHeaders, extraHeaders = {}) {
   return {
     statusCode,
     headers: {
       ...corsHeaders,
+      ...extraHeaders,
       'Content-Type': 'application/json; charset=utf-8',
     },
     body: JSON.stringify(data),
@@ -250,7 +309,8 @@ async function verifyRequiredSupabaseJwt(headers) {
     if (!res.ok) {
       return { ok: false, status: 401, error: 'Требуется действующая авторизация в приложении' };
     }
-    return { ok: true };
+    const user = await res.json().catch(() => ({}));
+    return { ok: true, userId: typeof user?.id === 'string' && user.id ? user.id : 'authenticated' };
   } catch {
     return { ok: false, status: 401, error: 'Не удалось проверить авторизацию пользователя' };
   }
@@ -263,6 +323,7 @@ export async function handler(event) {
   const corsHeaders = buildCorsHeaders(origin, allowed);
 
   if (!allowed) {
+    logSecurityEvent('cors_blocked', { origin: origin || 'empty' });
     return respond(403, { error: 'Origin not allowed' }, corsHeaders);
   }
 
@@ -277,7 +338,19 @@ export async function handler(event) {
 
   const jwtCheck = await verifyRequiredSupabaseJwt(rawHeaders);
   if (!jwtCheck.ok) {
+    logSecurityEvent('auth_failed', { status: jwtCheck.status, origin: origin || 'empty' });
     return respond(jwtCheck.status, { error: jwtCheck.error }, corsHeaders);
+  }
+
+  const rate = checkMailRateLimit(jwtCheck.userId || getHeader(rawHeaders, 'x-forwarded-for') || 'unknown');
+  if (!rate.allowed) {
+    logSecurityEvent('rate_limited', { userId: jwtCheck.userId, retryAfterSec: rate.retryAfterSec });
+    return respond(
+      429,
+      { error: 'Слишком много писем за минуту — повторите попытку чуть позже' },
+      corsHeaders,
+      { 'Retry-After': String(rate.retryAfterSec) }
+    );
   }
 
   let payload;
@@ -297,18 +370,22 @@ export async function handler(event) {
   const rawHost = String(payload?.host || 'smtp.yandex.ru').trim().toLowerCase();
   const port = Number(payload?.port ?? 465);
 
-  if (!fromEmail || !fromEmail.includes('@')) {
+  if (!fromEmail || !EMAIL_RE.test(fromEmail) || CRLF_RE.test(fromEmail)) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'fromEmail' });
     return respond(400, { error: 'Укажите корректный адрес электронной почты' }, corsHeaders);
   }
-  if (!smtpPassword) {
+  if (!smtpPassword || CRLF_RE.test(smtpPassword)) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'smtpPassword' });
     return respond(400, { error: 'Укажите пароль приложения или SMTP-пароль' }, corsHeaders);
   }
   if (!ALLOWED_SMTP_PORTS.has(port)) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'port', port });
     return respond(400, { error: 'Разрешены только порты 465, 587 и 2525' }, corsHeaders);
   }
 
   const hostCheck = await validateAndResolveSmtpHost(rawHost);
   if (!hostCheck.ok) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'smtpHost' });
     return respond(400, { error: hostCheck.error }, corsHeaders);
   }
 
@@ -330,7 +407,10 @@ export async function handler(event) {
     socketTimeout: 15_000,
   });
 
-  const senderName = String(payload?.fromName || payload?.senderName || '').trim();
+  const senderName = String(payload?.fromName || payload?.senderName || '')
+    .replace(CRLF_RE, ' ')
+    .trim()
+    .slice(0, 120);
   const fromHeader = senderName ? `"${senderName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail;
 
   if (action === 'test' || action === 'test_send') {
@@ -384,16 +464,39 @@ export async function handler(event) {
   if (toList.length === 0) {
     return respond(400, { error: 'Укажите хотя бы одного получателя в поле «Кому»' }, corsHeaders);
   }
-  if (!subject) {
-    return respond(400, { error: 'Укажите тему письма' }, corsHeaders);
+  const allRecipients = [...toList, ...ccList, ...bccList];
+  if (allRecipients.length > MAX_RECIPIENTS_COUNT) {
+    return respond(400, { error: `Превышен лимит получателей (максимум ${MAX_RECIPIENTS_COUNT})` }, corsHeaders);
+  }
+  if (allRecipients.some((addr) => CRLF_RE.test(addr) || !EMAIL_RE.test(addr))) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'recipients' });
+    return respond(400, { error: 'Обнаружен некорректный адрес получателя' }, corsHeaders);
+  }
+  if (!subject || CRLF_RE.test(subject) || subject.length > MAX_SUBJECT_LENGTH) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'subject' });
+    return respond(400, { error: 'Укажите корректную тему письма (до 300 символов)' }, corsHeaders);
+  }
+  if (text.length > MAX_TEXT_LENGTH) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'text', length: text.length });
+    return respond(400, { error: 'Текст письма превышает допустимый лимит (50 000 символов)' }, corsHeaders);
+  }
+  if (rawAttachments.length > MAX_ATTACHMENTS_COUNT) {
+    logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'attachmentsCount' });
+    return respond(400, { error: `Максимум ${MAX_ATTACHMENTS_COUNT} вложений в одном письме` }, corsHeaders);
   }
 
   let totalBytes = 0;
   const attachments = [];
   for (const rawAtt of rawAttachments) {
-    const filename = String(rawAtt?.filename || '').trim();
+    const rawFilename = String(rawAtt?.filename || '').replace(CRLF_RE, '').trim();
+    const filename = rawFilename.split(/[\\/]/).pop()?.trim() || '';
     const contentBase64 = String(rawAtt?.contentBase64 || '').trim();
     if (!filename || !contentBase64) continue;
+    const ext = filename.match(/\.([A-Za-z0-9]{2,5})$/)?.[1]?.toLowerCase() ?? '';
+    if (!ext || !ALLOWED_EMAIL_ATTACHMENT_EXTS.has(ext)) {
+      logSecurityEvent('validation_failed', { userId: jwtCheck.userId, field: 'attachmentExt', ext });
+      return respond(400, { error: `Недопустимый тип вложения: ${filename}` }, corsHeaders);
+    }
     const buf = Buffer.from(contentBase64, 'base64');
     totalBytes += buf.length;
     if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {

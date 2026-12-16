@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
 interface ItemsDesktopTableProps {
@@ -182,12 +183,12 @@ export function ItemsDesktopTable({
                     )}
                   </td>
                   <td className="px-2.5 py-2.5 text-center align-top">
-                    {item.link ? (
+                    {sanitizeExternalUrl(item.link) ? (
                       <a
-                        href={item.link}
+                        href={sanitizeExternalUrl(item.link)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={item.link}
+                        title={sanitizeExternalUrl(item.link)}
                         className="ios-btn-blue inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs transition"
                       >
                         <ExternalLink className="h-3 w-3" />

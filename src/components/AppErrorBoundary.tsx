@@ -16,7 +16,11 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('Ошибка интерфейса приложения:', error, info.componentStack);
+    if (import.meta.env.DEV) {
+      console.error('Ошибка интерфейса приложения:', error, info.componentStack);
+    } else {
+      console.error('Ошибка интерфейса приложения');
+    }
   }
 
   render() {
@@ -37,7 +41,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
             </p>
           </div>
 
-          {error.message && (
+          {import.meta.env.DEV && error.message && (
             <div className="max-h-28 overflow-auto rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.04] px-3 py-2 font-mono text-xs text-[#3A3A3C] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#D1D1D6]">
               {error.message}
             </div>

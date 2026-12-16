@@ -227,6 +227,8 @@ export function App() {
     authUser,
     userLoginId,
     isAuthChecking,
+    isPasswordRecovery,
+    clearPasswordRecovery,
     workspacePrefs,
     emailSignature,
     knownEmails,
@@ -1119,8 +1121,15 @@ export function App() {
     );
   }
 
-  if (isSupabaseConfigured && !authUser) {
-    return <AuthScreen theme={theme} onToggleTheme={handleToggleTheme} />;
+  if (isSupabaseConfigured && (!authUser || isPasswordRecovery)) {
+    return (
+      <AuthScreen
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        isPasswordRecovery={isPasswordRecovery}
+        onPasswordRecoveryComplete={clearPasswordRecovery}
+      />
+    );
   }
 
   const isOfflineCacheBannerVisible =

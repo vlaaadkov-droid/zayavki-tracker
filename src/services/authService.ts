@@ -1,11 +1,14 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { isValidLoginId, normalizeLoginId } from '../utils/loginId';
+import { logSecurityEvent } from '../utils/securityLogger';
 import {
   setRememberMePreference,
   setRememberedEmail,
   supabaseClient,
 } from './supabaseClient';
 import { clearCrossUserBrowserState } from './userSettingsService';
+
+export const MIN_NEW_PASSWORD_LENGTH = 8;
 
 const LOGIN_ID_FORMAT_MESSAGE =
   'Логин должен содержать 3–32 символа (латиница a–z, цифры 0–9, точка, _ или -) и начинаться с буквы или цифры';
@@ -32,6 +35,15 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
     return 'Слишком много попыток — подождите минуту и попробуйте снова';
+  }
+  if (lower.includes('otp_expired') || lower.includes('expired')) {
+    return 'Ссылка для сброса пароля истекла — запросите новую';
+  }
+  if (lower.includes('same_password') || lower.includes('different from the old password')) {
+    return 'Новый пароль должен отличаться от старого';
+  }
+  if (lower.includes('weak_password')) {
+    return 'Выберите более надёжный пароль (минимум 8 символов)';
   }
   if (lower.includes('network') || lower.includes('fetch')) {
     return 'Нет связи с сервером — проверьте подключение к интернету';
@@ -181,6 +193,8 @@ export async function signInWithEmail(
     password,
   });
   if (error) {
+    const emailDomain = cleanEmail.split('@')[1] || 'unknown';
+    logSecurityEvent('auth_login_failed', { emailDomain });
     throw new Error(translateAuthError(error.message));
   }
   if (!data.user) {
@@ -220,4 +234,62 @@ export async function signOut(
   if (!globalSucceeded) {
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
   }
+}
+
+export async function requestPasswordReset(
+  email: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) {
+    throw new Error('Supabase не настроен в переменных окружения');
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Введите корректный адрес электронной почты');
+  }
+
+  const redirectTo =
+    typeof window !== 'undefined' && window.location
+      ? `${window.location.origin}${window.location.pathname}`
+      : undefined;
+
+  const { error } = await client.auth.resetPasswordForEmail(
+    cleanEmail,
+    redirectTo ? { redirectTo } : undefined
+  );
+  const emailDomain = cleanEmail.split('@')[1] || 'unknown';
+  if (error) {
+    logSecurityEvent('auth_password_reset_failed', { emailDomain, stage: 'request' });
+    throw new Error(translateAuthError(error.message));
+  }
+  logSecurityEvent('auth_password_reset_requested', { emailDomain });
+}
+
+export async function completePasswordReset(
+  newPassword: string,
+  client: SupabaseClient | null = supabaseClient
+): Promise<void> {
+  if (!client) {
+    throw new Error('Supabase не настроен в переменных окружения');
+  }
+  if (newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+    throw new Error(`Пароль должен содержать минимум ${MIN_NEW_PASSWORD_LENGTH} символов`);
+  }
+
+  const { error } = await client.auth.updateUser({ password: newPassword });
+  if (error) {
+    logSecurityEvent('auth_password_reset_failed', { stage: 'complete' });
+    throw new Error(translateAuthError(error.message));
+  }
+  logSecurityEvent('auth_password_updated');
+
+  if (typeof window !== 'undefined' && window.history?.replaceState) {
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      // ignore
+    }
+  }
+
+  await signOut(client);
 }

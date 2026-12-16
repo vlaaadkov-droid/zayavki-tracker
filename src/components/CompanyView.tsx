@@ -49,6 +49,7 @@ import type {
 import { formatDate } from '../utils/formatters';
 import { getBudgetViewerRoles } from '../utils/budget';
 import { getInitials } from '../utils/avatar';
+import { sanitizeAvatarUrl } from '../utils/urlSecurity';
 import { CustomSelect } from './CustomSelect';
 
 interface CompanyViewProps {
@@ -1133,9 +1134,9 @@ export function CompanyView({
                       className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
                       <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
-                        {member.avatarUrl ? (
+                        {sanitizeAvatarUrl(member.avatarUrl) ? (
                           <img
-                            src={member.avatarUrl}
+                            src={sanitizeAvatarUrl(member.avatarUrl)}
                             alt={member.fullName || 'Аватар'}
                             className="h-full w-full object-cover"
                           />

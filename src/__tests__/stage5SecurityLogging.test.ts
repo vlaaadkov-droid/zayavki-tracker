@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../services/supabaseClient', () => ({
+  supabaseClient: null,
+  isSupabaseConfigured: false,
+  getCurrentUserId: vi.fn(async () => 'user-1'),
+  isUsingYandexProxy: () => false,
+}));
+
+import { validateUploadedFile } from '../services/invoiceFileStore';
+import {
+  clearSecurityEventsForTests,
+  getRecentSecurityEvents,
+  logSecurityEvent,
+  sanitizeSecurityMeta,
+} from '../utils/securityLogger';
+
+describe('Stage 5 structured security logging', () => {
+  beforeEach(() => {
+    clearSecurityEventsForTests();
+  });
+
+  it('sanitizeSecurityMeta strips passwords, tokens, keys, and authorization fields', () => {
+    const clean = sanitizeSecurityMeta({
+      emailDomain: 'yandex.ru',
+      reason: 'bad_credentials',
+      password: 'my-secret-password',
+      appPassword: 'abcd-efgh-ijkl-mnop',
+      token: 'eyJ.secret.jwt',
+      apiKey: 'AQVN123456',
+      secret: 'top-secret',
+      authorization: 'Bearer abc',
+      attempt: 2,
+    });
+
+    expect(clean).toEqual({
+      emailDomain: 'yandex.ru',
+      reason: 'bad_credentials',
+      attempt: 2,
+    });
+  });
+
+  it('logSecurityEvent caps ring buffer at 50 entries and records structured events', () => {
+    for (let i = 0; i < 60; i += 1) {
+      logSecurityEvent('access_denied', { index: i });
+    }
+    const events = getRecentSecurityEvents();
+    expect(events).toHaveLength(50);
+    expect(events[0].meta.index).toBe(10);
+    expect(events[49].meta.index).toBe(59);
+    expect(events[49].category).toBe('security');
+  });
+
+  it('validateUploadedFile logs file_upload_rejected without sensitive data when rejecting invalid file', async () => {
+    const htmlFile = new File(['<html></html>'], 'evil.html', { type: 'text/html' });
+    await expect(validateUploadedFile(htmlFile, htmlFile.name)).rejects.toThrow(
+      /Недопустимый формат файла/
+    );
+
+    const events = getRecentSecurityEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0].event).toBe('file_upload_rejected');
+    expect(events[0].meta).toMatchObject({
+      reason: 'disallowed_ext',
+      ext: 'html',
+    });
+  });
+});

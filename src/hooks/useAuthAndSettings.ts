@@ -47,6 +47,10 @@ export function useAuthAndSettings({
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [userLoginId, setUserLoginId] = useState<string | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(isSupabaseConfigured);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return /type=recovery/i.test(window.location.hash || window.location.search);
+  });
   const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePreferences>(
     getWorkspacePreferences
   );
@@ -110,8 +114,13 @@ export function useAuthAndSettings({
 
     const {
       data: { subscription },
-    } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+    } = supabaseClient.auth.onAuthStateChange((event, session) => {
       window.clearTimeout(sessionTimeoutId);
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      } else if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
+      }
       applyNextAuthUser(session?.user ?? null);
       setIsAuthChecking(false);
     });
@@ -307,12 +316,18 @@ export function useAuthAndSettings({
     }
   }, [onShowToast]);
 
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
+
   return {
     theme,
     authUser,
     authUserId,
     userLoginId,
     isAuthChecking,
+    isPasswordRecovery,
+    clearPasswordRecovery,
     workspacePrefs,
     emailSignature,
     knownEmails,

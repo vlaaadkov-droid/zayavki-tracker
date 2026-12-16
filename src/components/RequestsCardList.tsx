@@ -3,6 +3,7 @@ import { URGENCY_META } from '../constants/organization';
 import type { OrgRole, ProcurementRequest } from '../types/procurement';
 import { formatCurrency, formatInvoiceDelta } from '../utils/formatters';
 import { getNextActionForRequest } from '../utils/roleGuides';
+import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { SlaBadge, StatusBadge, StatusProgressBar } from './StatusBadge';
 
 interface RequestsCardListProps {
@@ -213,9 +214,9 @@ export function RequestsCardList({
                       <span>Взять себе</span>
                     </button>
                   )}
-                {request.emailUrl && (
+                {sanitizeExternalUrl(request.emailUrl) && (
                   <a
-                    href={request.emailUrl}
+                    href={sanitizeExternalUrl(request.emailUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Открыть Яндекс.Почту"

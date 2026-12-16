@@ -50,10 +50,13 @@ function walkDir(rootDir, currentDir = rootDir) {
   const entries = fs.readdirSync(currentDir, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
     const fullPath = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
       files.push(...walkDir(rootDir, fullPath));
     } else if (entry.isFile()) {
+      const lower = entry.name.toLowerCase();
+      if (lower.endsWith('.map') || lower.endsWith('.log')) continue;
       const relativeKey = path.relative(rootDir, fullPath).split(path.sep).join('/');
       files.push({ fullPath, relativeKey });
     }

@@ -17,6 +17,7 @@ import {
 import type { OrgRole } from '../types/procurement';
 import { getPublicMemberRoleLabel } from '../constants/organization';
 import { compressAvatarFile, getInitials } from '../utils/avatar';
+import { sanitizeAvatarUrl } from '../utils/urlSecurity';
 
 export interface ProfileModalProps {
   isOpen: boolean;
@@ -189,9 +190,9 @@ export function ProfileModal({
           {/* Блок аватарки */}
           <div className="ios-card flex flex-wrap items-center gap-4 rounded-2xl p-4">
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-white/40 bg-gradient-to-br from-[#0A84FF] to-[#0058B8] shadow-md">
-              {avatarUrl ? (
+              {sanitizeAvatarUrl(avatarUrl) ? (
                 <img
-                  src={avatarUrl}
+                  src={sanitizeAvatarUrl(avatarUrl)}
                   alt={fullName || 'Аватар'}
                   className="h-full w-full object-cover"
                 />

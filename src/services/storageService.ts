@@ -92,7 +92,7 @@ function normalizeInvoice(raw: Partial<RequestInvoice>): RequestInvoice {
     rawStatus === 'approved' || rawStatus === 'paid' ? rawStatus : 'unpaid';
   const amount =
     raw.amount !== undefined && raw.amount !== null && Number.isFinite(Number(raw.amount))
-      ? roundMoney(Number(raw.amount))
+      ? Math.max(0, roundMoney(Number(raw.amount)))
       : undefined;
 
   return {
@@ -143,8 +143,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function normalizeItem(raw: Partial<RequestItem>): RequestItem {
   const quantity = Number.isFinite(Number(raw.quantity)) ? Math.max(0, Number(raw.quantity)) : 1;
-  const price = Number.isFinite(Number(raw.price)) ? Number(raw.price) : 0;
-  const sum = Number.isFinite(Number(raw.sum)) ? Number(raw.sum) : quantity * price;
+  const price = Number.isFinite(Number(raw.price)) ? Math.max(0, roundMoney(Number(raw.price))) : 0;
+  const sum = roundMoney(quantity * price);
   const hasExplicitRecQty =
     raw.receivedQuantity !== undefined &&
     raw.receivedQuantity !== null &&
@@ -183,9 +183,11 @@ export function normalizeRequest(raw: Partial<ProcurementRequest>): ProcurementR
   const items = Array.isArray(raw.items) ? raw.items.map(normalizeItem) : [];
   const computed = computeItemsTotal(items);
   const totalAmount =
-    typeof raw.totalAmount === 'number' && Number.isFinite(raw.totalAmount) && raw.totalAmount > 0
-      ? raw.totalAmount
-      : computed;
+    items.length > 0
+      ? computed
+      : typeof raw.totalAmount === 'number' && Number.isFinite(raw.totalAmount) && raw.totalAmount > 0
+        ? roundMoney(raw.totalAmount)
+        : 0;
 
   const statusHistory: StatusHistoryEntry[] =
     Array.isArray(raw.statusHistory) && raw.statusHistory.length > 0
@@ -605,6 +607,34 @@ export class SupabaseAdapter implements StorageAdapter {
     return generateNextRequestId(ids, year);
   }
 
+  private async fetchServerTotals(
+    requestId: string,
+    ownerId: string
+  ): Promise<{ totalAmount: number; invoiceAmount?: number } | null> {
+    try {
+      const { data, error } = await this.client
+        .from('requests')
+        .select('total_amount, invoice_amount')
+        .eq('id', requestId)
+        .eq('user_id', ownerId)
+        .limit(1);
+      if (error || !Array.isArray(data) || data.length === 0) return null;
+      const row = data[0] as { total_amount?: unknown; invoice_amount?: unknown };
+      const totalAmount = Number(row.total_amount);
+      const hasInvoiceAmount = row.invoice_amount !== null && row.invoice_amount !== undefined;
+      const invoiceAmount = hasInvoiceAmount ? Number(row.invoice_amount) : undefined;
+      return {
+        totalAmount: Number.isFinite(totalAmount) ? Math.max(0, roundMoney(totalAmount)) : 0,
+        invoiceAmount:
+          invoiceAmount !== undefined && Number.isFinite(invoiceAmount)
+            ? Math.max(0, roundMoney(invoiceAmount))
+            : undefined,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   private buildMetaUpdatePayload(normalized: ProcurementRequest) {
     return {
       title: normalized.title,
@@ -710,7 +740,8 @@ export class SupabaseAdapter implements StorageAdapter {
     await this.syncItems(id, finalCreated.items, userId);
     await this.syncInvoicesRows(id, finalCreated.invoices ?? [], userId);
 
-    return finalCreated;
+    const serverTotals = await this.fetchServerTotals(id, userId);
+    return serverTotals ? { ...finalCreated, ...serverTotals } : finalCreated;
   }
 
   /** Обновляет только метаданные заявки без перезаписи request_items и request_invoices */
@@ -726,7 +757,8 @@ export class SupabaseAdapter implements StorageAdapter {
       .eq('user_id', targetOwnerId);
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
-    return normalized;
+    const serverTotals = await this.fetchServerTotals(normalized.id, targetOwnerId);
+    return serverTotals ? { ...normalized, ...serverTotals } : normalized;
   }
 
   /** Синхронизирует только счета заявки и агрегаты счёта в requests без перезаписи request_items */
@@ -747,7 +779,8 @@ export class SupabaseAdapter implements StorageAdapter {
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
     await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], targetOwnerId);
-    return normalized;
+    const serverTotals = await this.fetchServerTotals(normalized.id, targetOwnerId);
+    return serverTotals ? { ...normalized, ...serverTotals } : normalized;
   }
 
   async update(request: ProcurementRequest): Promise<ProcurementRequest> {
@@ -764,7 +797,8 @@ export class SupabaseAdapter implements StorageAdapter {
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
     await this.syncItems(normalized.id, normalized.items, targetOwnerId);
     await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], targetOwnerId);
-    return normalized;
+    const serverTotals = await this.fetchServerTotals(normalized.id, targetOwnerId);
+    return serverTotals ? { ...normalized, ...serverTotals } : normalized;
   }
 
   private async syncInvoicesRows(
