@@ -81,38 +81,44 @@
 }
 
 .ios-glass {
-  background-color: rgba(242, 248, 255, 0.90);
+  background-color: rgba(242, 248, 255, 0.72);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 4px 18px rgba(15, 45, 110, 0.08);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
+    0 8px 28px rgba(15, 45, 110, 0.10);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
 }
 
 .dark .ios-glass {
-  background-color: rgba(11, 18, 33, 0.88);
+  background-color: rgba(11, 18, 33, 0.70);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 8px 28px rgba(0, 0, 0, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 36px rgba(0, 0, 0, 0.50);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
 }
 
 .ios-card {
-  background-color: #ffffff;
-  background-image: linear-gradient(180deg, #ffffff 0%, #f3f8ff 100%);
-  border: 1px solid rgba(37, 99, 235, 0.20);
+  background-color: rgba(255, 255, 255, 0.70);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 247, 255, 0.62) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    0 8px 24px rgba(15, 45, 110, 0.09),
-    0 2px 5px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 #ffffff;
+    0 10px 28px rgba(15, 45, 110, 0.10),
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
 }
 
 .dark .ios-card {
-  background-color: #10192b;
-  background-image: linear-gradient(180deg, #152138 0%, #0f182a 100%);
-  border: 1px solid rgba(147, 197, 253, 0.18);
+  background-color: rgba(16, 25, 43, 0.64);
+  background-image: linear-gradient(180deg, rgba(24, 38, 66, 0.68) 0%, rgba(14, 23, 40, 0.56) 100%);
+  border: 1px solid rgba(147, 197, 253, 0.24);
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 16px 38px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
 }
 
 /* Пружинные анимации наведения и нажатия на интерактивных плашках без размытия текста */
@@ -154,21 +160,25 @@ button.ios-card:active,
 }
 
 .ios-sheet {
-  background-color: #f4f8ff;
-  background-image: linear-gradient(180deg, #fafcff 0%, #eaf2fe 100%);
-  border: 1px solid rgba(37, 99, 235, 0.22);
+  background-color: rgba(244, 248, 255, 0.78);
+  background-image: linear-gradient(180deg, rgba(250, 252, 255, 0.84) 0%, rgba(234, 242, 254, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow:
-    0 28px 68px rgba(15, 40, 100, 0.20),
-    inset 0 1px 0 #ffffff;
+    0 28px 68px rgba(15, 40, 100, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
 }
 
 .dark .ios-sheet {
-  background-color: #0e1628;
-  background-image: linear-gradient(180deg, #131e35 0%, #0c1322 100%);
-  border: 1px solid rgba(147, 197, 253, 0.20);
+  background-color: rgba(14, 22, 40, 0.76);
+  background-image: linear-gradient(180deg, rgba(20, 32, 58, 0.80) 0%, rgba(11, 18, 34, 0.74) 100%);
+  border: 1px solid rgba(147, 197, 253, 0.26);
   box-shadow:
-    0 30px 80px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 30px 80px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
 }
 
 /* Контрастная синяя кнопка с сапфировым градиентом и тактильным откликом */
