@@ -696,7 +696,12 @@ export function EmailTemplatesModal({
 
   const toSuggestions = searchEmailSuggestions({
     query: toDraftInput,
-    excludeEmails: toEmails,
+    excludeEmails: [
+      ...toEmails,
+      'vlaaadkov@gmail.com',
+      'redveks@yandex.ru',
+      'koveshnikovaelena95@yandex.ru',
+    ],
     orgMembers,
     orgSuppliers,
     personalContacts: contacts,
@@ -706,7 +711,12 @@ export function EmailTemplatesModal({
 
   const ccSuggestions = searchEmailSuggestions({
     query: ccDraftInput,
-    excludeEmails: ccEmails,
+    excludeEmails: [
+      ...ccEmails,
+      'vlaaadkov@gmail.com',
+      'redveks@yandex.ru',
+      'koveshnikovaelena95@yandex.ru',
+    ],
     orgMembers,
     orgSuppliers,
     personalContacts: contacts,
@@ -1714,7 +1724,7 @@ export function EmailTemplatesModal({
                     className={`rounded-full px-3 py-1 text-[11.5px] transition ${
                       recipient === 'anton'
                         ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1]'
+                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     Поставщикам
@@ -1725,7 +1735,7 @@ export function EmailTemplatesModal({
                     className={`rounded-full px-3 py-1 text-[11.5px] transition ${
                       recipient === 'director'
                         ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1]'
+                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     Согласование
@@ -1736,7 +1746,7 @@ export function EmailTemplatesModal({
                     className={`rounded-full px-3 py-1 text-[11.5px] transition ${
                       recipient === 'other'
                         ? 'bg-white font-semibold text-[#0F172A] shadow-xs dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1]'
+                        : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     Общие
@@ -2149,7 +2159,7 @@ export function EmailTemplatesModal({
               <button
                 type="button"
                 onClick={() => onExportExcel(request)}
-                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#248A3D] transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#30D158]"
+                className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#248A3D] transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#30D158] dark:hover:bg-white/[0.14]"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 <span>Скачать Excel</span>
@@ -2158,7 +2168,7 @@ export function EmailTemplatesModal({
             <button
               type="button"
               onClick={() => onCopyText(collectFinalBody(), 'Текст письма')}
-              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>Скопировать текст</span>
