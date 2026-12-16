@@ -16,7 +16,6 @@ import {
   UserPen,
   Wallet,
 } from 'lucide-react';
-import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import { formatShortPersonName, getInitials } from '../utils/avatar';
 import { sanitizeAvatarUrl } from '../utils/urlSecurity';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
@@ -73,7 +72,6 @@ export function Header({
   unsetBudgetsCount = 0,
   organizationName,
   orgRole,
-  orgPosition,
   userFullName = '',
   userEmail = null,
   userAvatarUrl = '',
@@ -110,7 +108,21 @@ export function Header({
   const tabRefs = useRef<Partial<Record<AppView, HTMLButtonElement | null>>>({});
   const [hoveredView, setHoveredView] = useState<AppView | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isProfileMenuOpen) return;
@@ -484,36 +496,45 @@ export function Header({
 
             {onOpenProfile && (
               <div ref={profileMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsProfileMenuOpen((v) => !v)}
-                  aria-expanded={isProfileMenuOpen}
-                  aria-label="Меню профиля"
-                  className="inline-flex h-9 md:h-10 items-center gap-2 rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] p-0.5 xl:pr-3 text-left shadow-xs transition hover:border-[#0062CC]/45 hover:bg-white dark:border-white/[0.14] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
+                <div
+                  className={`relative inline-flex overflow-hidden rounded-full p-[1.5px] transition ${
+                    isOnline
+                      ? 'shadow-[0_0_12px_rgba(48,209,88,0.22)]'
+                      : 'border border-[#2563EB]/[0.20] dark:border-white/[0.14]'
+                  }`}
                 >
-                  <span className="relative inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
-                    {sanitizeAvatarUrl(userAvatarUrl) ? (
-                      <img
-                        src={sanitizeAvatarUrl(userAvatarUrl)}
-                        alt={userFullName || 'Профиль'}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span>{getInitials(userFullName, userEmail)}</span>
-                    )}
-                  </span>
-                  <span className="hidden xl:block max-w-[140px] leading-tight">
-                    <span className="block truncate text-[12px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                      {formatShortPersonName(userFullName, userEmail)}
+                  {isOnline && (
+                    <span
+                      aria-hidden="true"
+                      className="profile-orbit-rotor profile-orbit-green"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileMenuOpen((v) => !v)}
+                    aria-expanded={isProfileMenuOpen}
+                    aria-label="Меню профиля"
+                    className="relative z-10 inline-flex h-9 md:h-10 items-center gap-2 rounded-full bg-[#F7FAFF] p-0.5 xl:pr-3 text-left transition hover:bg-white dark:bg-[#131C2E] dark:hover:bg-[#1C2840]"
+                  >
+                    <span className="relative inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
+                      {sanitizeAvatarUrl(userAvatarUrl) ? (
+                        <img
+                          src={sanitizeAvatarUrl(userAvatarUrl)}
+                          alt={userFullName || 'Профиль'}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span>{getInitials(userFullName, userEmail)}</span>
+                      )}
                     </span>
-                    <span className="block truncate text-[10.5px] text-[#475569] dark:text-[#94A3B8]">
-                      {orgRole
-                        ? getPublicMemberRoleShortLabel(orgRole, orgPosition)
-                        : orgPosition || 'Профиль'}
+                    <span className="hidden xl:block max-w-[140px] leading-tight">
+                      <span className="block truncate text-[12px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                        {formatShortPersonName(userFullName, userEmail)}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronDown className="hidden xl:block h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
-                </button>
+                    <ChevronDown className="hidden xl:block h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
+                  </button>
+                </div>
 
                 {isProfileMenuOpen && (
                   <div className="ios-sheet absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl p-1.5 shadow-xl">

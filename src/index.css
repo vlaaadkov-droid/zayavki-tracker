@@ -519,6 +519,29 @@ button.ios-card:active,
   );
 }
 
+.profile-orbit-rotor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1 / 1;
+  animation: brandOrbitSpin 3.6s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.profile-orbit-green {
+  background: conic-gradient(
+    from 0deg,
+    rgba(48, 209, 88, 0.08) 0deg,
+    rgba(48, 209, 88, 0.14) 210deg,
+    #30D158 265deg,
+    #A6F7BA 295deg,
+    #30D158 325deg,
+    rgba(48, 209, 88, 0.08) 355deg
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .welcome-backdrop-in,
   .welcome-backdrop-out,
@@ -528,6 +551,7 @@ button.ios-card:active,
   .welcome-glow-pulse,
   .welcome-stagger,
   .brand-orbit-rotor,
+  .profile-orbit-rotor,
   .ios-backdrop-anim,
   .ios-sheet-anim,
   .ios-popover-anim,
