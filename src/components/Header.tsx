@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
+  Check,
   ChevronDown,
   ClipboardList,
   FileSpreadsheet,
   HelpCircle,
   Home,
+  Layers,
   LogOut,
   Moon,
   Package,
@@ -26,6 +28,7 @@ import type { AppNotification, AppView, OrgRole, StorageMode } from '../types/pr
 interface HeaderProps {
   theme: Theme;
   onToggleTheme: () => void;
+  onSelectTheme?: (nextTheme: Theme) => void;
   activeView: AppView;
   onChangeView: (view: AppView) => void;
   catalogCount: number;
@@ -64,6 +67,7 @@ interface HeaderProps {
 export function Header({
   theme,
   onToggleTheme,
+  onSelectTheme,
   activeView,
   onChangeView,
   catalogCount,
@@ -108,10 +112,13 @@ export function Header({
   const tabRefs = useRef<Partial<Record<AppView, HTMLButtonElement | null>>>({});
   const [hoveredView, setHoveredView] = useState<AppView | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const themeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -146,6 +153,117 @@ export function Header({
       document.removeEventListener('keydown', handleEsc);
     };
   }, [isProfileMenuOpen]);
+
+  useEffect(() => {
+    if (!isThemeMenuOpen) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        themeMenuRef.current &&
+        !themeMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsThemeMenuOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsThemeMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isThemeMenuOpen]);
+
+  const applyThemeWithTransition = (nextTheme: Theme) => {
+    setIsThemeMenuOpen(false);
+    if (nextTheme === theme) return;
+
+    const triggerChange = () => {
+      if (onSelectTheme) {
+        onSelectTheme(nextTheme);
+      } else {
+        onToggleTheme();
+      }
+    };
+
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const triggerEl = themeButtonRef.current;
+    if (!doc.startViewTransition || reduced || !triggerEl) {
+      triggerChange();
+      return;
+    }
+
+    const rect = triggerEl.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+    const transition = doc.startViewTransition(() => {
+      triggerChange();
+    });
+    transition.ready.then(() => {
+      const points = 40;
+      const steps = [0, 0.16, 0.34, 0.54, 0.74, 0.9, 1];
+      const keyframes = steps.map((progress, stepIdx) => {
+        if (progress === 0) {
+          const zeroPts = Array.from({ length: points }, () => `${x}px ${y}px`);
+          return `polygon(${zeroPts.join(', ')})`;
+        }
+        if (progress === 1) {
+          const fullR = endRadius * 1.25;
+          const fullPts = Array.from({ length: points }, (_, i) => {
+            const angle = (i / points) * Math.PI * 2;
+            return `${(x + Math.cos(angle) * fullR).toFixed(1)}px ${(y + Math.sin(angle) * fullR).toFixed(1)}px`;
+          });
+          return `polygon(${fullPts.join(', ')})`;
+        }
+        const baseR = endRadius * progress;
+        const jaggedAmp = Math.sin(progress * Math.PI) * 0.28;
+        const pts = Array.from({ length: points }, (_, i) => {
+          const angle = (i / points) * Math.PI * 2;
+          const wave =
+            Math.sin(angle * 5 + stepIdx * 1.1) * 0.5 +
+            Math.cos(angle * 9 - stepIdx * 0.8) * 0.35 +
+            Math.sin(angle * 15 + stepIdx * 1.7) * 0.25;
+          const r = Math.max(0, baseR * (1 + wave * jaggedAmp));
+          return `${(x + Math.cos(angle) * r).toFixed(1)}px ${(y + Math.sin(angle) * r).toFixed(1)}px`;
+        });
+        return `polygon(${pts.join(', ')})`;
+      });
+
+      document.documentElement.animate(
+        {
+          clipPath: keyframes,
+          opacity: [0, 0.28, 0.58, 0.82, 0.95, 0.99, 1],
+        },
+        {
+          duration: 850,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
+          pseudoElement: '::view-transition-new(root)',
+        }
+      );
+      document.documentElement.animate(
+        {
+          opacity: [1, 0.82, 0.6, 0.36, 0.14, 0],
+        },
+        {
+          duration: 850,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
+          pseudoElement: '::view-transition-old(root)',
+        }
+      );
+    }).catch(() => {});
+  };
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
     left: 0,
     width: 0,
@@ -360,92 +478,57 @@ export function Header({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={(e) => {
-                const doc = document as Document & {
-                  startViewTransition?: (cb: () => void) => { ready: Promise<void> };
-                };
-                const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-                if (!doc.startViewTransition || reduced) {
-                  onToggleTheme();
-                  return;
-                }
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = rect.left + rect.width / 2;
-                const y = rect.top + rect.height / 2;
-                const endRadius = Math.hypot(
-                  Math.max(x, window.innerWidth - x),
-                  Math.max(y, window.innerHeight - y)
-                );
-                const transition = doc.startViewTransition(() => {
-                  onToggleTheme();
-                });
-                transition.ready.then(() => {
-                  const points = 40;
-                  const steps = [0, 0.16, 0.34, 0.54, 0.74, 0.9, 1];
-                  const keyframes = steps.map((progress, stepIdx) => {
-                    if (progress === 0) {
-                      const zeroPts = Array.from({ length: points }, () => `${x}px ${y}px`);
-                      return `polygon(${zeroPts.join(', ')})`;
-                    }
-                    if (progress === 1) {
-                      const fullR = endRadius * 1.25;
-                      const fullPts = Array.from({ length: points }, (_, i) => {
-                        const angle = (i / points) * Math.PI * 2;
-                        return `${(x + Math.cos(angle) * fullR).toFixed(1)}px ${(y + Math.sin(angle) * fullR).toFixed(1)}px`;
-                      });
-                      return `polygon(${fullPts.join(', ')})`;
-                    }
-                    const baseR = endRadius * progress;
-                    const jaggedAmp = Math.sin(progress * Math.PI) * 0.28;
-                    const pts = Array.from({ length: points }, (_, i) => {
-                      const angle = (i / points) * Math.PI * 2;
-                      const wave =
-                        Math.sin(angle * 5 + stepIdx * 1.1) * 0.5 +
-                        Math.cos(angle * 9 - stepIdx * 0.8) * 0.35 +
-                        Math.sin(angle * 15 + stepIdx * 1.7) * 0.25;
-                      const r = Math.max(0, baseR * (1 + wave * jaggedAmp));
-                      return `${(x + Math.cos(angle) * r).toFixed(1)}px ${(y + Math.sin(angle) * r).toFixed(1)}px`;
-                    });
-                    return `polygon(${pts.join(', ')})`;
-                  });
+            <div ref={themeMenuRef} className="relative">
+              <button
+                ref={themeButtonRef}
+                type="button"
+                onClick={() => setIsThemeMenuOpen((v) => !v)}
+                aria-expanded={isThemeMenuOpen}
+                aria-label="Выбор оформления"
+                title="Оформление"
+                className="inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:scale-95 active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+              >
+                {theme === 'light' ? (
+                  <Sun className="h-[18px] w-[18px] transition-transform duration-300 hover:rotate-45" />
+                ) : theme === 'glass' ? (
+                  <Layers className="h-[18px] w-[18px] transition-transform duration-300 hover:scale-105" />
+                ) : (
+                  <Moon className="h-[18px] w-[18px] transition-transform duration-300 hover:-rotate-12" />
+                )}
+              </button>
 
-                  document.documentElement.animate(
-                    {
-                      clipPath: keyframes,
-                      opacity: [0, 0.28, 0.58, 0.82, 0.95, 0.99, 1],
-                    },
-                    {
-                      duration: 850,
-                      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                      fill: 'forwards',
-                      pseudoElement: '::view-transition-new(root)',
-                    }
-                  );
-                  document.documentElement.animate(
-                    {
-                      opacity: [1, 0.82, 0.6, 0.36, 0.14, 0],
-                    },
-                    {
-                      duration: 850,
-                      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                      fill: 'forwards',
-                      pseudoElement: '::view-transition-old(root)',
-                    }
-                  );
-                }).catch(() => {});
-              }}
-              aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
-              title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-              className="inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:scale-95 active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-[18px] w-[18px] transition-transform duration-300 hover:rotate-45" />
-              ) : (
-                <Moon className="h-[18px] w-[18px] transition-transform duration-300 hover:-rotate-12" />
+              {isThemeMenuOpen && (
+                <div className="ios-sheet ios-popover-anim absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded-2xl p-1.5 shadow-xl">
+                  {(
+                    [
+                      { id: 'light', label: 'Светлая', icon: Sun },
+                      { id: 'dark', label: 'Тёмная', icon: Moon },
+                      { id: 'glass', label: 'Стекло', icon: Layers },
+                    ] as const
+                  ).map(({ id, label, icon: Icon }) => {
+                    const isSelected = theme === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => applyThemeWithTransition(id)}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition ${
+                          isSelected
+                            ? 'bg-[#0062CC]/12 text-[#0058B8] dark:bg-white/[0.12] dark:text-[#F5F5F7]'
+                            : 'text-[#0F172A] hover:bg-[#0F172A]/[0.06] dark:text-[#E2E8F0] dark:hover:bg-white/[0.14]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{label}</span>
+                        {isSelected && (
+                          <Check className="ml-auto h-3.5 w-3.5 text-[#0A84FF]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </button>
+            </div>
 
             <button
               type="button"

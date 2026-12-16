@@ -155,7 +155,7 @@ export function normalizeWorkspacePreferences(
 export function readSavedLocalTheme(fallback: Theme = 'dark'): Theme {
   try {
     const saved = getStorage()?.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
+    if (saved === 'light' || saved === 'dark' || saved === 'glass') {
       return saved;
     }
   } catch {

@@ -24,7 +24,7 @@ import {
 } from '../services/userSettingsService';
 import type { WorkspacePreferences } from '../types/procurement';
 import { getWorkspacePreferences } from '../utils/workspacePrefs';
-import { useTheme } from './useTheme';
+import { useTheme, type Theme } from './useTheme';
 
 interface UseAuthAndSettingsOptions {
   onShowToast: (
@@ -153,7 +153,11 @@ export function useAuthAndSettings({
           fetchRecentLoggedEmails().catch(() => []),
         ]);
         if (!cancelled) {
-          setTheme(synced.theme);
+          setTheme(
+            synced.theme === 'dark' && latestThemeRef.current === 'glass'
+              ? 'glass'
+              : synced.theme
+          );
           setWorkspacePrefs(extractWorkspacePreferences(synced));
           const metaSig = authUserMetaRef.current?.email_signature;
           if (typeof metaSig === 'string') {
@@ -203,7 +207,11 @@ export function useAuthAndSettings({
         .then((cloud) => {
           if (!cloud) return;
           applyCloudSettingsLocally(cloud);
-          setTheme(cloud.theme);
+          setTheme(
+            cloud.theme === 'dark' && latestThemeRef.current === 'glass'
+              ? 'glass'
+              : cloud.theme
+          );
           setWorkspacePrefs(extractWorkspacePreferences(cloud));
           setAiKeyVersion((v) => v + 1);
         })
@@ -213,13 +221,21 @@ export function useAuthAndSettings({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [authUserId, setTheme]);
 
+  const handleSelectTheme = useCallback(
+    (nextTheme: Theme) => {
+      setTheme(nextTheme);
+      if (authUserId) {
+        void saveUserSettings(authUserId, { theme: nextTheme }).catch(() => {});
+      }
+    },
+    [authUserId, setTheme]
+  );
+
   const handleToggleTheme = useCallback(() => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    if (authUserId) {
-      void saveUserSettings(authUserId, { theme: nextTheme }).catch(() => {});
-    }
-  }, [authUserId, setTheme, theme]);
+    const nextTheme: Theme =
+      theme === 'light' ? 'dark' : theme === 'dark' ? 'glass' : 'light';
+    handleSelectTheme(nextTheme);
+  }, [handleSelectTheme, theme]);
 
   const handleCloudSettingsChange = useCallback(
     (patch: Partial<UserCloudSettings>) => {
@@ -333,6 +349,7 @@ export function useAuthAndSettings({
     knownEmails,
     aiKeyVersion,
     bumpAiKeyVersion,
+    handleSelectTheme,
     handleToggleTheme,
     handleCloudSettingsChange,
     handleSaveEmailSignature,

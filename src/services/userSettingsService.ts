@@ -352,7 +352,7 @@ export async function saveUserSettings(
   const { error } = await client.from('user_settings').upsert(
     {
       user_id: userId,
-      theme: merged.theme,
+      theme: merged.theme === 'light' ? 'light' : 'dark',
       ai_provider: 'alice',
       gemini_api_key: '',
       alice_folder_id: merged.aliceFolderId,

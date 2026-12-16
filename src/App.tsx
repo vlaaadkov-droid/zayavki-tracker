@@ -234,6 +234,7 @@ export function App() {
     knownEmails,
     aiKeyVersion,
     bumpAiKeyVersion,
+    handleSelectTheme,
     handleToggleTheme,
     handleCloudSettingsChange,
     handleSaveEmailSignature,
@@ -1154,6 +1155,7 @@ export function App() {
         <Header
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          onSelectTheme={handleSelectTheme}
           activeView={activeView}
           onChangeView={setActiveView}
           catalogCount={catalogItems.length}
