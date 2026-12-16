@@ -370,7 +370,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                   type="text"
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  placeholder="Снабженец"
+                  placeholder="Поставщик"
                   className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                 />
               </div>

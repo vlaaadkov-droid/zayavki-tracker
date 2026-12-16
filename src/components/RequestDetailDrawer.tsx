@@ -320,12 +320,9 @@ export function RequestDetailDrawer({
   const contactsWithEmail = allContacts.filter((c) => Boolean(c.email?.trim()));
 
   const activeOrgSites = orgSites.filter((s) => !s.isArchived);
-  const buyerMembers = orgMembers
-    .filter((m) => m.isActive && (m.role === 'buyer' || m.role === 'admin'))
-    .sort((a, b) => {
-      if (a.role === b.role) return 0;
-      return a.role === 'buyer' ? -1 : 1;
-    });
+  const buyerMembers = orgMembers.filter(
+    (m) => m.isActive && m.role === 'buyer' && m.userId !== currentUserId
+  );
   const buyerPerms = getBuyerAssignmentPermissions({
     isInOrganization: Boolean(organization && request?.orgId),
     role: currentUserRole,
@@ -694,7 +691,7 @@ export function RequestDetailDrawer({
   const emailCtaLabel = 'Отправить';
   const emailCtaTooltip =
     request.status === 'draft'
-      ? 'Отправить заявку снабженцу по почте'
+      ? 'Отправить заявку поставщику по почте'
       : request.status === 'waiting_invoice' &&
           invoices.length > 0 &&
           (currentUserRole === 'buyer' || currentUserRole === 'admin')
@@ -1196,7 +1193,7 @@ export function RequestDetailDrawer({
               )}
             </div>
           </section>
-          {/* Срочность, объект (цех) и ответственный снабженец */}
+          {/* Срочность, объект (цех) и ответственный поставщик */}
           <section className="ios-card grid grid-cols-1 gap-3 rounded-2xl p-3.5 md:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
@@ -1289,7 +1286,7 @@ export function RequestDetailDrawer({
             {organization && request.orgId && (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
-                  Ответственный снабженец
+                  Ответственный поставщик
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
@@ -1297,9 +1294,9 @@ export function RequestDetailDrawer({
                       <CustomSelect<string>
                         variant="field"
                         value={request.assignedBuyerId || 'none'}
-                        ariaLabel="Назначить снабженца"
+                        ariaLabel="Назначить поставщика"
                         onChange={async (val) => {
-                          if (!onAssignBuyer) return;
+                          if (!onAssignBuyer || val === 'empty_hint') return;
                           const owner = request.ownerId || currentUserId;
                           if (!owner) return;
                           setIsAssigningBuyer(true);
@@ -1313,19 +1310,28 @@ export function RequestDetailDrawer({
                             setIsAssigningBuyer(false);
                           }
                         }}
-                        options={[
-                          { value: 'none', label: 'Не назначен (очередь)' },
-                          ...buyerMembers.map((m) => {
-                            const baseName =
-                              m.fullName ||
-                              (m.loginId ? `@${m.loginId}` : m.email) ||
-                              'Снабженец';
-                            return {
-                              value: m.userId,
-                              label: m.role === 'admin' ? `${baseName} (Админ)` : baseName,
-                            };
-                          }),
-                        ]}
+                        options={
+                          buyerMembers.length === 0
+                            ? [
+                                {
+                                  value: request.assignedBuyerId ? 'none' : 'empty_hint',
+                                  label: 'В компании пока не добавлены поставщики',
+                                },
+                              ]
+                            : [
+                                { value: 'none', label: 'Не назначен (очередь)' },
+                                ...buyerMembers.map((m) => {
+                                  const baseName =
+                                    m.fullName ||
+                                    (m.loginId ? `@${m.loginId}` : m.email) ||
+                                    'Поставщик';
+                                  return {
+                                    value: m.userId,
+                                    label: baseName,
+                                  };
+                                }),
+                              ]
+                        }
                       />
                     ) : (
                       <div className="rounded-xl border border-slate-900/[0.14] bg-slate-100 px-3 py-2 text-xs font-medium text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#F5F5F7]">
@@ -1605,7 +1611,7 @@ export function RequestDetailDrawer({
                           if (emailDraft.toEmails.length === 0) {
                             setApprovalEmailFallback({
                               requestId: request.id,
-                              reason: 'не найдены email снабженца или автора заявки в компании',
+                              reason: 'не найдены email поставщика или автора заявки в компании',
                               subject: emailDraft.subject,
                               body: emailDraft.body,
                             });
@@ -2294,7 +2300,7 @@ export function RequestDetailDrawer({
               <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs font-medium text-[#475569] dark:border-white/[0.14] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
                 {canEditInvoices
                   ? 'Счета ещё не прикреплены. Перетащите PDF / скан счёта сюда или добавьте вручную.'
-                  : 'Счета ещё не прикреплены снабженцем.'}
+                  : 'Счета ещё не прикреплены поставщиком.'}
               </div>
             ) : (
               <div className="space-y-3">

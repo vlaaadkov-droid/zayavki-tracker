@@ -167,7 +167,7 @@ export function RoleActionBanner({
 
       {role === 'buyer' && (
         <section
-          aria-label="Очередь снабженца"
+          aria-label="Очередь поставщика"
           className="ios-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3"
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -176,7 +176,7 @@ export function RoleActionBanner({
             </div>
             <div className="min-w-0 text-xs">
               <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Ваши задачи снабженца сейчас
+                Ваши задачи поставщика сейчас
               </div>
               <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 Возьмите свободную заявку, прикрепите PDF-счёт и отправьте на согласование.
@@ -193,7 +193,7 @@ export function RoleActionBanner({
               }}
               className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/18 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/28"
             >
-              <span>Свободные без снабженца</span>
+              <span>Свободные без поставщика</span>
               <span className="rounded-full bg-[#0062CC] px-1.5 py-0.2 text-xs text-white tabular-nums dark:bg-[#0A84FF]">
                 {unassignedCount}
               </span>
@@ -232,7 +232,7 @@ export function RoleActionBanner({
                 Работа с заявками площадки
               </div>
               <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-                Загружайте заявки из Excel, отправляйте снабженцу и отмечайте приход после доставки.
+                Загружайте заявки из Excel, отправляйте поставщику и отмечайте приход после доставки.
               </p>
             </div>
           </div>
@@ -278,7 +278,7 @@ export function RoleActionBanner({
                 }}
                 className="rounded-full bg-[#FF9500]/14 px-2.5 py-0.5 text-xs font-semibold text-[#B25000] transition hover:bg-[#FF9500]/22 dark:bg-[#FF9F0A]/18 dark:text-[#FFD60A]"
               >
-                Без снабженца: {unassignedCount}
+                Без поставщика: {unassignedCount}
               </button>
             )}
             {pendingApprovalsCount > 0 && (

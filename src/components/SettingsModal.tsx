@@ -75,7 +75,7 @@ import {
 } from '../utils/workspacePrefs';
 
 const ROLE_PRESET_OPTIONS: { value: ContactRolePreset; label: string }[] = [
-  { value: 'supply', label: 'Снабжение / доставка' },
+  { value: 'supply', label: 'Поставщикам / доставка' },
   { value: 'director', label: 'Согласование' },
   { value: 'other', label: 'Общий участник' },
 ];
@@ -1057,14 +1057,21 @@ function readSettingsResumeState(): SettingsResumeState | null {
                         className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                       />
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2 text-xs text-[#334155] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-[#CBD5E1]">
                       <input
                         type="checkbox"
                         checked={mailBccSelfInput}
                         onChange={(e) => setMailBccSelfInput(e.target.checked)}
-                        className="h-4 w-4 rounded accent-[#007AFF]"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#007AFF]"
                       />
-                      <span>Скрытая копия (BCC) себе</span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                          Дублировать письмо мне на почту
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-snug text-[#475569] dark:text-[#CBD5E1]">
+                          Отправит копию на ваш email, чтобы письмо сохранилось у вас в почте
+                        </span>
+                      </span>
                     </label>
                   </div>
 
@@ -1453,7 +1460,7 @@ function readSettingsResumeState(): SettingsResumeState | null {
                         type="text"
                         value={profilePositionDraft}
                         onChange={(e) => setProfilePositionDraft(e.target.value)}
-                        placeholder="Напр. Снабженец / Инженер КИПиА"
+                        placeholder="Напр. Поставщик / Инженер КИПиА"
                         className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                       />
                     </div>

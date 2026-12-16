@@ -33,9 +33,23 @@
 
 6. **Стартовая вкладка «Главная» (Ролевой командный центр — Вариант 5):**
    - Аналитический модуль [homeDashboardStats.ts](file:///f:/VibeCOD/Заявки_Статус/src/utils/homeDashboardStats.ts) и 4 теста в [homeDashboardStats.test.ts](file:///f:/VibeCOD/Заявки_Статус/src/__tests__/homeDashboardStats.test.ts) (Факт/Резерв/Перерасход по площадкам, приоритет `invoiceAmount`, периоды `current_month`/`quarter`/`all_time`, ролевые очереди, План vs Факт и цехи).
+
+7. **Работа над ошибками (Portal/z-index, роль «Поставщик», запоминание роли, BCC-подпись, фильтр поставщиков, редизайн окна писем):**
+   - [EmailTemplatesModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/EmailTemplatesModal.tsx): рендер через `createPortal(..., document.body)` с `z-[70]` (поверх `RequestDetailDrawer` с `z-[60]`), одноколоночный редизайн (`max-w-[600px]`, `CustomSelect` для получателей и шаблонов, сворачиваемая строка `+ Добавить копию или шаблон`, блок «Дублировать письмо мне на почту» с индикатором отправителя, закреплённая нижняя панель действий).
+   - Глобальное переименование отображаемых строк «Снабженец» → «Поставщик» без изменения системного кода `'buyer'` в БД/RLS.
+   - [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx) и [Header.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/Header.tsx): сохранение `adminSessionMode` в `localStorage` (`userId` + `orgId`) без повторного запроса после обновления, компактный переключатель роли в шапке на ПК и мобильном.
+   - [RequestDetailDrawer.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/RequestDetailDrawer.tsx) и [ExcelImportConfirmModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/ExcelImportConfirmModal.tsx): строгий фильтр `m.role === 'buyer' && m.userId !== currentUserId` с подсказкой «В компании пока не добавлены поставщики».
+   - [SettingsModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/SettingsModal.tsx): человекочитаемая подпись «Дублировать письмо мне на почту».
+   - Проверки: `typecheck` (`0`), `vitest` (`26/149`), `vite build`, браузерная проверка экрана входа на `1440×900` и `430×932` (светлая и тёмная темы, `0` ошибок, без горизонтального скролла; внутренние экраны требуют авторизации).
    - Страница [HomeDashboardView.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/HomeDashboardView.tsx): приветствие и переключатель фокуса ролей (для `admin`), 4 KPI-карточки, SVG-кольца лимитов площадок, Drag-and-Drop импорт Excel / очередь согласования, «Требует решения прямо сейчас», обсуждения, SVG-графики («План vs Факт» / цехи и «Пульс этапов снабжения»), пустое состояние запуска.
    - Интеграция стартовой вкладки `'home'` в [procurement.ts](file:///f:/VibeCOD/Заявки_Статус/src/types/procurement.ts), [Header.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/Header.tsx) и [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx).
    - Проверки: `typecheck` (`0`), `vitest` (`26/148`), `vite build`, браузерная проверка на `1440×900` и `430×932` в светлой и тёмной темах (`0` ошибок).
+
+7. **Презентация для руководителя и снабженца (PDF 16:9):**
+   - Подготовлена 12-слайдовая презентация [Трекер_заявок_презентация.pdf](file:///f:/VibeCOD/Заявки_Статус/Трекер_заявок_презентация.pdf) в тёмной сапфировой теме iOS Liquid Glass (`#070b14`, `#10192b`, `#0A84FF`).
+   - В папке `presentation/` созданы демонстрационный набор данных ([demoData.ts](file:///f:/VibeCOD/Заявки_Статус/presentation/demoData.ts)), стенд для съёмки живых экранов ([preview.html](file:///f:/VibeCOD/Заявки_Статус/presentation/preview.html), [preview.tsx](file:///f:/VibeCOD/Заявки_Статус/presentation/preview.tsx)), 5 скриншотов в тёмной теме (`presentation/screenshots/*.png`) и исходник слайдов ([deck.html](file:///f:/VibeCOD/Заявки_Статус/presentation/deck.html)) со встроенным QR-кодом.
+   - Освещены: боль/решение, взаимодействие ролей (инженер, снабженец, руководитель), командный центр «Главная» с графиком «План vs Факт» и SVG-кольцами бюджетов, Каталог и прямой импорт старых Excel, встроенная почта с авто-вложением счетов и копией в «Отправленные», контроль перерасхода по площадкам, мобильное PWA с Push и план пилота за 15 минут.
+   - Проверки: `typecheck` (`0`), `vitest` (`26/149`), `vite build` (`dist/sw.js`) — OK.
 
 ## Следующий шаг
 - Готово к следующим доработкам по запросу пользователя (начинать новый чат можно с чтения `GEMINI.md`, `DESIGN.md` и `PROGRESS.md`).

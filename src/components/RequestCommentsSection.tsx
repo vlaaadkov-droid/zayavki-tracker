@@ -179,7 +179,7 @@ export function RequestCommentsSection({
             </div>
           ) : comments.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-slate-900/[0.12] px-3 py-3 text-center text-[13px] text-[#475569] dark:border-white/[0.12] dark:text-[#CBD5E1]">
-              Комментариев пока нет. Напишите сообщение снабженцу или руководителю ниже — оно
+              Комментариев пока нет. Напишите сообщение поставщику или руководителю ниже — оно
               сохранится в истории и отправит уведомление коллегам.
             </p>
           ) : (

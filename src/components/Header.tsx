@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Sun,
   Wallet,
+  Wrench,
 } from 'lucide-react';
+import type { AdminSessionMode } from './AdminModePickerModal';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -30,6 +32,10 @@ interface HeaderProps {
   organizationName?: string | null;
   orgRole?: OrgRole | null;
   orgPosition?: string | null;
+  isRealAdmin?: boolean;
+  adminSessionMode?: AdminSessionMode | null;
+  adminPositionLabel?: string;
+  onChangeAdminSessionMode?: (mode: AdminSessionMode) => void;
   storageMode: StorageMode;
   localBackupPendingCount: number;
   notifications: AppNotification[];
@@ -62,6 +68,10 @@ export function Header({
   unsetBudgetsCount = 0,
   organizationName,
   orgRole,
+  isRealAdmin = false,
+  adminSessionMode = null,
+  adminPositionLabel = 'Инженер',
+  onChangeAdminSessionMode,
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -250,6 +260,45 @@ export function Header({
     </div>
   );
 
+  const showRoleSwitcher = Boolean(isRealAdmin && organizationName && onChangeAdminSessionMode);
+  const effectiveSessionMode: AdminSessionMode =
+    adminSessionMode === 'initiator' ? 'initiator' : 'admin';
+
+  const roleSwitcher = showRoleSwitcher ? (
+    <div
+      role="group"
+      aria-label="Переключатель активной роли"
+      className="inline-flex shrink-0 items-center rounded-full border border-[#2563EB]/[0.18] bg-[#E3EEFD] p-0.5 dark:border-white/[0.12] dark:bg-white/[0.08]"
+    >
+      <button
+        type="button"
+        onClick={() => onChangeAdminSessionMode?.('admin')}
+        title="Режим администратора"
+        className={`inline-flex h-7 md:h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition ${
+          effectiveSessionMode === 'admin'
+            ? 'bg-[#0062CC] text-white shadow-xs dark:bg-[#0A84FF]'
+            : 'text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+        }`}
+      >
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+        <span>Админ</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onChangeAdminSessionMode?.('initiator')}
+        title={`Режим: ${adminPositionLabel}`}
+        className={`inline-flex h-7 md:h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition ${
+          effectiveSessionMode === 'initiator'
+            ? 'bg-emerald-600 text-white shadow-xs dark:bg-emerald-500'
+            : 'text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+        }`}
+      >
+        <Wrench className="h-3.5 w-3.5 shrink-0" />
+        <span className="max-w-[110px] truncate">{adminPositionLabel}</span>
+      </button>
+    </div>
+  ) : null;
+
   return (
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-[#2563EB]/[0.16] dark:border-white/[0.1]">
       <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
@@ -271,6 +320,7 @@ export function Header({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {roleSwitcher && <div className="hidden lg:flex items-center">{roleSwitcher}</div>}
             {storageMode === 'supabase' && (
               <NotificationsPopover
                 notifications={notifications}
@@ -437,8 +487,23 @@ export function Header({
           </div>
         </div>
 
-        {/* На телефонах переключатель Заявки / Каталог аккуратно вынесен на вторую строку */}
-        <div className="md:hidden">{viewSwitcher}</div>
+        {/* На телефонах и планшетах переключатель вкладок и роли аккуратно вынесены на вторую строку */}
+        <div className="md:hidden space-y-1.5">
+          {viewSwitcher}
+          {roleSwitcher && (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-[11px] font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Активная роль:
+              </span>
+              {roleSwitcher}
+            </div>
+          )}
+        </div>
+        {roleSwitcher && (
+          <div className="hidden md:flex lg:hidden items-center justify-end pt-1">
+            {roleSwitcher}
+          </div>
+        )}
       </div>
     </header>
   );

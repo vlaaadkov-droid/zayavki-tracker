@@ -513,7 +513,7 @@ export function CompanyView({
               type="text"
               value={joinPosition}
               onChange={(e) => setJoinPosition(e.target.value)}
-              placeholder="Снабженец / Инженер"
+              placeholder="Поставщик / Инженер"
               className={INPUT_CLASS}
             />
           </div>
@@ -789,7 +789,7 @@ export function CompanyView({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Общий email снабжения (опционально)
+                Общий email поставщиков (опционально)
               </label>
               <input
                 type="email"
@@ -920,7 +920,7 @@ export function CompanyView({
                 type="text"
                 value={inviteLabel}
                 onChange={(e) => setInviteLabel(e.target.value)}
-                placeholder="Напр.: Антон (снабжение)"
+                placeholder="Напр.: Антон (поставщик)"
                 className={INPUT_CLASS}
               />
             </div>
@@ -1333,7 +1333,7 @@ export function CompanyView({
                             type="text"
                             value={editPositionDraft}
                             onChange={(e) => setEditPositionDraft(e.target.value)}
-                            placeholder="Напр. Снабженец"
+                            placeholder="Напр. Поставщик"
                             className={INPUT_CLASS}
                           />
                         </div>
@@ -1722,7 +1722,7 @@ export function CompanyView({
               </h3>
             </div>
             <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-              ★ Основной поставщик — резерв для новых заявок без снабженца; остальные — для запроса КП
+              ★ Основной поставщик — резерв для новых заявок без ответственного поставщика; остальные — для запроса КП
             </span>
           </div>
 

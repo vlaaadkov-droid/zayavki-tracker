@@ -83,7 +83,7 @@ const ROLE_PREVIEW_OPTIONS: ReadonlyArray<{
 }> = [
   { id: 'admin', label: 'Администратор' },
   { id: 'director', label: 'Руководитель' },
-  { id: 'buyer', label: 'Снабженец' },
+  { id: 'buyer', label: 'Поставщик' },
   { id: 'initiator', label: 'Инженер' },
 ];
 
@@ -295,7 +295,7 @@ export function HomeDashboardView({
         },
         {
           id: 'init-inv',
-          title: 'Ждут счёт (у снабжения)',
+          title: 'Ждут счёт (у поставщика)',
           value: `${stats.waitingInvoiceCount}`,
           subtitle: 'Переданы в отдел закупок',
           tone: 'amber' as const,
@@ -1223,7 +1223,7 @@ export function HomeDashboardView({
             </div>
           )}
 
-          {/* 3. МАКЕТ СНАБЖЕНЦА (СТРОГО БЕЗ БЮДЖЕТОВ И ЛИМИТОВ ПЛОЩАДОК) */}
+          {/* 3. МАКЕТ ПОСТАВЩИКА (СТРОГО БЕЗ БЮДЖЕТОВ И ЛИМИТОВ ПЛОЩАДОК) */}
           {effectiveFocus === 'buyer' && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* Очередь запросов счетов */}
@@ -1333,10 +1333,10 @@ export function HomeDashboardView({
                 )}
               </div>
 
-              {/* Воронка этапов снабжения */}
+              {/* Воронка этапов закупки */}
               <div className="ios-card rounded-3xl p-4 sm:p-5 lg:col-span-6">
                 <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                  Воронка этапов снабжения (Заявки в обработке)
+                  Воронка этапов закупки (Заявки в обработке)
                 </h3>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {stats.stagePulse.map((stage) => {

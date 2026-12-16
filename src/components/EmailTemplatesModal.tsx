@@ -18,7 +18,8 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getPublicMemberRoleShortLabel } from '../constants/organization';
 import { CustomSelect } from './CustomSelect';
 import {
@@ -39,6 +40,7 @@ import {
   hasYandexMailAutoConfig,
   logRequestEmail,
   saveEmailDraft,
+  saveYandexMailConfig,
   searchEmailSuggestions,
   sendYandexSmtpEmail,
   type EmailAttachmentPayload,
@@ -113,7 +115,7 @@ interface EmailTemplatesModalProps {
 }
 
 const CONTACT_ROLE_OPTIONS: { value: ContactRolePreset; label: string }[] = [
-  { value: 'supply', label: 'Снабжение / доставка' },
+  { value: 'supply', label: 'Поставщикам / доставка' },
   { value: 'director', label: 'Согласование' },
   { value: 'other', label: 'Общий участник' },
 ];
@@ -219,6 +221,9 @@ export function EmailTemplatesModal({
   const [aiError, setAiError] = useState<string | null>(null);
   const [showAiSection, setShowAiSection] = useState(false);
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
+  const [isExtrasOpen, setIsExtrasOpen] = useState(false);
+  const [isManualToOpen, setIsManualToOpen] = useState(false);
+  const [bccSelf, setBccSelf] = useState(() => Boolean(getYandexMailConfig().bccSelf));
 
   const isBodyManuallyEditedRef = useRef(false);
   const hydratedDraftKeyRef = useRef<string | null>(null);
@@ -506,6 +511,68 @@ export function EmailTemplatesModal({
     }
   }, [aiKeyVersion]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setBccSelf(Boolean(getYandexMailConfig().bccSelf));
+    setIsExtrasOpen(false);
+    setIsManualToOpen(false);
+  }, [isOpen, request?.id]);
+
+  const toSelectOptions = useMemo(() => {
+    const opts: Array<{ value: string; label: string }> = [];
+    const seen = new Set<string>();
+
+    const buyerMembers = orgMembers.filter(
+      (m) => m.isActive && m.role === 'buyer' && m.userId !== currentUserId && Boolean(m.email)
+    );
+    for (const m of buyerMembers) {
+      const mail = normalizeEmailToken(m.email ?? '');
+      if (!mail || seen.has(mail)) continue;
+      seen.add(mail);
+      const name = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
+      opts.push({ value: mail, label: `${name} · Поставщик` });
+    }
+
+    const sortedSuppliers = [...orgSuppliers]
+      .filter((s) => Boolean(normalizeEmailToken(s.email)))
+      .sort((a, b) => {
+        if (a.id === primarySupplierId) return -1;
+        if (b.id === primarySupplierId) return 1;
+        return a.name.localeCompare(b.name, 'ru');
+      });
+    for (const s of sortedSuppliers) {
+      const mail = normalizeEmailToken(s.email);
+      if (!mail || seen.has(mail)) continue;
+      seen.add(mail);
+      opts.push({
+        value: mail,
+        label: s.id === primarySupplierId ? `★ ${s.name} (${mail})` : `${s.name} (${mail})`,
+      });
+    }
+
+    const otherMembers = orgMembers.filter(
+      (m) => m.isActive && m.role !== 'buyer' && m.userId !== currentUserId && Boolean(m.email)
+    );
+    for (const m of otherMembers) {
+      const mail = normalizeEmailToken(m.email ?? '');
+      if (!mail || seen.has(mail)) continue;
+      seen.add(mail);
+      const name = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
+      const roleShort = getPublicMemberRoleShortLabel(m.role, m.position);
+      opts.push({ value: mail, label: roleShort ? `${name} · ${roleShort}` : name });
+    }
+
+    for (const mail of toEmails) {
+      if (mail && !seen.has(mail)) {
+        seen.add(mail);
+        opts.push({ value: mail, label: mail });
+      }
+    }
+
+    opts.push({ value: '__manual__', label: 'Ввести email вручную…' });
+    return opts;
+  }, [currentUserId, orgMembers, orgSuppliers, primarySupplierId, toEmails]);
+
   if (!isOpen || !request) return null;
 
   const isBankAccountNum = (val?: string) => Boolean(val && /^\d{16,24}$/.test(val.trim()));
@@ -675,43 +742,6 @@ export function EmailTemplatesModal({
     return 'База';
   };
 
-  const toggleEmailInTarget = (target: 'to' | 'cc', rawEmail: string) => {
-    const clean = normalizeEmailToken(rawEmail);
-    if (!clean) return;
-    if (target === 'to') {
-      updateToEmails((prev) =>
-        prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
-      );
-    } else {
-      updateCcEmails((prev) =>
-        prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
-      );
-    }
-  };
-
-  const handleSelectSupplierChip = (supplier: OrganizationSupplier) => {
-    const mail = normalizeEmailToken(supplier.email);
-    if (!mail) return;
-    const isAdding = !toEmails.includes(mail);
-    const nextTo = isAdding
-      ? [...toEmails, mail]
-      : toEmails.filter((e) => e !== mail);
-    updateToEmails(() => nextTo);
-
-    if (
-      isAdding &&
-      supplier.id !== primarySupplierId &&
-      !isBodyManuallyEditedRef.current
-    ) {
-      const kpTpl = EMAIL_TEMPLATES.find((t) => t.id === 'supplier_kp_request');
-      if (kpTpl) {
-        setRecipient(kpTpl.recipient);
-        setSelectedId(kpTpl.id);
-        rebuildDraft(kpTpl, primaryContact, additionalContacts, prefs, nextTo, kpTpl.recipient);
-      }
-    }
-  };
-
   const resolveRecipientChipLabel = (email: string): string => {
     const member = orgMembers.find(
       (m) => m.isActive && normalizeEmailToken(m.email ?? '') === email
@@ -809,7 +839,10 @@ export function EmailTemplatesModal({
         text: composedBody,
         senderName: senderMember?.fullName || '',
         attachments,
-        config: yandexMailConfig,
+        config: {
+          ...yandexMailConfig,
+          bccSelf,
+        },
       });
 
       const ownerId = request.ownerId || currentUserId;
@@ -908,75 +941,6 @@ export function EmailTemplatesModal({
     setBody(buildDraftFor(tpl, nextPrimary, nextAdditional, nextPrefs, nextToEmails, nextRec));
     setPreviousBody(null);
     setAiError(null);
-  };
-
-  const handleSelectRecipient = (nextRec: EmailRecipient) => {
-    isDraftDirtyRef.current = true;
-    setRecipient(nextRec);
-    const first = EMAIL_TEMPLATES.find((t) => t.recipient === nextRec);
-    let nextPrimary = primaryContact;
-    let nextTo = toEmails;
-
-    if (request.orgId) {
-      if (nextRec === 'director') {
-        if (selectedInvoiceIds.length === 0 && requestInvoices.length > 0) {
-          setSelectedInvoiceIds(requestInvoices.map((inv) => inv.id));
-        }
-        const onlyBuyersInTo =
-          toEmails.length > 0 &&
-          toEmails.every((mail) => {
-            const member = orgMembers.find(
-              (m) => m.isActive && normalizeEmailToken(m.email ?? '') === mail
-            );
-            return member?.role === 'buyer';
-          });
-        if (toEmails.length === 0 || onlyBuyersInTo) {
-          const def = resolveOrgDefaultsForScenario(request, 'director');
-          if (def.to.length > 0) {
-            nextTo = def.to;
-            setToEmails(def.to);
-            setCcEmails((prev) => prev.filter((mail) => !def.to.includes(mail)));
-          }
-        }
-      } else if (nextRec === 'anton') {
-        const onlyDirectorInTo =
-          toEmails.length > 0 &&
-          toEmails.every((mail) => {
-            const member = orgMembers.find(
-              (m) => m.isActive && normalizeEmailToken(m.email ?? '') === mail
-            );
-            return member?.role === 'director';
-          });
-        if (toEmails.length === 0 || onlyDirectorInTo) {
-          const def = resolveOrgDefaultsForScenario(request, 'anton');
-          if (def.to.length > 0) {
-            nextTo = def.to;
-            setToEmails(def.to);
-            if (def.cc.length > 0) {
-              setCcEmails((prev) => Array.from(new Set([...prev, ...def.cc])));
-            }
-          }
-        }
-      }
-    } else {
-      const matchedContact =
-        nextRec === 'director'
-          ? findContactById(contacts, prefs.directorContactId) ??
-            contacts.find((c) => c.rolePreset === 'director')
-          : nextRec === 'anton'
-            ? findContactById(contacts, prefs.supplyContactId) ??
-              contacts.find((c) => c.rolePreset === 'supply')
-            : undefined;
-      if (matchedContact) {
-        nextPrimary = matchedContact;
-        setPrimaryContactId(matchedContact.id);
-      }
-    }
-
-    if (first) {
-      setSelectedId(first.id);
-      rebuildDraft(first, nextPrimary, additionalContacts, prefs, nextTo, nextRec);
-    }
   };
 
   const handleSelectTemplate = (tplId: string) => {
@@ -1167,15 +1131,50 @@ export function EmailTemplatesModal({
     onNotify?.('Черновик письма сброшен к шаблону', 'info');
   };
 
-  return (
+  const toggleBccSelf = (nextChecked: boolean) => {
+    setBccSelf(nextChecked);
+    saveYandexMailConfig({ bccSelf: nextChecked });
+  };
+
+  const selectedToValue =
+    isManualToOpen || toEmails.length === 0
+      ? toEmails.length === 1 && !isManualToOpen
+        ? toEmails[0]
+        : '__manual__'
+      : toEmails[0];
+
+  const handleSelectToPreset = (val: string) => {
+    if (val === '__manual__') {
+      setIsManualToOpen(true);
+      return;
+    }
+    setIsManualToOpen(false);
+    updateToEmails(() => [val]);
+    const supplier = orgSuppliers.find((s) => normalizeEmailToken(s.email) === val);
+    if (supplier && supplier.id !== primarySupplierId && !isBodyManuallyEditedRef.current) {
+      const kpTpl = EMAIL_TEMPLATES.find((t) => t.id === 'supplier_kp_request');
+      if (kpTpl) {
+        setRecipient(kpTpl.recipient);
+        setSelectedId(kpTpl.id);
+        rebuildDraft(kpTpl, primaryContact, additionalContacts, prefs, [val], kpTpl.recipient);
+      }
+    }
+  };
+
+  const templateSelectOptions = EMAIL_TEMPLATES.map((tpl) => ({
+    value: tpl.id,
+    label: tpl.title,
+  }));
+
+  const modalNode = (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) handleCloseWithDraftSave();
       }}
-      className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
+      className="ios-modal-top fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
     >
-      <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.12] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
+      <div className="ios-sheet flex max-h-[100dvh] sm:max-h-[90dvh] w-full sm:max-w-[600px] flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.12] px-5 py-4 sm:px-6 dark:border-white/[0.09]">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Mail className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
             <h2 className="truncate text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
@@ -1183,7 +1182,7 @@ export function EmailTemplatesModal({
             </h2>
             {hasSavedDraft && (
               <div className="inline-flex items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2 py-0.5 text-xs font-medium text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]">
-                <span>Черновик сохранён</span>
+                <span>Черновик</span>
                 <button
                   type="button"
                   onClick={handleResetSavedDraft}
@@ -1199,29 +1198,29 @@ export function EmailTemplatesModal({
           <button
             type="button"
             onClick={handleCloseWithDraftSave}
-            aria-label="Закрыть шаблоны писем"
+            aria-label="Закрыть окно отправки письма"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.16] bg-white text-[#0F172A] shadow-xs hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-          {/* Поля Кому / Копия, коллеги из компании и поставщики (Агромакс, Топикс, Триол и др.) */}
-          <div className="ios-card rounded-2xl p-3.5 space-y-3">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+          {/* 1. Кому (Поставщик) */}
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Адресаты и поставщики
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                Кому (Поставщик)
+              </label>
+              <div className="flex items-center gap-1.5">
                 {onAddSupplier && (
                   <button
                     type="button"
                     onClick={() => setIsAddSupplierOpen((v) => !v)}
-                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
                   >
                     <Store className="h-3 w-3" />
-                    <span>{isAddSupplierOpen ? 'Скрыть форму' : '+ Поставщик'}</span>
+                    <span>{isAddSupplierOpen ? 'Скрыть' : '+ Поставщик'}</span>
                   </button>
                 )}
                 {!request.orgId && (
@@ -1231,7 +1230,7 @@ export function EmailTemplatesModal({
                       setIsAddContactOpen((v) => !v);
                       setContactFormError(null);
                     }}
-                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 py-0.5 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                   >
                     <UserPlus className="h-3 w-3" />
                     <span>{isAddContactOpen ? 'Скрыть' : '+ Контакт'}</span>
@@ -1240,73 +1239,29 @@ export function EmailTemplatesModal({
               </div>
             </div>
 
-            {isAddSupplierOpen && onAddSupplier && (
-              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-3 space-y-2 dark:border-white/[0.1] dark:bg-white/[0.04]">
-                <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                  Новый поставщик (сохранится в справочнике компании)
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    value={newSupName}
-                    onChange={(e) => setNewSupName(e.target.value)}
-                    placeholder="Название (напр. Агромакс)"
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <input
-                    type="email"
-                    value={newSupEmail}
-                    onChange={(e) => setNewSupEmail(e.target.value)}
-                    placeholder="E-mail дилера"
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <input
-                    type="text"
-                    value={newSupContact}
-                    onChange={(e) => setNewSupContact(e.target.value)}
-                    placeholder="Контакт (необязательно)"
-                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={isSavingSupplier || !newSupName.trim()}
-                    onClick={async () => {
-                      setIsSavingSupplier(true);
-                      try {
-                        const created = await onAddSupplier({
-                          name: newSupName,
-                          email: newSupEmail,
-                          contactName: newSupContact,
-                        });
-                        if (created) {
-                          if (created.email) {
-                            toggleEmailInTarget('to', created.email);
-                            onRememberEmails?.([{ email: created.email, label: created.name }]);
-                          }
-                          setNewSupName('');
-                          setNewSupEmail('');
-                          setNewSupContact('');
-                          setIsAddSupplierOpen(false);
-                        }
-                      } finally {
-                        setIsSavingSupplier(false);
-                      }
-                    }}
-                    className="ios-btn-blue inline-flex h-8 items-center justify-center rounded-full px-3.5 text-xs disabled:opacity-50"
-                  >
-                    Сохранить и подставить
-                  </button>
-                </div>
-              </div>
+            {request.orgId ? (
+              <CustomSelect<string>
+                variant="field"
+                value={selectedToValue}
+                ariaLabel="Кому (Поставщик)"
+                onChange={handleSelectToPreset}
+                options={toSelectOptions}
+              />
+            ) : (
+              <CustomSelect
+                value={primaryContact?.id ?? ''}
+                options={contacts.map((c) => ({
+                  value: c.id,
+                  label: formatContactOptionLabel(c),
+                }))}
+                variant="field"
+                ariaLabel="Основной получатель письма"
+                onChange={handleSelectPrimaryContact}
+              />
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                  Кому
-                </label>
+            {(isManualToOpen || !request.orgId || toEmails.length > 1 || toEmails.length === 0) && (
+              <div className="space-y-1.5 pt-0.5">
                 {toEmails.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {toEmails.map((mail) => (
@@ -1389,8 +1344,8 @@ export function EmailTemplatesModal({
                           commitEmailDraft('to', toDraftInput, () => setToDraftInput(''));
                         }
                       }}
-                      placeholder="Введите e-mail или имя..."
-                      className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      placeholder="Введите e-mail получателя..."
+                      className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
                     />
                     <button
                       type="button"
@@ -1399,9 +1354,9 @@ export function EmailTemplatesModal({
                       }
                       aria-label="Добавить в Кому"
                       title="Добавить получателя"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0062CC]/30 bg-[#0062CC]/12 text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0062CC]/30 bg-[#0062CC]/12 text-[#0062CC] transition hover:bg-[#0062CC]/20 dark:border-[#64D2FF]/30 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" />
                     </button>
                   </div>
 
@@ -1446,285 +1401,71 @@ export function EmailTemplatesModal({
                   )}
                 </div>
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                  Копия
-                </label>
-                {ccEmails.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {ccEmails.map((mail) => (
-                      <span
-                        key={mail}
-                        title={mail}
-                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#34C759]/30 bg-[#34C759]/12 px-2.5 py-0.5 text-xs font-medium text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/18 dark:text-[#30D158]"
-                      >
-                        <span className="truncate">{resolveRecipientChipLabel(mail)}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCcEmails((prev) => prev.filter((item) => item !== mail))
+            {isAddSupplierOpen && onAddSupplier && (
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-3 space-y-2 dark:border-white/[0.1] dark:bg-white/[0.04]">
+                <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Новый поставщик (сохранится в справочнике компании)
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={newSupName}
+                    onChange={(e) => setNewSupName(e.target.value)}
+                    placeholder="Название (напр. Агромакс)"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="email"
+                    value={newSupEmail}
+                    onChange={(e) => setNewSupEmail(e.target.value)}
+                    placeholder="E-mail"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                  <input
+                    type="text"
+                    value={newSupContact}
+                    onChange={(e) => setNewSupContact(e.target.value)}
+                    placeholder="Контакт (необязательно)"
+                    className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-1.5 text-[13px] text-[#1C1C1E] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={isSavingSupplier || !newSupName.trim()}
+                    onClick={async () => {
+                      setIsSavingSupplier(true);
+                      try {
+                        const created = await onAddSupplier({
+                          name: newSupName,
+                          email: newSupEmail,
+                          contactName: newSupContact,
+                        });
+                        if (created) {
+                          if (created.email) {
+                            updateToEmails(() => [normalizeEmailToken(created.email)]);
+                            setIsManualToOpen(false);
+                            onRememberEmails?.([{ email: created.email, label: created.name }]);
                           }
-                          aria-label={`Убрать ${mail} из Копии`}
-                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="relative">
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      inputMode="email"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={ccDraftInput}
-                      onFocus={() => {
-                        setActiveSuggestField('cc');
-                        setActiveSuggestIndex(0);
-                      }}
-                      onChange={(e) => {
-                        isDraftDirtyRef.current = true;
-                        setCcDraftInput(e.target.value);
-                        setActiveSuggestField('cc');
-                        setActiveSuggestIndex(0);
-                        if (recipientInputError) setRecipientInputError(null);
-                      }}
-                      onBlur={() => {
-                        setActiveSuggestField((prev) => (prev === 'cc' ? null : prev));
-                        if (splitEmailTokens(ccDraftInput).length > 0) {
-                          commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                          setNewSupName('');
+                          setNewSupEmail('');
+                          setNewSupContact('');
+                          setIsAddSupplierOpen(false);
                         }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowDown' && ccSuggestions.length > 0) {
-                          e.preventDefault();
-                          setActiveSuggestField('cc');
-                          setActiveSuggestIndex((prev) => (prev + 1) % ccSuggestions.length);
-                          return;
-                        }
-                        if (e.key === 'ArrowUp' && ccSuggestions.length > 0) {
-                          e.preventDefault();
-                          setActiveSuggestField('cc');
-                          setActiveSuggestIndex(
-                            (prev) => (prev - 1 + ccSuggestions.length) % ccSuggestions.length
-                          );
-                          return;
-                        }
-                        if (e.key === 'Escape' && activeSuggestField === 'cc') {
-                          e.preventDefault();
-                          setActiveSuggestField(null);
-                          return;
-                        }
-                        if (e.key === 'Enter' || e.key === ',') {
-                          e.preventDefault();
-                          const trimmed = ccDraftInput.trim();
-                          const highlighted =
-                            activeSuggestField === 'cc'
-                              ? ccSuggestions[activeSuggestIndex] ?? ccSuggestions[0]
-                              : undefined;
-                          if (highlighted && trimmed && splitEmailTokens(trimmed).length === 0) {
-                            handleSelectEmailSuggestion('cc', highlighted);
-                            return;
-                          }
-                          commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
-                        }
-                      }}
-                      placeholder="Введите e-mail или имя в копию..."
-                      className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''))
+                      } finally {
+                        setIsSavingSupplier(false);
                       }
-                      aria-label="Добавить в Копия"
-                      title="Добавить в копию"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#34C759]/35 bg-[#34C759]/12 text-[#1B7A34] transition hover:bg-[#34C759]/20 dark:border-[#30D158]/35 dark:bg-[#30D158]/18 dark:text-[#30D158]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  {activeSuggestField === 'cc' && ccSuggestions.length > 0 && (
-                    <div
-                      role="listbox"
-                      aria-label="Подсказки адресов для поля Копия"
-                      className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-slate-900/[0.18] bg-white p-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1C1C1E]"
-                    >
-                      {ccSuggestions.map((item, idx) => {
-                        const isHighlighted = idx === activeSuggestIndex;
-                        return (
-                          <button
-                            key={item.email}
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              handleSelectEmailSuggestion('cc', item);
-                            }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                              isHighlighted
-                                ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                                : 'text-[#0F172A] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate font-semibold">
-                                {item.label !== item.email ? item.label : item.email}
-                              </div>
-                              <div className="truncate font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
-                                {item.email}
-                                {item.subtitle ? ` · ${item.subtitle}` : ''}
-                              </div>
-                            </div>
-                            <span className="shrink-0 rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#475569] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
-                              {getSuggestionSourceBadge(item.source)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {recipientInputError && (
-              <div className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
-                {recipientInputError}
-              </div>
-            )}
-
-            {(orgMembers.some((m) => m.isActive && m.email) || orgSuppliers.some((s) => s.email)) && (
-              <div className="space-y-1.5">
-                <div className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                  Быстрая подстановка (нажмите на получателя или «+ Копия»):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {orgMembers
-                    .filter((m) => m.isActive && m.email && m.userId !== currentUserId)
-                    .map((m) => {
-                      const mail = normalizeEmailToken(m.email ?? '');
-                      const inTo = toEmails.includes(mail);
-                      const inCc = ccEmails.includes(mail);
-                      const label = m.fullName || (m.loginId ? `@${m.loginId}` : mail);
-                      const roleShort = getPublicMemberRoleShortLabel(m.role, m.position);
-                      return (
-                        <div
-                          key={m.userId}
-                          className="inline-flex items-center overflow-hidden rounded-full border border-slate-900/[0.12] bg-white/85 text-xs dark:border-white/[0.12] dark:bg-white/[0.06]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleEmailInTarget('to', mail)}
-                            className={`px-2.5 py-1 font-medium transition ${
-                              inTo
-                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                : 'text-[#1C1C1E] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]'
-                            }`}
-                          >
-                            {label}
-                            {roleShort ? ` · ${roleShort}` : ''}
-                          </button>
-                          <button
-                            type="button"
-                            title="Добавить или убрать из копии"
-                            onClick={() => toggleEmailInTarget('cc', mail)}
-                            className={`border-l border-slate-900/[0.1] px-2 py-1 text-xs font-semibold transition dark:border-white/[0.1] ${
-                              inCc
-                                ? 'bg-[#34C759]/20 text-[#1B7A34] dark:text-[#30D158]'
-                                : 'text-[#475569] hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]'
-                            }`}
-                          >
-                            + Копия
-                          </button>
-                        </div>
-                      );
-                    })}
-
-                  {(() => {
-                    const memberEmailSet = new Set(
-                      orgMembers
-                        .filter((m) => m.isActive && m.email)
-                        .map((m) => normalizeEmailToken(m.email ?? ''))
-                        .filter(Boolean)
-                    );
-                    const visibleSuppliers = orgSuppliers
-                      .filter((s) => {
-                        const mail = normalizeEmailToken(s.email);
-                        return Boolean(mail) && !memberEmailSet.has(mail);
-                      })
-                      .sort((a, b) => {
-                        if (a.id === primarySupplierId) return -1;
-                        if (b.id === primarySupplierId) return 1;
-                        return a.name.localeCompare(b.name, 'ru');
-                      });
-
-                    return visibleSuppliers.map((s) => {
-                      const mail = normalizeEmailToken(s.email);
-                      const inTo = toEmails.includes(mail);
-                      const inCc = ccEmails.includes(mail);
-                      const isPrimary = s.id === primarySupplierId;
-                      return (
-                        <div
-                          key={s.id}
-                          className="inline-flex items-center overflow-hidden rounded-full border border-slate-900/[0.12] bg-white/85 text-xs dark:border-white/[0.12] dark:bg-white/[0.06]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSelectSupplierChip(s)}
-                            title={
-                              isPrimary
-                                ? 'Основной поставщик'
-                                : 'Подставить поставщика и открыть шаблон запроса КП'
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition ${
-                              inTo
-                                ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                : 'text-[#1C1C1E] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]'
-                            }`}
-                          >
-                            <Store className="h-3 w-3 opacity-75" />
-                            <span>{isPrimary ? `★ ${s.name}` : s.name}</span>
-                          </button>
-                          <button
-                            type="button"
-                            title="Добавить или убрать из копии"
-                            onClick={() => toggleEmailInTarget('cc', mail)}
-                            className={`border-l border-slate-900/[0.1] px-2 py-1 text-xs font-semibold transition dark:border-white/[0.1] ${
-                              inCc
-                                ? 'bg-[#34C759]/20 text-[#1B7A34] dark:text-[#30D158]'
-                                : 'text-[#475569] hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-white/[0.1]'
-                            }`}
-                          >
-                            + Копия
-                          </button>
-                        </div>
-                      );
-                    });
-                  })()}
+                    }}
+                    className="ios-btn-blue inline-flex h-8 items-center justify-center rounded-full px-3.5 text-xs disabled:opacity-50"
+                  >
+                    Сохранить и подставить
+                  </button>
                 </div>
               </div>
             )}
 
-            {/* Для личного режима сохраняем выбор контакта обращения */}
-            {!request.orgId && (
-              <CustomSelect
-                value={primaryContact?.id ?? ''}
-                options={contacts.map((c) => ({
-                  value: c.id,
-                  label: formatContactOptionLabel(c),
-                }))}
-                variant="field"
-                ariaLabel="Основной получатель письма"
-                onChange={handleSelectPrimaryContact}
-              />
-            )}
-
-            {/* Быстрое добавление контакта для личного режима */}
             {!request.orgId && isAddContactOpen && (
               <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.03] p-3 space-y-2.5 dark:border-white/[0.1] dark:bg-white/[0.04]">
                 <div className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
@@ -1796,111 +1537,304 @@ export function EmailTemplatesModal({
                 </div>
               </div>
             )}
+
+            {recipientInputError && (
+              <div className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                {recipientInputError}
+              </div>
+            )}
           </div>
 
-          {/* Переключатель группы сценариев */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap rounded-2xl border border-slate-900/[0.16] bg-[#CBD5E1]/60 p-1 sm:rounded-full dark:border-white/[0.1] dark:bg-white/[0.07]">
-              <button
-                type="button"
-                onClick={() => handleSelectRecipient('anton')}
-                className={`rounded-full px-3.5 py-1 text-xs transition ${
-                  recipient === 'anton'
-                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
-                }`}
-              >
-                Снабжение / доставка
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectRecipient('director')}
-                className={`rounded-full px-3.5 py-1 text-xs transition ${
-                  recipient === 'director'
-                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
-                }`}
-              >
-                Согласование
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectRecipient('other')}
-                className={`rounded-full px-3.5 py-1 text-xs transition ${
-                  recipient === 'other'
-                    ? 'bg-white font-semibold text-[#0F172A] shadow-sm dark:bg-white/[0.16] dark:text-[#F5F5F7]'
-                    : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
-                }`}
-              >
-                Поставщикам / Общие
-              </button>
-            </div>
-          </div>
-
-          {/* Выбор сценария */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {recipientTemplates.map((tpl) => {
-              const active = tpl.id === selectedId;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => handleSelectTemplate(tpl.id)}
-                  className={`rounded-2xl border px-3.5 py-2.5 text-left shadow-xs transition ${
-                    active
-                      ? 'border-[#0062CC] bg-[#EFF6FF] ring-1 ring-[#0062CC]/25 dark:border-[#0066D6] dark:bg-[#0066D6]/20 dark:ring-0'
-                      : 'border-slate-900/[0.14] bg-white hover:border-[#0062CC]/45 hover:bg-[#F8FAFC] dark:border-white/[0.1] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]'
+          {/* 2. Сворачиваемая строка: + Добавить копию или шаблон */}
+          <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.02] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <button
+              type="button"
+              onClick={() => setIsExtrasOpen((prev) => !prev)}
+              aria-expanded={isExtrasOpen}
+              className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#0062CC] dark:text-[#64D2FF]"
+            >
+              <span>+ Добавить копию или шаблон</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-[#CBD5E1]">
+                <span className="max-w-[200px] truncate">
+                  {currentTemplate?.title ?? 'Шаблон'}
+                  {ccEmails.length > 0 ? ` · Копия: ${ccEmails.length}` : ''}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    isExtrasOpen ? 'rotate-180' : ''
                   }`}
-                >
-                  <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                    {tpl.title}
+                />
+              </span>
+            </button>
+
+            {isExtrasOpen && (
+              <div className="mt-3 space-y-3 border-t border-slate-900/[0.08] pt-3 dark:border-white/[0.08]">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                    Шаблон письма
+                  </label>
+                  <CustomSelect<string>
+                    variant="field"
+                    value={selectedId}
+                    ariaLabel="Шаблон письма"
+                    onChange={(nextTplId) => {
+                      const tpl = EMAIL_TEMPLATES.find((t) => t.id === nextTplId);
+                      if (tpl) setRecipient(tpl.recipient);
+                      handleSelectTemplate(nextTplId);
+                    }}
+                    options={templateSelectOptions}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                    Копия (CC)
+                  </label>
+                  {ccEmails.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {ccEmails.map((mail) => (
+                        <span
+                          key={mail}
+                          title={mail}
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#34C759]/30 bg-[#34C759]/12 px-2.5 py-0.5 text-xs font-medium text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/18 dark:text-[#30D158]"
+                        >
+                          <span className="truncate">{resolveRecipientChipLabel(mail)}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCcEmails((prev) => prev.filter((item) => item !== mail))
+                            }
+                            aria-label={`Убрать ${mail} из Копии`}
+                            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="relative">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="email"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={ccDraftInput}
+                        onFocus={() => {
+                          setActiveSuggestField('cc');
+                          setActiveSuggestIndex(0);
+                        }}
+                        onChange={(e) => {
+                          isDraftDirtyRef.current = true;
+                          setCcDraftInput(e.target.value);
+                          setActiveSuggestField('cc');
+                          setActiveSuggestIndex(0);
+                          if (recipientInputError) setRecipientInputError(null);
+                        }}
+                        onBlur={() => {
+                          setActiveSuggestField((prev) => (prev === 'cc' ? null : prev));
+                          if (splitEmailTokens(ccDraftInput).length > 0) {
+                            commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowDown' && ccSuggestions.length > 0) {
+                            e.preventDefault();
+                            setActiveSuggestField('cc');
+                            setActiveSuggestIndex((prev) => (prev + 1) % ccSuggestions.length);
+                            return;
+                          }
+                          if (e.key === 'ArrowUp' && ccSuggestions.length > 0) {
+                            e.preventDefault();
+                            setActiveSuggestField('cc');
+                            setActiveSuggestIndex(
+                              (prev) => (prev - 1 + ccSuggestions.length) % ccSuggestions.length
+                            );
+                            return;
+                          }
+                          if (e.key === 'Escape' && activeSuggestField === 'cc') {
+                            e.preventDefault();
+                            setActiveSuggestField(null);
+                            return;
+                          }
+                          if (e.key === 'Enter' || e.key === ',') {
+                            e.preventDefault();
+                            const trimmed = ccDraftInput.trim();
+                            const highlighted =
+                              activeSuggestField === 'cc'
+                                ? ccSuggestions[activeSuggestIndex] ?? ccSuggestions[0]
+                                : undefined;
+                            if (highlighted && trimmed && splitEmailTokens(trimmed).length === 0) {
+                              handleSelectEmailSuggestion('cc', highlighted);
+                              return;
+                            }
+                            commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''));
+                          }
+                        }}
+                        placeholder="Введите e-mail или имя в копию..."
+                        className="min-w-0 flex-1 rounded-xl border border-slate-900/[0.2] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commitEmailDraft('cc', ccDraftInput, () => setCcDraftInput(''))
+                        }
+                        aria-label="Добавить в Копия"
+                        title="Добавить в копию"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#34C759]/35 bg-[#34C759]/12 text-[#1B7A34] transition hover:bg-[#34C759]/20 dark:border-[#30D158]/35 dark:bg-[#30D158]/18 dark:text-[#30D158]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {activeSuggestField === 'cc' && ccSuggestions.length > 0 && (
+                      <div
+                        role="listbox"
+                        aria-label="Подсказки адресов для поля Копия"
+                        className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-slate-900/[0.18] bg-white p-1 shadow-xl dark:border-white/[0.14] dark:bg-[#1C1C1E]"
+                      >
+                        {ccSuggestions.map((item, idx) => {
+                          const isHighlighted = idx === activeSuggestIndex;
+                          return (
+                            <button
+                              key={item.email}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleSelectEmailSuggestion('cc', item);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                                isHighlighted
+                                  ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                                  : 'text-[#0F172A] hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold">
+                                  {item.label !== item.email ? item.label : item.email}
+                                </div>
+                                <div className="truncate font-mono text-xs text-[#475569] dark:text-[#CBD5E1]">
+                                  {item.email}
+                                  {item.subtitle ? ` · ${item.subtitle}` : ''}
+                                </div>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs font-medium text-[#475569] dark:bg-white/[0.1] dark:text-[#D1D1D6]">
+                                {getSuggestionSourceBadge(item.source)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
-                    {tpl.description}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                    <input
+                      type="checkbox"
+                      checked={includeRequestTag}
+                      onChange={(e) => {
+                        isDraftDirtyRef.current = true;
+                        setIncludeRequestTag(e.target.checked);
+                      }}
+                      className="h-3.5 w-3.5 rounded accent-[#0062CC]"
+                    />
+                    <span>Добавить [{request.id}] в тему</span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    {effectiveSignature && (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                        <input
+                          type="checkbox"
+                          checked={includeSignature}
+                          onChange={(e) => {
+                            isDraftDirtyRef.current = true;
+                            setIncludeSignature(e.target.checked);
+                          }}
+                          className="h-3.5 w-3.5 rounded accent-[#0062CC]"
+                        />
+                        <span>Подпись</span>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignatureDraft(effectiveSignature);
+                        setIsEditingSignature((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>{effectiveSignature ? 'Изменить подпись' : 'Задать подпись'}</span>
+                    </button>
                   </div>
-                </button>
-              );
-            })}
+                </div>
+
+                {isEditingSignature && (
+                  <div className="space-y-2 pt-1">
+                    <textarea
+                      rows={3}
+                      value={signatureDraft}
+                      onChange={(e) => setSignatureDraft(e.target.value)}
+                      placeholder={`--\nС уважением,\nДолжность\nООО «Название»`}
+                      className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingSignature(false)}
+                        className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.16] bg-white px-3 text-xs font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                      >
+                        Отмена
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSavingSignature || !onSaveEmailSignature}
+                        onClick={async () => {
+                          if (!onSaveEmailSignature) return;
+                          setIsSavingSignature(true);
+                          try {
+                            await onSaveEmailSignature(signatureDraft);
+                            isDraftDirtyRef.current = true;
+                            setIncludeSignature(Boolean(signatureDraft.trim()));
+                            setIsEditingSignature(false);
+                          } finally {
+                            setIsSavingSignature(false);
+                          }
+                        }}
+                        className="ios-btn-blue inline-flex h-7 items-center gap-1 rounded-full px-3 text-xs disabled:opacity-50"
+                      >
+                        {isSavingSignature ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        )}
+                        <span>Сохранить</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {missingFields.length > 0 && (
             <div className="flex items-center gap-2 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-2 text-xs text-[#B25000] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>
-                В заявке пока не заполнены: {missingFields.join(', ')}. Текст сформирован без них — при необходимости впишите вручную ниже.
+                Не заполнены поля: {missingFields.join(', ')}. При необходимости впишите вручную.
               </span>
             </div>
           )}
 
-          {/* Тема письма + тег для обратной привязки счёта */}
+          {/* 3. Тема письма */}
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                Тема письма
-              </label>
-              <div className="flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                  <input
-                    type="checkbox"
-                    checked={includeRequestTag}
-                    onChange={(e) => {
-                      isDraftDirtyRef.current = true;
-                      setIncludeRequestTag(e.target.checked);
-                    }}
-                    className="h-3.5 w-3.5 rounded accent-[#0062CC]"
-                  />
-                  <span>Добавить [{request.id}] в тему</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => onCopyText(finalSubject, 'Тема письма')}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 py-0.5 text-xs font-medium text-[#0F172A] shadow-xs hover:bg-slate-50 dark:hover:bg-white/[0.14] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-                >
-                  <Copy className="h-3 w-3" />
-                  <span>Копировать тему</span>
-                </button>
-              </div>
-            </div>
+            <label className="block text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+              Тема письма
+            </label>
             <input
               type="text"
               value={subject}
@@ -1908,70 +1842,12 @@ export function EmailTemplatesModal({
                 isDraftDirtyRef.current = true;
                 setSubject(e.target.value);
               }}
-              className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] font-medium text-[#0F172A] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3.5 py-2 text-[13px] font-medium text-[#0F172A] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
           </div>
 
-          {/* Вложения к письму */}
-          <div className="ios-card rounded-2xl p-3.5 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
-                <Paperclip className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                <span>Вложения к письму</span>
-              </div>
-              {onExportExcel && (
-                <button
-                  type="button"
-                  onClick={() => onExportExcel(request)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#248A3D] hover:underline dark:text-[#30D158]"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                  <span>Скачать Excel на компьютер</span>
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-slate-50 px-3 py-1 text-xs font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
-                <input
-                  type="checkbox"
-                  checked={attachExcel}
-                  onChange={(e) => {
-                    isDraftDirtyRef.current = true;
-                    setAttachExcel(e.target.checked);
-                  }}
-                  className="h-3.5 w-3.5 rounded accent-[#0062CC]"
-                />
-                <span>Excel-файл ({request.excelFileName || `${request.id}.xlsx`})</span>
-              </label>
-              {requestInvoices.map((inv, idx) => (
-                <label
-                  key={inv.id}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.16] bg-slate-50 px-3 py-1 text-xs font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedInvoiceIds.includes(inv.id)}
-                    onChange={(e) => {
-                      isDraftDirtyRef.current = true;
-                      setSelectedInvoiceIds((prev) =>
-                        e.target.checked
-                          ? [...prev, inv.id]
-                          : prev.filter((id) => id !== inv.id)
-                      );
-                    }}
-                    className="h-3.5 w-3.5 rounded accent-[#0062CC]"
-                  />
-                  <span>
-                    Счёт #{idx + 1}
-                    {inv.number ? ` № ${inv.number}` : ''}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Редактируемый текст письма + ИИ-редактор */}
-          <div>
+          {/* 4. Текст письма */}
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
                 Текст письма
@@ -1993,32 +1869,23 @@ export function EmailTemplatesModal({
                   </button>
                 )}
 
-                <span
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium ${
+                <button
+                  type="button"
+                  onClick={() => setShowAiSection((prev) => !prev)}
+                  className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
                     hasAliceReady
-                      ? 'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                      : 'border border-slate-900/[0.14] bg-white text-[#475569] dark:border-transparent dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                      ? 'bg-[#34C759]/15 text-[#1B7A34] hover:bg-[#34C759]/25 dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                      : 'border border-slate-900/[0.14] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
                   }`}
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Алиса AI</span>
-                </span>
-
-                {!hasAliceReady && (
-                  <button
-                    type="button"
-                    onClick={onOpenAiSettings}
-                    className="ios-pill-btn inline-flex h-7 items-center justify-center gap-1 rounded-full border border-slate-900/[0.16] bg-white px-2.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-                  >
-                    <Settings className="h-3 w-3" />
-                    <span>Настроить ключ</span>
-                  </button>
-                )}
+                </button>
               </div>
             </div>
 
             {aiError && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
                 <div className="flex items-center gap-2 min-w-0">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{aiError}</span>
@@ -2029,13 +1896,13 @@ export function EmailTemplatesModal({
                   className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:hover:bg-black/45 dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
                 >
                   <Settings className="h-3 w-3" />
-                  <span>Открыть Настройки</span>
+                  <span>Настройки</span>
                 </button>
               </div>
             )}
 
             <textarea
-              rows={5}
+              rows={7}
               value={body}
               onChange={(e) => {
                 isDraftDirtyRef.current = true;
@@ -2043,235 +1910,218 @@ export function EmailTemplatesModal({
                 setBody(e.target.value);
               }}
               placeholder="Текст письма..."
-              className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.2] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
+              className="w-full rounded-2xl border border-slate-900/[0.2] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
             />
 
-            {/* Личная подпись пользователя */}
-            <div className="ios-card mt-2.5 rounded-2xl px-3.5 py-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {effectiveSignature ? (
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#0F172A] dark:text-[#F5F5F7]">
-                    <input
-                      type="checkbox"
-                      checked={includeSignature}
-                      onChange={(e) => {
-                        isDraftDirtyRef.current = true;
-                        setIncludeSignature(e.target.checked);
-                      }}
-                      className="h-3.5 w-3.5 rounded accent-[#0062CC]"
-                    />
-                    <span>Добавлять мою подпись</span>
-                  </label>
-                ) : (
-                  <span className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                    Личная подпись для вашего аккаунта ещё не задана
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSignatureDraft(effectiveSignature);
-                    setIsEditingSignature((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
-                >
-                  <Pencil className="h-3 w-3" />
-                  <span>
-                    {isEditingSignature
-                      ? 'Скрыть'
-                      : effectiveSignature
-                        ? 'Изменить подпись'
-                        : '+ Добавить подпись'}
-                  </span>
-                </button>
-              </div>
-
-              {!isEditingSignature && effectiveSignature && includeSignature && (
-                <div className="whitespace-pre-wrap rounded-xl border border-slate-900/[0.1] bg-slate-50 px-3 py-2 text-xs leading-relaxed text-[#334155] dark:border-white/[0.08] dark:bg-zinc-900/70 dark:text-[#CBD5E1]">
-                  {effectiveSignature}
-                </div>
-              )}
-
-              {isEditingSignature && (
-                <div className="space-y-2">
-                  <textarea
-                    rows={4}
-                    value={signatureDraft}
-                    onChange={(e) => setSignatureDraft(e.target.value)}
-                    placeholder={`--\nС уважением,\nДолжность\nООО «Название»\nФамилия Имя Отчество\nМоб. телефон +7...`}
-                    className="w-full rounded-xl border border-slate-900/[0.2] bg-white px-3 py-2 text-[13px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
-                  />
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+            {showAiSection && (
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.025] p-3 space-y-2 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                {!hasAliceReady ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[#475569] dark:text-[#CBD5E1]">
+                      Подключите API-ключ Алисы AI в Настройках для редактирования текста.
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setIsEditingSignature(false)}
-                      className="ios-pill-btn inline-flex h-7 items-center rounded-full border border-slate-900/[0.16] bg-white px-3 text-xs font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                      onClick={onOpenAiSettings}
+                      className="ios-btn-blue inline-flex h-7 items-center rounded-full px-3 text-xs"
                     >
-                      Отмена
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSavingSignature || !onSaveEmailSignature}
-                      onClick={async () => {
-                        if (!onSaveEmailSignature) return;
-                        setIsSavingSignature(true);
-                        try {
-                          await onSaveEmailSignature(signatureDraft);
-                          const hasSig = Boolean(signatureDraft.trim());
-                          isDraftDirtyRef.current = true;
-                          setIncludeSignature(hasSig);
-                          setIsEditingSignature(false);
-                        } finally {
-                          setIsSavingSignature(false);
-                        }
-                      }}
-                      className="ios-btn-blue inline-flex h-7 items-center gap-1 rounded-full px-3 text-xs disabled:opacity-50"
-                    >
-                      {isSavingSignature ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Check className="h-3 w-3" />
-                      )}
-                      <span>Сохранить подпись</span>
+                      Настроить ключ
                     </button>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Вторая строка: задача для ИИ (свёрнута, если Алиса не подключена) */}
-            {!hasAliceReady && !showAiSection ? (
-              <div className="ios-card mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAiSection(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
-                  <span>Улучшить текст с Алисой AI (по желанию)</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenAiSettings}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white/70 px-3 py-1 text-xs font-medium text-[#0062CC] transition hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#64D2FF] dark:hover:bg-white/[0.14]"
-                >
-                  Подключить ключ
-                </button>
-              </div>
-            ) : (
-              <div className="mt-3">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                    Задача для Алисы AI (необязательно)
-                  </label>
-                  <span className="hidden sm:inline text-xs text-[#475569] dark:text-[#CBD5E1]">
-                    Ctrl + Enter — применить задачу
-                  </span>
-                </div>
-                <textarea
-                  rows={2}
-                  value={customInstruction}
-                  onChange={(e) => {
-                    setCustomInstruction(e.target.value);
-                    if (aiError) setAiError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && body.trim() && customInstruction.trim()) {
-                      e.preventDefault();
-                      void handleImproveWithAi('custom');
-                    }
-                  }}
-                  placeholder="Например: сделай короче и строже, добавь маркированный список позиций, попроси ответить сегодня до 16:00..."
-                  className="mt-1.5 w-full rounded-2xl border border-slate-900/[0.2] bg-white px-3.5 py-2 text-[13px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7] dark:focus:border-[#0066D6]"
-                />
-
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isImproving || !body.trim() || !customInstruction.trim()}
-                    onClick={() => void handleImproveWithAi('custom')}
-                    className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3.5 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-                  >
-                    {activeImproveMode === 'custom' && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    )}
-                    <span>
-                      {activeImproveMode === 'custom' ? 'Применяем...' : 'Применить задачу'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isImproving || !body.trim()}
-                    onClick={() => void handleImproveWithAi('auto')}
-                    className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
-                  >
-                    {activeImproveMode === 'auto' ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {activeImproveMode === 'auto'
-                        ? 'Улучшаем...'
-                        : 'Улучшить с Алисой AI'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {sendError && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
-                <div className="flex min-w-0 items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{sendError}</span>
-                </div>
-                {onOpenMailSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenMailSettings}
-                    className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:hover:bg-black/45 dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
-                  >
-                    <Settings className="h-3 w-3" />
-                    <span>Настройки почты</span>
-                  </button>
+                ) : (
+                  <>
+                    <textarea
+                      rows={2}
+                      value={customInstruction}
+                      onChange={(e) => {
+                        setCustomInstruction(e.target.value);
+                        if (aiError) setAiError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (
+                          (e.ctrlKey || e.metaKey) &&
+                          e.key === 'Enter' &&
+                          body.trim() &&
+                          customInstruction.trim()
+                        ) {
+                          e.preventDefault();
+                          void handleImproveWithAi('custom');
+                        }
+                      }}
+                      placeholder="Задача для Алисы AI (например: сделай короче и строже)..."
+                      className="w-full rounded-xl border border-slate-900/[0.16] bg-white px-3 py-2 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0062CC] focus:outline-none dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isImproving || !body.trim() || !customInstruction.trim()}
+                        onClick={() => void handleImproveWithAi('custom')}
+                        className="ios-pill-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3 text-xs font-medium text-[#0F172A] disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                      >
+                        {activeImproveMode === 'custom' && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
+                        <span>Применить задачу</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isImproving || !body.trim()}
+                        onClick={() => void handleImproveWithAi('auto')}
+                        className="ios-btn-blue inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs disabled:opacity-50"
+                      >
+                        {activeImproveMode === 'auto' ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3 w-3" />
+                        )}
+                        <span>Улучшить текст</span>
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             )}
           </div>
+
+          {/* 5. Переключатель «Дублировать письмо мне на почту» + индикатор отправителя */}
+          <div className="flex flex-col gap-2 rounded-2xl border border-slate-900/[0.1] bg-slate-900/[0.025] px-3.5 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+              <input
+                type="checkbox"
+                checked={bccSelf}
+                onChange={(e) => toggleBccSelf(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#007AFF]"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Дублировать письмо мне на почту
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-[#475569] dark:text-[#CBD5E1]">
+                  Отправит копию на ваш email, чтобы письмо сохранилось у вас в почте
+                </span>
+              </span>
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] pt-2 text-[11px] dark:border-white/[0.06]">
+              {hasMailAutoReady ? (
+                <span className="inline-flex items-center gap-1.5 text-[#1B7A34] dark:text-[#30D158]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#34C759] dark:bg-[#30D158]" />
+                  <span>Отправка с: {yandexMailConfig.address}</span>
+                </span>
+              ) : (
+                <span className="text-[#475569] dark:text-[#CBD5E1]">
+                  Автоотправка по SMTP не настроена
+                </span>
+              )}
+              {onOpenMailSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenMailSettings}
+                  className="font-medium text-[#0062CC] hover:underline dark:text-[#64D2FF]"
+                >
+                  {hasMailAutoReady ? 'Настройки почты' : 'Настроить почту →'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {sendError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-3 py-2 text-xs text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]">
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{sendError}</span>
+              </div>
+              {onOpenMailSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenMailSettings}
+                  className="ios-pill-btn inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FF3B30]/30 bg-white/80 px-2.5 py-1 text-xs font-medium text-[#D70015] hover:bg-white dark:hover:bg-black/45 dark:border-[#FF453A]/40 dark:bg-black/25 dark:text-[#FF6961]"
+                >
+                  <Settings className="h-3 w-3" />
+                  <span>Настройки почты</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="safe-bottom flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.12] px-4 pt-3.5 sm:px-5 dark:border-white/[0.09]">
-          <button
-            type="button"
-            onClick={handleCloseWithDraftSave}
-            className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white px-4 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
-          >
-            <span>Закрыть</span>
-          </button>
-
-          <div className="flex flex-wrap items-center gap-2">
+        {/* 6. Нижняя панель действий */}
+        <div className="safe-bottom flex shrink-0 flex-col gap-2.5 border-t border-slate-900/[0.12] px-5 pt-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-white/[0.09]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]">
+              <input
+                type="checkbox"
+                checked={attachExcel}
+                onChange={(e) => {
+                  isDraftDirtyRef.current = true;
+                  setAttachExcel(e.target.checked);
+                }}
+                className="h-3 w-3 rounded accent-[#0062CC]"
+              />
+              <FileSpreadsheet className="h-3 w-3 text-[#248A3D] dark:text-[#30D158]" />
+              <span>Excel</span>
+            </label>
+            {requestInvoices.map((inv, idx) => (
+              <label
+                key={inv.id}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-[#0F172A] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedInvoiceIds.includes(inv.id)}
+                  onChange={(e) => {
+                    isDraftDirtyRef.current = true;
+                    setSelectedInvoiceIds((prev) =>
+                      e.target.checked
+                        ? [...prev, inv.id]
+                        : prev.filter((id) => id !== inv.id)
+                    );
+                  }}
+                  className="h-3 w-3 rounded accent-[#0062CC]"
+                />
+                <Paperclip className="h-3 w-3 text-[#0062CC] dark:text-[#64D2FF]" />
+                <span>
+                  Счёт #{idx + 1}
+                  {inv.number ? ` №${inv.number}` : ''}
+                </span>
+              </label>
+            ))}
             <button
               type="button"
               onClick={() => onCopyText(collectFinalBody(), 'Текст письма')}
-              className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:hover:bg-white/[0.14] dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+              className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.14] bg-white px-2.5 text-[11px] font-medium text-[#1C1C1E] transition hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
             >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Копировать</span>
+              <Copy className="h-3 w-3" />
+              <span>Скопировать текст</span>
             </button>
+          </div>
 
+          <div className="flex items-center justify-end gap-2">
+            {onExportExcel && (
+              <button
+                type="button"
+                onClick={() => onExportExcel(request)}
+                title="Скачать Excel на компьютер"
+                className="ios-pill-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/[0.14] bg-white text-[#248A3D] transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#30D158]"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleOpenInYandexCompose}
-              className="ios-pill-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 text-xs font-semibold text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+              title="Открыть в веб-интерфейсе Яндекс.Почты"
+              className="ios-pill-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 text-[#0062CC] transition hover:bg-[#0062CC]/15 dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Открыть в Яндекс.Почте</span>
+              <ExternalLink className="h-4 w-4" />
             </button>
-
+            <button
+              type="button"
+              onClick={handleCloseWithDraftSave}
+              className="ios-pill-btn inline-flex h-9 items-center justify-center rounded-full border border-slate-900/[0.18] bg-white px-4 text-xs font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+            >
+              Отмена
+            </button>
             <button
               type="button"
               disabled={isSendingSmtp}
@@ -2281,7 +2131,7 @@ export function EmailTemplatesModal({
                   ? 'Отправить письмо с вложениями через настроенную почту'
                   : 'Настроить почту для отправки'
               }
-              className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs transition active:scale-[0.98] disabled:opacity-50"
+              className="ios-btn-blue inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50"
             >
               {isSendingSmtp ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2292,8 +2142,8 @@ export function EmailTemplatesModal({
                 {isSendingSmtp
                   ? 'Отправляем…'
                   : hasMailAutoReady
-                    ? 'Отправить с вложением'
-                    : 'Настроить автоотправку'}
+                    ? 'Отправить письмо'
+                    : 'Настроить почту'}
               </span>
             </button>
           </div>
@@ -2301,4 +2151,6 @@ export function EmailTemplatesModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

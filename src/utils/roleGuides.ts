@@ -120,7 +120,7 @@ export function canManageRequestInvoices(params: {
 
 export const ROLE_CHAIN_STEPS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'created', label: '1. Инженер' },
-  { id: 'supply', label: '2. Снабженец' },
+  { id: 'supply', label: '2. Поставщик' },
   { id: 'director', label: '3. Руководитель' },
   { id: 'delivery', label: '4. Поставка' },
   { id: 'done', label: '5. Приёмка' },
@@ -132,8 +132,8 @@ export function getRoleOnboardingConfig(
   switch (role) {
     case 'buyer':
       return {
-        roleLabel: 'Снабженец',
-        headline: 'Как работать снабженцу',
+        roleLabel: 'Поставщик',
+        headline: 'Как работать поставщику',
         summary:
           'Вы видите заявки всех площадок компании, берёте их в работу, прикрепляете счета и отправляете руководителю.',
         activeChainStepIndex: 1,
@@ -198,7 +198,7 @@ export function getRoleOnboardingConfig(
               'Перетащите .xlsx файл на главный экран или нажмите «Новая заявка» — выберите площадку и срочность.',
           },
           {
-            title: 'Отправьте заявку снабженцу',
+            title: 'Отправьте заявку поставщику',
             description:
               'Нажмите «Письмо» — адреса получателя и копии подставятся автоматически, а файл Excel приложится сам.',
           },
@@ -223,10 +223,10 @@ export function getRoleOnboardingConfig(
           {
             title: 'Создайте заявку из Excel и отправьте по почте',
             description:
-              'Загрузите спецификацию .xlsx и отправьте письмо снабженцу и руководителю в копию прямо из карточки.',
+              'Загрузите спецификацию .xlsx и отправьте письмо поставщику и руководителю в копию прямо из карточки.',
           },
           {
-            title: 'Снабженец крепит счёт и передаёт на подпись',
+            title: 'Поставщик крепит счёт и передаёт на подпись',
             description:
               'После загрузки PDF-счёта карточка подскажет отправить его руководителю в одно нажатие.',
           },
@@ -288,10 +288,10 @@ export function getNextActionForRequest(
         kind: 'send_to_supply',
         isMyTurn: true,
         shortTag: 'Отправьте заявку',
-        title: 'Отправьте заявку снабженцу',
+        title: 'Отправьте заявку поставщику',
         description:
-          'Нажмите кнопку ниже, чтобы отправить письмо с прикреплённым Excel снабженцу и перевести заявку в работу.',
-        buttonLabel: 'Отправить снабженцу',
+          'Нажмите кнопку ниже, чтобы отправить письмо с прикреплённым Excel поставщику и перевести заявку в работу.',
+        buttonLabel: 'Отправить поставщику',
         tone: 'blue',
       };
     }
@@ -321,7 +321,7 @@ export function getNextActionForRequest(
             shortTag: 'Возьмите в работу',
             title: 'Заявка свободна — возьмите её в работу',
             description:
-              'Нажмите «Взять заявку себе», чтобы коллеги видели ответственного снабженца.',
+              'Нажмите «Взять заявку себе», чтобы коллеги видели ответственного поставщика.',
             buttonLabel: 'Взять заявку себе',
             tone: 'blue',
           };
@@ -335,13 +335,13 @@ export function getNextActionForRequest(
           return {
             kind: 'waiting_other',
             isMyTurn: false,
-            shortTag: 'У другого снабженца',
+            shortTag: 'У другого поставщика',
             title: request.assignedBuyerName
               ? `В работе у специалиста: ${request.assignedBuyerName}`
               : 'Заявка закреплена за другим специалистом закупок',
             description: hasInvoices
               ? 'Счёт уже загружен — ожидается отправка на согласование.'
-              : 'Снабженец подбирает поставщика и готовит счёт.',
+              : 'Поставщик подбирает условия и готовит счёт.',
             tone: 'neutral',
           };
         }
@@ -385,7 +385,7 @@ export function getNextActionForRequest(
           : 'Заявка в отделе закупок',
         description: hasInvoices
           ? 'Счёт уже загружен — ждём передачи на согласование руководителю.'
-          : 'Сейчас снабженец запрашивает счёт у поставщика.',
+          : 'Сейчас поставщик готовит счёт по заявке.',
         tone: 'neutral',
       };
     }

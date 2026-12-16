@@ -418,15 +418,17 @@ export function App() {
   });
 
   const [adminSessionMode, setAdminSessionMode] = useState<AdminSessionMode | null>(null);
-  const adminSessionStorageKey = `procurement_admin_session_mode_v1:${authUser?.id || 'guest'}`;
+  const [adminSessionHydratedKey, setAdminSessionHydratedKey] = useState<string | null>(null);
+  const adminSessionStorageKey = `procurement_admin_session_mode_v2:${authUser?.id || 'guest'}:${organization?.id || 'personal'}`;
 
   useEffect(() => {
     if (!authUser?.id) {
       setAdminSessionMode(null);
+      setAdminSessionHydratedKey(null);
       return;
     }
     try {
-      const saved = sessionStorage.getItem(adminSessionStorageKey);
+      const saved = localStorage.getItem(adminSessionStorageKey);
       if (saved === 'admin' || saved === 'initiator') {
         setAdminSessionMode(saved);
       } else {
@@ -435,13 +437,14 @@ export function App() {
     } catch {
       setAdminSessionMode(null);
     }
+    setAdminSessionHydratedKey(adminSessionStorageKey);
   }, [adminSessionStorageKey, authUser?.id]);
 
   const handleSelectAdminSessionMode = useCallback(
     (mode: AdminSessionMode) => {
       setAdminSessionMode(mode);
       try {
-        sessionStorage.setItem(adminSessionStorageKey, mode);
+        localStorage.setItem(adminSessionStorageKey, mode);
       } catch {
         // ignore storage errors
       }
@@ -451,12 +454,7 @@ export function App() {
 
   const clearAdminSessionMode = useCallback(() => {
     setAdminSessionMode(null);
-    try {
-      sessionStorage.removeItem(adminSessionStorageKey);
-    } catch {
-      // ignore storage errors
-    }
-  }, [adminSessionStorageKey]);
+  }, []);
 
   const isRealAdmin = membership?.role === 'admin';
   const isAdminInInitiatorMode = isRealAdmin && adminSessionMode === 'initiator';
@@ -1151,6 +1149,10 @@ export function App() {
           organizationName={organization?.name ?? null}
           orgRole={effectiveMembership?.role ?? null}
           orgPosition={effectiveMembership?.position ?? null}
+          isRealAdmin={isRealAdmin}
+          adminSessionMode={adminSessionMode}
+          adminPositionLabel={getPublicAdminRoleLabel(membership?.position)}
+          onChangeAdminSessionMode={handleSelectAdminSessionMode}
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
@@ -1781,6 +1783,7 @@ export function App() {
           sites={sites}
           workshops={workshops}
           members={members}
+          currentUserId={authUser?.id ?? null}
           defaultSiteId={membership?.siteId ?? null}
           isInOrganization={Boolean(organization)}
           onConfirm={async (options) => {
@@ -1965,13 +1968,19 @@ export function App() {
         />
 
         <AdminModePickerModal
-          isOpen={Boolean(authUser && organization && isRealAdmin && adminSessionMode === null)}
+          isOpen={Boolean(
+            authUser &&
+              organization &&
+              isRealAdmin &&
+              adminSessionHydratedKey === adminSessionStorageKey &&
+              adminSessionMode === null
+          )}
           positionLabel={getPublicAdminRoleLabel(membership?.position)}
           onSelectMode={handleSelectAdminSessionMode}
         />
 
         {toast && (
-          <div className="fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 px-4">
+          <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 px-4">
             <div
               className={`ios-card flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[13px] font-medium shadow-xl ${
                 toast.tone === 'error'

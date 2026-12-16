@@ -407,7 +407,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     id: 'director_approved',
     recipient: 'director',
     title: 'Согласовано — в закупку',
-    description: 'Подтверждение от руководителя создателю заявки и снабженцу',
+    description: 'Подтверждение от руководителя создателю заявки и поставщику',
     buildSubject: (req) => {
       const invShort = formatInvoiceNumbersShort(req);
       return invShort

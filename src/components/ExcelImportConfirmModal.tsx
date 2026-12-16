@@ -17,6 +17,7 @@ interface ExcelImportConfirmModalProps {
   sites: OrganizationSite[];
   workshops?: OrganizationWorkshop[];
   members: OrganizationMember[];
+  currentUserId?: string | null;
   defaultSiteId?: string | null;
   isInOrganization: boolean;
   onConfirm: (options: ConfirmExcelImportOptions) => Promise<void>;
@@ -31,6 +32,7 @@ export function ExcelImportConfirmModal({
   sites,
   workshops = [],
   members,
+  currentUserId = null,
   defaultSiteId = null,
   isInOrganization,
   onConfirm,
@@ -38,10 +40,9 @@ export function ExcelImportConfirmModal({
 }: ExcelImportConfirmModalProps) {
   const activeSites = sites.filter((s) => !s.isArchived);
   const buyerMembers = members.filter(
-    (m) => m.isActive && (m.role === 'buyer' || m.role === 'admin')
+    (m) => m.isActive && m.role === 'buyer' && m.userId !== currentUserId
   );
-  const defaultBuyer =
-    members.find((m) => m.isActive && m.role === 'buyer') ?? buyerMembers[0] ?? null;
+  const defaultBuyer = buyerMembers[0] ?? null;
 
   const [title, setTitle] = useState('');
   const [siteId, setSiteId] = useState<string>('none');
@@ -74,7 +75,7 @@ export function ExcelImportConfirmModal({
   const buyerDisplayName = selectedBuyer
     ? selectedBuyer.fullName ||
       (selectedBuyer.loginId ? `@${selectedBuyer.loginId}` : selectedBuyer.email) ||
-      'Снабженец'
+      'Поставщик'
     : '';
 
   const handleSubmit = async (openEmailAfter: boolean) => {
@@ -226,26 +227,33 @@ export function ExcelImportConfirmModal({
             </div>
           )}
 
-          {isInOrganization && buyerMembers.length > 0 && (
+          {isInOrganization && (
             <div>
               <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Ответственный снабженец (получит уведомление сразу)
+                Ответственный поставщик (получит уведомление сразу)
               </label>
               <CustomSelect<string>
                 variant="field"
-                value={buyerId}
-                ariaLabel="Ответственный снабженец"
-                onChange={setBuyerId}
-                options={[
-                  { value: 'none', label: 'Общая очередь (все снабженцы)' },
-                  ...buyerMembers.map((m) => ({
-                    value: m.userId,
-                    label:
-                      m.fullName ||
-                      (m.loginId ? `@${m.loginId}` : m.email) ||
-                      'Снабженец',
-                  })),
-                ]}
+                value={buyerMembers.length === 0 ? 'none' : buyerId}
+                ariaLabel="Ответственный поставщик"
+                onChange={(val) => {
+                  if (buyerMembers.length === 0) return;
+                  setBuyerId(val);
+                }}
+                options={
+                  buyerMembers.length === 0
+                    ? [{ value: 'none', label: 'В компании пока не добавлены поставщики' }]
+                    : [
+                        { value: 'none', label: 'Общая очередь (все поставщики)' },
+                        ...buyerMembers.map((m) => ({
+                          value: m.userId,
+                          label:
+                            m.fullName ||
+                            (m.loginId ? `@${m.loginId}` : m.email) ||
+                            'Поставщик',
+                        })),
+                      ]
+                }
               />
             </div>
           )}

@@ -31,8 +31,8 @@ export const ORG_ROLE_META: Record<
       'bg-[#007AFF]/14 text-[#0058B8] dark:bg-[#0A84FF]/22 dark:text-[#64D2FF]',
   },
   buyer: {
-    label: 'Снабженец',
-    shortLabel: 'Снабженец',
+    label: 'Поставщик',
+    shortLabel: 'Поставщик',
     description: 'Видит очередь заявок всех площадок, берёт в работу, крепит счета и отправляет на согласование.',
     badgeClass:
       'bg-[#34C759]/15 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]',

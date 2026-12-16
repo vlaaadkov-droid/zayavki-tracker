@@ -127,7 +127,7 @@ export function RequestsCardList({
                 )}
                 {request.assignedBuyerName && (
                   <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-xs font-medium text-[#1B7A34] dark:bg-[#30D158]/16 dark:text-[#30D158]">
-                    Снабженец: {request.assignedBuyerName}
+                    Поставщик: {request.assignedBuyerName}
                   </span>
                 )}
               </div>

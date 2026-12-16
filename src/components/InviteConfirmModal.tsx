@@ -146,7 +146,7 @@ export function InviteConfirmModal({
                       type="text"
                       value={position}
                       onChange={(e) => setPosition(e.target.value)}
-                      placeholder="Снабженец"
+                      placeholder="Поставщик"
                       className="w-full rounded-xl border border-slate-900/[0.14] bg-white px-3 py-2 text-sm text-[#1C1C1E] outline-none focus:border-[#007AFF] dark:border-white/[0.14] dark:bg-white/[0.06] dark:text-[#F5F5F7]"
                     />
                   </div>

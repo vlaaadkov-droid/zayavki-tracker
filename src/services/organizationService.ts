@@ -749,7 +749,7 @@ export async function assignRequestBuyer(
     p_buyer_id: params.buyerId,
   });
   if (error) {
-    throw new Error(error.message || 'Не удалось назначить снабженца');
+    throw new Error(error.message || 'Не удалось назначить поставщика');
   }
   const payload = (data ?? {}) as {
     assignedBuyerId?: string | null;

@@ -532,14 +532,14 @@ export function useOrganization({
         await onOrgRequestsChanged?.();
         onShowToast(
           res.assignedBuyerId
-            ? `Ответственный снабженец: ${res.assignedBuyerName}`
-            : 'Ответственный снабженец снят',
+            ? `Ответственный поставщик: ${res.assignedBuyerName}`
+            : 'Ответственный поставщик снят',
           'success'
         );
         return true;
       } catch (err) {
         onShowToast(
-          err instanceof Error ? err.message : 'Не удалось назначить снабженца',
+          err instanceof Error ? err.message : 'Не удалось назначить поставщика',
           'error'
         );
         return false;

@@ -69,7 +69,7 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
   it('defines all 4 poultry roles and urgency sorting weights', () => {
     expect(ORG_ROLE_META.admin.label).toBe('Администратор');
     expect(ORG_ROLE_META.director.label).toBe('Руководитель');
-    expect(ORG_ROLE_META.buyer.label).toBe('Снабженец');
+    expect(ORG_ROLE_META.buyer.label).toBe('Поставщик');
     expect(ORG_ROLE_META.initiator.label).toBe('Сотрудник площадки');
 
     expect(URGENCY_WEIGHT.emergency).toBeLessThan(URGENCY_WEIGHT.urgent);
@@ -286,7 +286,7 @@ describe('Phase 1 organization workspace, roles, sites & urgency', () => {
 
     expect(getPublicMemberRoleLabel('admin', '')).toBe('Инженер КИПиА');
     expect(getPublicMemberRoleShortLabel('admin', 'Администратор')).toBe('Инженер КИПиА');
-    expect(getPublicMemberRoleLabel('buyer', 'Старший снабженец')).toBe('Снабженец');
+    expect(getPublicMemberRoleLabel('buyer', 'Старший снабженец')).toBe('Поставщик');
     expect(getPublicMemberRoleShortLabel('director', '')).toBe('Руководитель');
   });
 });

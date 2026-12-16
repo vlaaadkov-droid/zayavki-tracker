@@ -78,7 +78,7 @@ export function buildDefaultContactsFromLegacy(
   return [
     {
       id: DEFAULT_SUPPLY_CONTACT_ID,
-      position: supplyName.trim() && supplyName.trim() !== supplyParts.firstName ? supplyName.trim() : 'Снабженец',
+      position: supplyName.trim() && supplyName.trim() !== supplyParts.firstName ? supplyName.trim() : 'Поставщик',
       lastName: supplyParts.lastName,
       firstName: supplyParts.firstName || supplyName.trim() || 'Антон',
       middleName: supplyParts.middleName,
