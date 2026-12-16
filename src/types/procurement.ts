@@ -75,6 +75,17 @@ export interface OrganizationWorkshop {
   createdAt: string;
 }
 
+export interface MemberProfileDetails {
+  fullName: string;
+  position: string;
+  avatarUrl?: string;
+  phone?: string;
+  telegram?: string;
+  birthday?: string;
+  workSchedule?: string;
+  bio?: string;
+}
+
 export interface OrganizationMember {
   orgId: string;
   userId: string;
@@ -86,6 +97,12 @@ export interface OrganizationMember {
   joinedAt: string;
   loginId?: string;
   email?: string;
+  avatarUrl?: string;
+  phone?: string;
+  telegram?: string;
+  birthday?: string;
+  workSchedule?: string;
+  bio?: string;
 }
 
 export interface OrganizationInvite {

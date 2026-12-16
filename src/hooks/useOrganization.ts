@@ -396,11 +396,23 @@ export function useOrganization({
   );
 
   const handleUpdateMyProfile = useCallback(
-    async (fullName: string, position: string): Promise<boolean> => {
+    async (
+      fullName: string,
+      position: string,
+      extra?: {
+        avatarUrl?: string;
+        phone?: string;
+        telegram?: string;
+        birthday?: string;
+        workSchedule?: string;
+        bio?: string;
+      }
+    ): Promise<boolean> => {
       try {
         const res = await updateMyOrgProfile({
           fullName,
           position,
+          ...extra,
           orgId: context.organization?.id ?? null,
           currentUserId: authUserId,
           currentRole: context.membership?.role ?? null,

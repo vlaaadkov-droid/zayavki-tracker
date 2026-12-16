@@ -14,6 +14,7 @@ import { FilterBar, type BuyerQueueFilter, type RequestsViewMode } from './compo
 import { Header } from './components/Header';
 import { InviteConfirmModal } from './components/InviteConfirmModal';
 import { ItemEditModal } from './components/ItemEditModal';
+import { ProfileModal } from './components/ProfileModal';
 import { QuickDraftModal } from './components/QuickDraftModal';
 import { RequestDetailDrawer } from './components/RequestDetailDrawer';
 import { HomeDashboardView } from './components/HomeDashboardView';
@@ -37,6 +38,7 @@ import { useApprovalsAndNotifications } from './hooks/useApprovalsAndNotificatio
 import { useAuthAndSettings } from './hooks/useAuthAndSettings';
 import { useCatalog } from './hooks/useCatalog';
 import { useOrganization } from './hooks/useOrganization';
+import { useOrgPresence } from './hooks/useOrgPresence';
 import { useRequests } from './hooks/useRequests';
 import { useSiteBudgets } from './hooks/useSiteBudgets';
 import { notifyOrgRequestEvent } from './services/commentService';
@@ -168,6 +170,7 @@ export function App() {
     []
   );
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [commentsRealtimeVersion, setCommentsRealtimeVersion] = useState(0);
   const [emailLogVersion, setEmailLogVersion] = useState(0);
   const [suppliers, setSuppliers] = useState<OrganizationSupplier[]>([]);
@@ -455,6 +458,8 @@ export function App() {
   const clearAdminSessionMode = useCallback(() => {
     setAdminSessionMode(null);
   }, []);
+
+  const onlineUserIds = useOrgPresence(organization?.id ?? null, authUser?.id ?? null);
 
   const isRealAdmin = membership?.role === 'admin';
   const isAdminInInitiatorMode = isRealAdmin && adminSessionMode === 'initiator';
@@ -1149,6 +1154,20 @@ export function App() {
           organizationName={organization?.name ?? null}
           orgRole={effectiveMembership?.role ?? null}
           orgPosition={effectiveMembership?.position ?? null}
+          userFullName={
+            (membership?.fullName?.trim() && membership.fullName.trim() !== userLoginId
+              ? membership.fullName.trim()
+              : typeof authUser?.user_metadata?.full_name === 'string'
+                ? authUser.user_metadata.full_name.trim()
+                : membership?.fullName?.trim()) ?? ''
+          }
+          userEmail={authUser?.email ?? null}
+          userAvatarUrl={
+            membership?.avatarUrl ||
+            (typeof authUser?.user_metadata?.avatar_url === 'string'
+              ? authUser.user_metadata.avatar_url
+              : '')
+          }
           storageMode={storageService.mode}
           localBackupPendingCount={localBackupCount}
           notifications={notifications}
@@ -1168,6 +1187,15 @@ export function App() {
             setSettingsTab('profile');
             setIsSettingsOpen(true);
           }}
+          onOpenProfile={() => setIsProfileModalOpen(true)}
+          onSignOut={
+            authUser
+              ? async () => {
+                  clearAdminSessionMode();
+                  await handleSignOut();
+                }
+              : undefined
+          }
           onTriggerExcelUpload={() => excelInputRef.current?.click()}
           onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
           onOpenWelcome={() => setIsWelcomeOpen(true)}
@@ -1657,6 +1685,7 @@ export function App() {
               requestsCount={visibleRequests.length}
               itemsCount={visibleRequests.reduce((acc, r) => acc + r.items.length, 0)}
               currentUserId={authUser?.id ?? null}
+              onlineUserIds={onlineUserIds}
               onRefresh={() => void refreshOrganization()}
               onCreateOrganization={handleCreateOrganization}
               onRenameOrganization={handleRenameOrganization}
@@ -1935,6 +1964,81 @@ export function App() {
           onTogglePush={handleTogglePush}
           onSendTestPush={handleSendTestPush}
           onRefreshPushDiagnostics={refreshPushDiagnostics}
+        />
+
+        <ProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => setIsProfileModalOpen(false)}
+          userEmail={authUser?.email ?? null}
+          userFullName={
+            (membership?.fullName?.trim() && membership.fullName.trim() !== userLoginId
+              ? membership.fullName.trim()
+              : typeof authUser?.user_metadata?.full_name === 'string'
+                ? authUser.user_metadata.full_name.trim()
+                : membership?.fullName?.trim()) ?? ''
+          }
+          userPosition={
+            (membership?.position?.trim() ||
+              (typeof authUser?.user_metadata?.position === 'string'
+                ? authUser.user_metadata.position.trim()
+                : '')) ?? ''
+          }
+          userAvatarUrl={
+            membership?.avatarUrl ||
+            (typeof authUser?.user_metadata?.avatar_url === 'string'
+              ? authUser.user_metadata.avatar_url
+              : '')
+          }
+          userPhone={
+            membership?.phone ||
+            (typeof authUser?.user_metadata?.phone === 'string'
+              ? authUser.user_metadata.phone
+              : '')
+          }
+          userTelegram={
+            membership?.telegram ||
+            (typeof authUser?.user_metadata?.telegram === 'string'
+              ? authUser.user_metadata.telegram
+              : '')
+          }
+          userBirthday={
+            membership?.birthday ||
+            (typeof authUser?.user_metadata?.birthday === 'string'
+              ? authUser.user_metadata.birthday
+              : '')
+          }
+          userWorkSchedule={
+            membership?.workSchedule ||
+            (typeof authUser?.user_metadata?.work_schedule === 'string'
+              ? authUser.user_metadata.work_schedule
+              : '')
+          }
+          userBio={
+            membership?.bio ||
+            (typeof authUser?.user_metadata?.bio === 'string'
+              ? authUser.user_metadata.bio
+              : '')
+          }
+          emailSignature={emailSignature}
+          orgRole={effectiveMembership?.role ?? null}
+          siteName={
+            membership?.siteId ? sitesMap[membership.siteId] ?? null : null
+          }
+          onSaveProfile={
+            authUser
+              ? async (p) =>
+                  handleUpdateMyProfile(p.fullName, p.position, {
+                    avatarUrl: p.avatarUrl,
+                    phone: p.phone,
+                    telegram: p.telegram,
+                    birthday: p.birthday,
+                    workSchedule: p.workSchedule,
+                    bio: p.bio,
+                  })
+              : undefined
+          }
+          onSaveEmailSignature={handleSaveEmailSignature}
+          onNotify={showToast}
         />
 
         <WelcomeModal

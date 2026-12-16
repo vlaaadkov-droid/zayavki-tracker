@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
+  ChevronDown,
   ClipboardList,
   FileSpreadsheet,
   HelpCircle,
   Home,
+  LogOut,
   Moon,
   Package,
   Plus,
   Settings,
   ShieldCheck,
   Sun,
+  UserPen,
   Wallet,
 } from 'lucide-react';
+import { getPublicMemberRoleShortLabel } from '../constants/organization';
+import { formatShortPersonName, getInitials } from '../utils/avatar';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
 import type { Theme } from '../hooks/useTheme';
@@ -30,6 +35,9 @@ interface HeaderProps {
   organizationName?: string | null;
   orgRole?: OrgRole | null;
   orgPosition?: string | null;
+  userFullName?: string;
+  userEmail?: string | null;
+  userAvatarUrl?: string;
   storageMode: StorageMode;
   localBackupPendingCount: number;
   notifications: AppNotification[];
@@ -46,6 +54,8 @@ interface HeaderProps {
   onArchiveAllNotifications?: () => Promise<void>;
   onOpenNotificationTarget: (notification: AppNotification) => void;
   onOpenSettings: () => void;
+  onOpenProfile?: () => void;
+  onSignOut?: () => void;
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
   onOpenWelcome?: () => void;
@@ -62,6 +72,10 @@ export function Header({
   unsetBudgetsCount = 0,
   organizationName,
   orgRole,
+  orgPosition,
+  userFullName = '',
+  userEmail = null,
+  userAvatarUrl = '',
   storageMode,
   localBackupPendingCount,
   notifications,
@@ -78,6 +92,8 @@ export function Header({
   onArchiveAllNotifications,
   onOpenNotificationTarget,
   onOpenSettings,
+  onOpenProfile,
+  onSignOut,
   onTriggerExcelUpload,
   onOpenQuickDraft,
   onOpenWelcome,
@@ -92,6 +108,31 @@ export function Header({
   const navRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Partial<Record<AppView, HTMLButtonElement | null>>>({});
   const [hoveredView, setHoveredView] = useState<AppView | null>(null);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isProfileMenuOpen]);
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number; opacity: number }>({
     left: 0,
     width: 0,
@@ -252,7 +293,7 @@ export function Header({
 
   return (
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-[#2563EB]/[0.16] dark:border-white/[0.1]">
-      <div className="mx-auto max-w-[1440px] px-2.5 py-2.5 sm:px-6 space-y-2 md:space-y-0">
+      <div className="w-full px-3 py-2.5 sm:px-6 lg:px-8 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
             <button
@@ -264,6 +305,11 @@ export function Header({
               <BrandLogoOrbit size="sm" />
               <div className="py-0.5">
                 <BrandWordmark size="sm" as="h1" />
+                {organizationName && (
+                  <div className="hidden sm:block max-w-[190px] truncate text-[10.5px] font-medium text-[#475569] dark:text-[#94A3B8]">
+                    {organizationName}
+                  </div>
+                )}
               </div>
             </button>
 
@@ -433,6 +479,93 @@ export function Header({
                   <span className="hidden sm:inline">Новая заявка</span>
                 </button>
               </>
+            )}
+
+            {onOpenProfile && (
+              <div ref={profileMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsProfileMenuOpen((v) => !v)}
+                  aria-expanded={isProfileMenuOpen}
+                  aria-label="Меню профиля"
+                  className="inline-flex h-9 md:h-10 items-center gap-2 rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] p-0.5 xl:pr-3 text-left shadow-xs transition hover:border-[#0062CC]/45 hover:bg-white dark:border-white/[0.14] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
+                >
+                  <span className="relative inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
+                    {userAvatarUrl ? (
+                      <img
+                        src={userAvatarUrl}
+                        alt={userFullName || 'Профиль'}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span>{getInitials(userFullName, userEmail)}</span>
+                    )}
+                  </span>
+                  <span className="hidden xl:block max-w-[140px] leading-tight">
+                    <span className="block truncate text-[12px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                      {formatShortPersonName(userFullName, userEmail)}
+                    </span>
+                    <span className="block truncate text-[10.5px] text-[#475569] dark:text-[#94A3B8]">
+                      {orgRole
+                        ? getPublicMemberRoleShortLabel(orgRole, orgPosition)
+                        : orgPosition || 'Профиль'}
+                    </span>
+                  </span>
+                  <ChevronDown className="hidden xl:block h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
+                </button>
+
+                {isProfileMenuOpen && (
+                  <div className="ios-sheet absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl p-1.5 shadow-xl">
+                    <div className="border-b border-slate-900/[0.08] px-3 py-2 dark:border-white/[0.08]">
+                      <div className="truncate text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                        {userFullName || 'Профиль'}
+                      </div>
+                      {userEmail && (
+                        <div className="truncate text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                          {userEmail}
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          onOpenProfile();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
+                      >
+                        <UserPen className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                        <span>Редактировать профиль</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          onOpenSettings();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-[#475569] dark:text-[#CBD5E1]" />
+                        <span>Настройки</span>
+                      </button>
+                      {onSignOut && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            onSignOut();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#D70015] transition hover:bg-[#FF3B30]/10 dark:text-[#FF6961] dark:hover:bg-[#FF453A]/15"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>Выйти</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

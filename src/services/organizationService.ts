@@ -251,14 +251,64 @@ export async function fetchMyOrganizationContext(
       ? payload.canCreateOrganization
       : isPlatformAdmin;
 
+  let membersList = Array.isArray(payload.members) ? payload.members : [];
+  let membershipItem = payload.membership ?? null;
+  const orgItem = payload.organization ?? null;
+
+  if (orgItem?.id && membersList.length > 0) {
+    try {
+      const { data: profilesData, error: profilesError } = await client.rpc(
+        'get_org_member_profiles',
+        { p_org_id: orgItem.id }
+      );
+      if (!profilesError && Array.isArray(profilesData)) {
+        const profileMap = new Map<
+          string,
+          {
+            avatarUrl?: string;
+            phone?: string;
+            telegram?: string;
+            birthday?: string;
+            workSchedule?: string;
+            bio?: string;
+          }
+        >();
+        for (const p of profilesData as Array<Record<string, unknown>>) {
+          if (typeof p.userId === 'string') {
+            profileMap.set(p.userId, {
+              avatarUrl: typeof p.avatarUrl === 'string' ? p.avatarUrl : '',
+              phone: typeof p.phone === 'string' ? p.phone : '',
+              telegram: typeof p.telegram === 'string' ? p.telegram : '',
+              birthday: typeof p.birthday === 'string' ? p.birthday : '',
+              workSchedule: typeof p.workSchedule === 'string' ? p.workSchedule : '',
+              bio: typeof p.bio === 'string' ? p.bio : '',
+            });
+          }
+        }
+        membersList = membersList.map((m) => {
+          const extra = profileMap.get(m.userId);
+          return extra ? { ...m, ...extra } : m;
+        });
+        if (membershipItem) {
+          const myExtra = profileMap.get(membershipItem.userId);
+          if (myExtra) {
+            membershipItem = { ...membershipItem, ...myExtra };
+          }
+        }
+      }
+    } catch {
+      // Миграция v11 ещё не применена — продолжаем без расширенных полей
+    }
+  }
+
   return {
     isPlatformAdmin,
     canCreateOrganization,
     ownedOrganizationsCount,
     organizations: Array.isArray(payload.organizations) ? payload.organizations : [],
-    organization: payload.organization ?? null,
-    membership: payload.membership ?? null,
-    members: Array.isArray(payload.members) ? payload.members : [],
+    organization: orgItem,
+    membership: membershipItem,
+    members: membersList,
     sites: Array.isArray(payload.sites) ? payload.sites : [],
     workshops: Array.isArray(payload.workshops) ? payload.workshops : [],
     invites: Array.isArray(payload.invites) ? payload.invites : [],
@@ -565,6 +615,12 @@ export async function updateMyOrgProfile(
   params: {
     fullName: string;
     position?: string;
+    avatarUrl?: string;
+    phone?: string;
+    telegram?: string;
+    birthday?: string;
+    workSchedule?: string;
+    bio?: string;
     orgId?: string | null;
     currentUserId?: string | null;
     currentRole?: OrgRole | null;
@@ -575,6 +631,13 @@ export async function updateMyOrgProfile(
 ): Promise<UpdateMyProfileResult> {
   const cleanFullName = params.fullName.trim();
   const cleanPosition = (params.position ?? '').trim();
+  const hasExtendedFields =
+    params.avatarUrl !== undefined ||
+    params.phone !== undefined ||
+    params.telegram !== undefined ||
+    params.birthday !== undefined ||
+    params.workSchedule !== undefined ||
+    params.bio !== undefined;
 
   if (cleanFullName.length < 2) {
     throw new Error('Укажите имя и фамилию (минимум 2 символа)');
@@ -588,16 +651,44 @@ export async function updateMyOrgProfile(
     };
   }
 
+  const userMetaData: Record<string, string> = {
+    full_name: cleanFullName,
+    position: cleanPosition,
+  };
+  if (params.avatarUrl !== undefined) userMetaData.avatar_url = params.avatarUrl.trim();
+  if (params.phone !== undefined) userMetaData.phone = params.phone.trim();
+  if (params.telegram !== undefined) userMetaData.telegram = params.telegram.trim();
+  if (params.birthday !== undefined) userMetaData.birthday = params.birthday.trim();
+  if (params.workSchedule !== undefined) userMetaData.work_schedule = params.workSchedule.trim();
+  if (params.bio !== undefined) userMetaData.bio = params.bio.trim();
+
   const { error: metaError } = await client.auth.updateUser({
-    data: {
-      full_name: cleanFullName,
-      position: cleanPosition,
-    },
+    data: userMetaData,
   });
   if (metaError) {
     throw new Error(
       metaError.message || 'Не удалось сохранить ФИО и должность в аккаунте'
     );
+  }
+
+  if (hasExtendedFields) {
+    const { error: extError } = await client.rpc('update_my_org_profile_extended', {
+      p_full_name: cleanFullName,
+      p_position: cleanPosition,
+      p_avatar_url: params.avatarUrl ?? null,
+      p_phone: params.phone ?? null,
+      p_telegram: params.telegram ?? null,
+      p_birthday: params.birthday ?? null,
+      p_work_schedule: params.workSchedule ?? null,
+      p_bio: params.bio ?? null,
+    });
+    if (!extError) {
+      return {
+        fullName: cleanFullName,
+        position: cleanPosition,
+        syncedToCompany: true,
+      };
+    }
   }
 
   const { error } = await client.rpc('update_my_org_profile', {

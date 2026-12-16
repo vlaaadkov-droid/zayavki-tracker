@@ -48,6 +48,7 @@ import type {
 } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
 import { getBudgetViewerRoles } from '../utils/budget';
+import { getInitials } from '../utils/avatar';
 import { CustomSelect } from './CustomSelect';
 
 interface CompanyViewProps {
@@ -69,6 +70,7 @@ interface CompanyViewProps {
   requestsCount?: number;
   itemsCount?: number;
   currentUserId: string | null;
+  onlineUserIds?: Set<string>;
   onRefresh: () => void;
   onCreateOrganization: (
     name: string,
@@ -153,6 +155,7 @@ export function CompanyView({
   requestsCount = 0,
   itemsCount = 0,
   currentUserId,
+  onlineUserIds,
   onRefresh,
   onCreateOrganization,
   onRenameOrganization,
@@ -239,6 +242,11 @@ export function CompanyView({
   const [showDeleteOrgConfirm, setShowDeleteOrgConfirm] = useState(false);
   const [deleteOrgConfirmName, setDeleteOrgConfirmName] = useState('');
   const [isDeletingOrg, setIsDeletingOrg] = useState(false);
+
+  const [showAllMembers, setShowAllMembers] = useState(false);
+  const [expandedMemberUserId, setExpandedMemberUserId] = useState<string | null>(null);
+  const [showAddSiteForm, setShowAddSiteForm] = useState(false);
+  const [showInviteForm, setShowInviteForm] = useState(false);
 
   const isOrgAdmin = membership?.role === 'admin';
   const activeSites = sites.filter((s) => !s.isArchived);
@@ -610,7 +618,7 @@ export function CompanyView({
           <div className="flex flex-wrap items-center gap-2">
             <Building2 className="h-5 w-5 text-[#0062CC] dark:text-[#64D2FF]" />
             <h2 className="text-base font-semibold text-[#1C1C1E] sm:text-lg dark:text-[#F5F5F7]">
-              {organization.name}
+              Управление компанией и подразделениями
             </h2>
             {membership && (
               membership.role === 'admin' ? (
@@ -618,7 +626,7 @@ export function CompanyView({
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${PUBLIC_ADMIN_ROLE_BADGE_CLASS}`}
                   >
-                    Ваша роль: {getPublicAdminRoleLabel(membership.position)}
+                    {getPublicAdminRoleLabel(membership.position)}
                   </span>
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${ORG_ROLE_META.admin.badgeClass}`}
@@ -632,20 +640,20 @@ export function CompanyView({
                     ORG_ROLE_META[membership.role].badgeClass
                   }`}
                 >
-                  Ваша роль: {ORG_ROLE_META[membership.role].label}
+                  {ORG_ROLE_META[membership.role].label}
                 </span>
               )
             )}
           </div>
           <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
-            Участников: {members.filter((m) => m.isActive).length} · Площадок:{' '}
-            {activeSites.length} · Строгая изоляция данных компании
+            {organization.name} · Площадок: {activeSites.length} · Участников:{' '}
+            {members.filter((m) => m.isActive).length}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {organizations.length > 0 && (
-            <div className="w-full sm:w-56">
+            <div className="w-full sm:w-52">
               <CustomSelect<string>
                 value={activeWorkspaceId}
                 onChange={(id) => void onSelectWorkspace(id)}
@@ -666,23 +674,16 @@ export function CompanyView({
 
           <button
             type="button"
-            onClick={() => setShowJoinOrgForm((prev) => !prev)}
-            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#248A3D]/25 bg-[#34C759]/10 px-3.5 text-xs font-semibold text-[#1B7A34] dark:border-[#30D158]/25 dark:bg-[#30D158]/15 dark:text-[#30D158]"
+            onClick={() => {
+              const next = !(showJoinOrgForm || showNewOrgForm);
+              setShowJoinOrgForm(next);
+              setShowNewOrgForm(canCreateOrganization ? next : false);
+            }}
+            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 text-xs font-semibold text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
           >
             <UserPlus className="h-3.5 w-3.5" />
-            <span>+ Вступить в компанию</span>
+            <span>{showJoinOrgForm || showNewOrgForm ? 'Скрыть' : 'Создать / Вступить'}</span>
           </button>
-
-          {canCreateOrganization && (
-            <button
-              type="button"
-              onClick={() => setShowNewOrgForm((prev) => !prev)}
-              className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3.5 text-xs font-semibold text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Новая компания</span>
-            </button>
-          )}
 
           {(isOrgAdmin || organization.canDelete || isPlatformAdmin) && onRenameOrganization && (
             <button
@@ -700,7 +701,7 @@ export function CompanyView({
               className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.14] bg-white px-3.5 text-xs font-semibold text-[#0F172A] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
             >
               <Settings className="h-3.5 w-3.5" />
-              <span>Настройки компании</span>
+              <span>Настройки</span>
             </button>
           )}
 
@@ -731,17 +732,20 @@ export function CompanyView({
             type="button"
             onClick={onRefresh}
             disabled={isLoading}
-            className="ios-pill-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+            aria-label="Обновить данные компании"
+            className="ios-pill-btn inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-900/[0.12] bg-white text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Обновить</span>
           </button>
         </div>
       </div>
 
-      {canCreateOrganization && showNewOrgForm && createCompanyForm}
-
-      {showJoinOrgForm && joinCompanyCard}
+      {(showJoinOrgForm || (canCreateOrganization && showNewOrgForm)) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {canCreateOrganization && showNewOrgForm && createCompanyForm}
+          {showJoinOrgForm && joinCompanyCard}
+        </div>
+      )}
 
       {showOrgSettings && onRenameOrganization && (
         <form
@@ -852,202 +856,191 @@ export function CompanyView({
         </form>
       )}
 
-      {/* Ключи доступа (только Админ компании) */}
-      {isOrgAdmin && (
-        <div className="ios-card space-y-4 rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-            <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Доступ сотрудников в «{organization.name}»
-            </h3>
+      {/* 2-колоночная сетка: Структура компании и Участники/Приглашения */}
+
+      {/* Сотрудники и Площадки */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+        {/* Правая колонка: Участники и приглашения */}
+        <div className="ios-card space-y-4 rounded-3xl p-4 sm:p-5 lg:order-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Участники и приглашения
+                </h3>
+              </div>
+              <p className="mt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                Команда ({members.length}) и пригласительные коды
+              </p>
+            </div>
+            {isOrgAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowInviteForm((v) => !v)}
+                className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{showInviteForm ? 'Скрыть' : 'Создать приглашение'}</span>
+              </button>
+            )}
           </div>
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (isCreatingInvite) return;
-              setIsCreatingInvite(true);
-              try {
-                const created = await onCreateInvite({
-                  role: inviteRole,
-                  siteId: inviteSiteId === 'none' ? null : inviteSiteId,
-                  label: inviteLabel,
-                });
-                if (created) {
-                  setInviteLabel('');
-                  setLastCreatedInvite(created);
+          {isOrgAdmin && showInviteForm && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (isCreatingInvite) return;
+                setIsCreatingInvite(true);
+                try {
+                  const created = await onCreateInvite({
+                    role: inviteRole,
+                    siteId: inviteSiteId === 'none' ? null : inviteSiteId,
+                    label: inviteLabel,
+                  });
+                  if (created) {
+                    setInviteLabel('');
+                    setLastCreatedInvite(created);
+                    setShowInviteForm(false);
+                  }
+                } finally {
+                  setIsCreatingInvite(false);
                 }
-              } finally {
-                setIsCreatingInvite(false);
-              }
-            }}
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end"
-          >
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Роль сотрудника
-              </label>
-              <CustomSelect<OrgRole>
-                value={inviteRole}
-                onChange={setInviteRole}
-                variant="field"
-                ariaLabel="Роль для ключа доступа"
-                options={ORG_ROLE_ORDER.map((r) => ({
-                  value: r,
-                  label: ORG_ROLE_META[r].label,
-                }))}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Площадка (опционально)
-              </label>
-              <CustomSelect<string>
-                value={inviteSiteId}
-                onChange={setInviteSiteId}
-                variant="field"
-                ariaLabel="Площадка для ключа доступа"
-                options={siteOptionsForSelect}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Кому (пометка)
-              </label>
-              <input
-                type="text"
-                value={inviteLabel}
-                onChange={(e) => setInviteLabel(e.target.value)}
-                placeholder="Напр.: Антон (поставщик)"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isCreatingInvite}
-              className="ios-btn-blue inline-flex h-[38px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+              }}
+              className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 sm:grid-cols-2 dark:border-white/[0.09] dark:bg-white/[0.035]"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Выпустить ключ</span>
-            </button>
-          </form>
-
-          {lastCreatedInvite && (
-            <div className="rounded-2xl border border-[#34C759]/30 bg-[#34C759]/10 p-3.5 dark:border-[#30D158]/30 dark:bg-[#30D158]/12">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-[#1B7A34] dark:text-[#30D158]">
-                    Ключ доступа выпущен (действует 7 дней)
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                      {lastCreatedInvite.code}
-                    </span>
-                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                      {ORG_ROLE_META[lastCreatedInvite.role].label}
-                    </span>
-                  </div>
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                  Роль сотрудника
+                </label>
+                <CustomSelect<OrgRole>
+                  value={inviteRole}
+                  onChange={setInviteRole}
+                  variant="field"
+                  ariaLabel="Роль для ключа доступа"
+                  options={ORG_ROLE_ORDER.map((r) => ({
+                    value: r,
+                    label: ORG_ROLE_META[r].label,
+                  }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                  Площадка (опционально)
+                </label>
+                <CustomSelect<string>
+                  value={inviteSiteId}
+                  onChange={setInviteSiteId}
+                  variant="field"
+                  ariaLabel="Площадка для ключа доступа"
+                  options={siteOptionsForSelect}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                  Подпись (необязательно)
+                </label>
+                <input
+                  type="text"
+                  value={inviteLabel}
+                  onChange={(e) => setInviteLabel(e.target.value)}
+                  placeholder="Напр.: Антон (поставщик)"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="flex items-end">
                 <button
-                  type="button"
-                  onClick={() => setLastCreatedInvite(null)}
-                  className="text-xs text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-white"
+                  type="submit"
+                  disabled={isCreatingInvite}
+                  className="ios-btn-blue inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
                 >
-                  Скрыть
+                  {isCreatingInvite ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-3.5 w-3.5" />
+                  )}
+                  <span>Создать код</span>
                 </button>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onCopyText(
-                      buildInviteUrl(lastCreatedInvite.code),
-                      `Ссылка доступа ${lastCreatedInvite.code} скопирована`
-                    )
-                  }
-                  className="ios-btn-blue inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white"
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  <span>Скопировать ссылку</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onCopyText(
-                      lastCreatedInvite.code,
-                      `Код ${lastCreatedInvite.code} скопирован`
-                    )
-                  }
-                  className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Скопировать код</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const invSite = sites.find((s) => s.id === lastCreatedInvite.siteId);
-                    onCopyText(
-                      buildInviteShareText({
-                        code: lastCreatedInvite.code,
-                        orgName: organization.name,
-                        roleLabel: ORG_ROLE_META[lastCreatedInvite.role].label,
-                        siteName: invSite?.name ?? null,
-                      }),
-                      'Текст приглашения со ссылкой и кодом скопирован'
-                    );
-                  }}
-                  className="ios-pill-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/[0.12] bg-white px-3 text-xs font-medium text-[#1C1C1E] dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Скопировать текст целиком</span>
-                </button>
+            </form>
+          )}
+
+          {isOrgAdmin && lastCreatedInvite && (
+            <div className="rounded-2xl border border-[#34C759]/35 bg-[#34C759]/10 p-3 dark:border-[#30D158]/35 dark:bg-[#30D158]/15">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#1B7A34] dark:text-[#30D158]">
+                  Код создан: <span className="font-mono">{lastCreatedInvite.code}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCopyText(
+                        buildInviteUrl(lastCreatedInvite.code),
+                        'Ссылка приглашения скопирована'
+                      )
+                    }
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-medium text-[#0F172A] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  >
+                    <Link2 className="h-3 w-3" />
+                    <span>Ссылка</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCopyText(lastCreatedInvite.code, `Код ${lastCreatedInvite.code} скопирован`)
+                    }
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-medium text-[#0F172A] dark:bg-zinc-900 dark:text-[#F5F5F7]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>Код</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
-          {invites.length > 0 && (
-            <div className="space-y-2 pt-1">
-              <div className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
-                Активные ключи доступа ({invites.length})
+          {isOrgAdmin && invites.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                Активные приглашения ({invites.length})
               </div>
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              <div className="space-y-2">
                 {invites.map((inv) => {
                   const invSite = sites.find((s) => s.id === inv.siteId);
                   return (
                     <div
                       key={inv.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] px-3 py-2.5 dark:border-white/[0.09] dark:bg-white/[0.035]"
+                      className="rounded-2xl border border-slate-900/[0.08] bg-slate-900/[0.025] p-3 text-xs dark:border-white/[0.09] dark:bg-white/[0.035]"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                            {inv.code}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                              ORG_ROLE_META[inv.role].badgeClass
-                            }`}
-                          >
-                            {ORG_ROLE_META[inv.role].shortLabel}
-                          </span>
-                          {invSite && (
-                            <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 text-xs text-[#475569] dark:bg-white/[0.08] dark:text-[#D1D1D6]">
-                              {invSite.name}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-sm font-bold text-[#0F172A] dark:text-[#F5F5F7]">
+                              Код: {inv.code}
                             </span>
-                          )}
+                            {inv.label && (
+                              <span className="text-[#475569] dark:text-[#CBD5E1]">
+                                · {inv.label}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+                            Роль: {ORG_ROLE_META[inv.role].label}
+                            {invSite ? ` · ${invSite.name}` : ''} · до {formatDate(inv.expiresAt)}
+                          </div>
                         </div>
-                        <div className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                          {inv.label ? `${inv.label} · ` : ''}
-                          Использовано: {inv.usesCount}/{inv.maxUses} · до{' '}
-                          {formatDate(inv.expiresAt)}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteInvite(inv.id)}
+                          title="Отозвать ключ доступа"
+                          className="inline-flex h-7 items-center gap-1 rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 px-2.5 text-[11px] font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
+                        >
+                          <X className="h-3 w-3" />
+                          <span>Отозвать</span>
+                        </button>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -1056,20 +1049,20 @@ export function CompanyView({
                               `Ссылка доступа ${inv.code} скопирована`
                             )
                           }
-                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+                          className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-[11px] font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
                           <Link2 className="h-3 w-3" />
-                          <span>Ссылка</span>
+                          <span>Скопировать ссылку</span>
                         </button>
                         <button
                           type="button"
                           onClick={() =>
                             onCopyText(inv.code, `Код ${inv.code} скопирован`)
                           }
-                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+                          className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-[11px] font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
                           <Copy className="h-3 w-3" />
-                          <span>Код</span>
+                          <span>Скопировать код</span>
                         </button>
                         <button
                           type="button"
@@ -1084,21 +1077,10 @@ export function CompanyView({
                               'Текст приглашения скопирован'
                             );
                           }}
-                          title="Скопировать текст со ссылкой и кодом (удобно для iPhone PWA)"
-                          className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-xs font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
+                          className="ios-pill-btn inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.12] bg-white px-2.5 text-[11px] font-medium dark:border-white/[0.12] dark:bg-white/[0.08]"
                         >
                           <Copy className="h-3 w-3" />
                           <span>Текст</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteInvite(inv.id)}
-                          aria-label={`Отозвать ключ доступа ${inv.code}`}
-                          title="Отозвать ключ доступа"
-                          className="inline-flex h-8 items-center gap-1 rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/10 px-2.5 text-xs font-medium text-[#D70015] dark:border-[#FF453A]/30 dark:bg-[#FF453A]/15 dark:text-[#FF6961]"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          <span>Отозвать</span>
                         </button>
                       </div>
                     </div>
@@ -1107,27 +1089,12 @@ export function CompanyView({
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Сотрудники и Площадки */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Сотрудники */}
-        <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5 lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
-              <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                Сотрудники ({members.length})
-              </h3>
-            </div>
-            <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-              Сотрудник площадки видит заявки своей площадки
-            </span>
-          </div>
 
           <div className="space-y-2.5">
-            {members.map((member) => {
+            <div className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+              Текущие участники ({members.length})
+            </div>
+            {(showAllMembers ? members : members.slice(0, 5)).map((member) => {
               const memberSite = sites.find((s) => s.id === member.siteId);
               const isSelf = member.userId === currentUserId;
               const isBusy = busyMemberId === member.userId;
@@ -1156,8 +1123,28 @@ export function CompanyView({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedMemberUserId((prev) =>
+                          prev === member.userId ? null : member.userId
+                        )
+                      }
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
+                      <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
+                        {member.avatarUrl ? (
+                          <img
+                            src={member.avatarUrl}
+                            alt={member.fullName || 'Аватар'}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span>{getInitials(member.fullName, member.email)}</span>
+                        )}
+                      </span>
+                      <span className="min-w-0 space-y-0.5">
+                      <span className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                           {member.fullName ||
                             (member.loginId ? `@${member.loginId}` : member.email) ||
@@ -1184,47 +1171,75 @@ export function CompanyView({
                             {ORG_ROLE_META.admin.label}
                           </span>
                         )}
+                        {onlineUserIds?.has(member.userId) && member.isActive && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#34C759]/30 bg-[#34C759]/15 px-2 py-0.5 text-[10.5px] font-semibold text-[#1B7A34] dark:border-[#30D158]/30 dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#34C759] dark:bg-[#30D158]" />
+                            <span>В сети</span>
+                          </span>
+                        )}
                         {!member.isActive && (
                           <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-xs font-semibold text-[#C41E14] dark:text-[#FF6961]">
                             Отключён
                           </span>
                         )}
-                        {canEditProfile && !isEditingThisProfile && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingProfileUserId(member.userId);
-                              setEditFullNameDraft(
-                                hasPlaceholderName ? '' : member.fullName.trim()
-                              );
-                              setEditPositionDraft(member.position.trim());
-                            }}
-                            title="Изменить ФИО и должность"
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition ${
-                              isSelf && hasPlaceholderName
-                                ? 'bg-[#0062CC]/12 text-[#0062CC] hover:bg-[#0062CC]/20 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
-                                : 'text-[#475569] hover:bg-slate-900/[0.08] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-white'
-                            }`}
-                          >
-                            <Pencil className="h-2.5 w-2.5" />
-                            <span>
-                              {isSelf && hasPlaceholderName ? 'Указать ФИО и должность' : 'ФИО и должность'}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
                         {showSeparatePosition && <span>{member.position}</span>}
                         {member.loginId && <span className="font-mono">@{member.loginId}</span>}
-                        {member.email && <span className="break-all">{member.email}</span>}
                         {memberSite && (
                           <span className="inline-flex items-center gap-1 text-[#1C1C1E] dark:text-[#E5E5EA]">
                             <MapPin className="h-3 w-3 text-[#0062CC] dark:text-[#64D2FF]" />
                             {memberSite.name}
                           </span>
                         )}
-                      </div>
+                      </span>
+                      </span>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {canEditProfile && !isEditingThisProfile && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProfileUserId(member.userId);
+                            setEditFullNameDraft(
+                              hasPlaceholderName ? '' : member.fullName.trim()
+                            );
+                            setEditPositionDraft(member.position.trim());
+                          }}
+                          title="Изменить ФИО и должность"
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[#475569] transition hover:bg-slate-900/[0.08] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-white"
+                        >
+                          <Pencil className="h-2.5 w-2.5" />
+                        </button>
+                      )}
                     </div>
+                  </div>
+
+                  {expandedMemberUserId === member.userId && (
+                    member.phone ||
+                    member.telegram ||
+                    member.workSchedule ||
+                    member.birthday ||
+                    member.bio ||
+                    member.email
+                  ) && (
+                    <div className="mt-2.5 grid grid-cols-1 gap-1.5 rounded-xl bg-white/60 p-2.5 text-[11.5px] text-[#334155] sm:grid-cols-2 dark:bg-white/[0.04] dark:text-[#CBD5E1]">
+                      {member.email && <div className="truncate">Email: {member.email}</div>}
+                      {member.phone && <div>Тел.: {member.phone}</div>}
+                      {member.telegram && <div>Telegram: {member.telegram}</div>}
+                      {member.workSchedule && <div>График: {member.workSchedule}</div>}
+                      {member.birthday && <div>Дата рожд.: {member.birthday}</div>}
+                      {member.bio && (
+                        <div className="sm:col-span-2 text-[#475569] dark:text-[#94A3B8]">
+                          {member.bio}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {expandedMemberUserId === member.userId && (
+                    <div className="mt-2.5 space-y-2.5 border-t border-slate-900/[0.08] pt-2.5 dark:border-white/[0.08]">
 
                     {isOrgAdmin && (
                       <div className="flex flex-wrap items-center gap-2">
@@ -1308,7 +1323,8 @@ export function CompanyView({
                         )}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  )}
 
                   {isEditingThisProfile && (
                     <div className="mt-2.5 space-y-2 border-t border-slate-900/[0.08] pt-2.5 dark:border-white/[0.09]">
@@ -1385,19 +1401,47 @@ export function CompanyView({
                 </div>
               );
             })}
+            {members.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setShowAllMembers((v) => !v)}
+                className="ios-pill-btn inline-flex h-9 w-full items-center justify-center rounded-full border border-slate-900/[0.12] bg-white px-4 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+              >
+                {showAllMembers
+                  ? 'Свернуть список участников'
+                  : `Показать всех участников (${members.length})`}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Площадки (добавляет только админ) */}
-        <div className="ios-card space-y-3 rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-            <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Площадки ({activeSites.length})
-            </h3>
+        {/* Левая колонка: Структура компании (площадки и цехи) */}
+        <div className="ios-card space-y-4 rounded-3xl p-4 sm:p-5 lg:order-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Структура компании: {organization.name}
+                </h3>
+              </div>
+              <p className="mt-0.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                Площадки и цехи подразделений ({activeSites.length} площ.)
+              </p>
+            </div>
+            {isOrgAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowAddSiteForm((v) => !v)}
+                className="ios-pill-btn inline-flex h-8 items-center gap-1 rounded-full border border-[#0062CC]/25 bg-[#0062CC]/10 px-3 text-xs font-semibold text-[#0062CC] dark:border-[#64D2FF]/25 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{showAddSiteForm ? 'Скрыть' : 'Добавить площадку'}</span>
+              </button>
+            )}
           </div>
 
-          {isOrgAdmin && (
+          {isOrgAdmin && showAddSiteForm && (
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
