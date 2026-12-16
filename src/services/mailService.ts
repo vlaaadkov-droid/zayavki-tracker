@@ -1010,7 +1010,7 @@ export async function syncKnownEmailsToCloud(
   if (!client) return;
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData.session) return;
-  const trimmed = normalizeKnownEmailEntries(entries).slice(0, 100);
+  const trimmed = normalizeKnownEmailEntries(entries).slice(0, 25);
   await client.auth.updateUser({
     data: { known_emails: trimmed },
   });

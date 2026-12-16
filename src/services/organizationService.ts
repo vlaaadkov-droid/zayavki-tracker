@@ -655,7 +655,11 @@ export async function updateMyOrgProfile(
     full_name: cleanFullName,
     position: cleanPosition,
   };
-  if (params.avatarUrl !== undefined) userMetaData.avatar_url = params.avatarUrl.trim();
+  if (params.avatarUrl !== undefined) {
+    const cleanAvatar = params.avatarUrl.trim();
+    userMetaData.avatar_url =
+      cleanAvatar.startsWith('https://') && cleanAvatar.length <= 500 ? cleanAvatar : '';
+  }
   if (params.phone !== undefined) userMetaData.phone = params.phone.trim();
   if (params.telegram !== undefined) userMetaData.telegram = params.telegram.trim();
   if (params.birthday !== undefined) userMetaData.birthday = params.birthday.trim();

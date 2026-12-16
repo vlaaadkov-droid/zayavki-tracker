@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../services/supabaseClient', () => ({
@@ -8,6 +9,7 @@ vi.mock('../services/supabaseClient', () => ({
 }));
 
 import { validateUploadedFile } from '../services/invoiceFileStore';
+import { updateMyOrgProfile } from '../services/organizationService';
 import {
   clearSecurityEventsForTests,
   getRecentSecurityEvents,
@@ -64,5 +66,38 @@ describe('Stage 5 structured security logging', () => {
       reason: 'disallowed_ext',
       ext: 'html',
     });
+  });
+
+  it('updateMyOrgProfile strips base64 avatar_url from JWT user_metadata while saving it to org profile RPC', async () => {
+    const updateUserSpy = vi.fn().mockResolvedValue({ error: null });
+    const rpcSpy = vi.fn().mockResolvedValue({ error: null });
+    const mockClient = {
+      auth: { updateUser: updateUserSpy },
+      rpc: rpcSpy,
+    } as unknown as SupabaseClient;
+
+    const base64Avatar = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
+    await updateMyOrgProfile(
+      {
+        fullName: 'Ксенофонтов В.',
+        position: 'Инженер',
+        avatarUrl: base64Avatar,
+      },
+      mockClient
+    );
+
+    expect(updateUserSpy).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        full_name: 'Ксенофонтов В.',
+        position: 'Инженер',
+        avatar_url: '',
+      }),
+    });
+    expect(rpcSpy).toHaveBeenCalledWith(
+      'update_my_org_profile_extended',
+      expect.objectContaining({
+        p_avatar_url: base64Avatar,
+      })
+    );
   });
 });
