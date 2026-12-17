@@ -305,14 +305,14 @@ export function RequestDetailDrawer({
 
   const allContacts = getContactsList(workspacePrefs);
   const orgDirectorLoginChips = orgMembers
-    .filter((m) => m.isActive && (m.role === 'director' || m.role === 'admin') && m.loginId)
+    .filter((m) => m.isActive && m.role === 'director' && m.loginId)
     .map((m) => ({
       id: `org-login-${m.userId}`,
       label: `${m.fullName || m.position || m.loginId} · @${m.loginId}`,
       value: normalizeLoginId(m.loginId),
     }));
   const orgDirectorEmailChips = orgMembers
-    .filter((m) => m.isActive && (m.role === 'director' || m.role === 'admin') && m.email)
+    .filter((m) => m.isActive && m.role === 'director' && m.email)
     .map((m) => ({
       id: `org-email-${m.userId}`,
       label: `${m.fullName || m.position || m.email} · ${m.email}`,
@@ -763,7 +763,7 @@ export function RequestDetailDrawer({
     (m) =>
       m.isActive &&
       m.userId !== currentUserId &&
-      (m.role === 'director' || m.role === 'admin') &&
+      m.role === 'director' &&
       Boolean(m.loginId || m.email)
   );
 
@@ -1812,7 +1812,17 @@ export function RequestDetailDrawer({
                       onClick={async () => {
                         if (isOrgMode && onSendForApproval) {
                           if (!preferredDirectorMember) {
-                            setIsApprovalFormOpen(true);
+                            setIsQuickSendingApproval(true);
+                            try {
+                              await onChangeStatus(request, 'waiting_approval');
+                              onDismissApprovalPrompt();
+                              onNotify?.(
+                                'В компании пока нет активного руководителя — заявка переведена в статус «На согласовании». Пригласите руководителя в разделе «Компания».',
+                                'info'
+                              );
+                            } finally {
+                              setIsQuickSendingApproval(false);
+                            }
                             return;
                           }
                           const targetType = preferredDirectorMember.loginId ? 'login' : 'email';
@@ -1970,6 +1980,12 @@ export function RequestDetailDrawer({
                 </div>
               ) : (
                 <>
+                  {isOrgMode && !hasActiveDirector && (
+                    <div className="rounded-xl bg-[#FF9500]/12 px-3 py-2.5 text-xs text-[#B25000] dark:bg-[#FF9F0A]/15 dark:text-[#FFD60A]">
+                      В этой компании пока нет активного участника с ролью «Руководитель».
+                      Пригласите руководителя в разделе «Компания», либо выберите получателя вручную.
+                    </div>
+                  )}
                   <div className="inline-flex rounded-full border border-slate-900/[0.1] bg-slate-900/[0.05] p-1 dark:border-white/[0.1] dark:bg-white/[0.07]">
                     <button
                       type="button"
@@ -2183,6 +2199,25 @@ export function RequestDetailDrawer({
             </section>
             )}
 
+          {isOrgMode &&
+            request.status === 'waiting_approval' &&
+            !hasActiveDirector &&
+            (!latestApproval ||
+              !canDisplayApprovalDecision(request, latestApproval, orgMembers)) && (
+              <section className="ios-card flex items-start gap-2.5 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/[0.06] px-4 py-3 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/[0.08]">
+                <ApprovalClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFD60A]" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Руководитель ещё не вступил в компанию
+                  </div>
+                  <div className="text-[#475569] dark:text-[#CBD5E1]">
+                    В этой компании пока нет активного участника с ролью «Руководитель».
+                    Пригласите руководителя в разделе «Компания», чтобы он мог согласовать заявку.
+                  </div>
+                </div>
+              </section>
+            )}
+
           {/* Текущий статус согласования в приложении */}
           {latestApproval &&
             canDisplayApprovalDecision(request, latestApproval, orgMembers) && (
@@ -2236,6 +2271,25 @@ export function RequestDetailDrawer({
                 </button>
               )}
             </section>
+            )}
+
+          {isOrgMode &&
+            request.status === 'waiting_approval' &&
+            !hasActiveDirector &&
+            (!latestApproval ||
+              !canDisplayApprovalDecision(request, latestApproval, orgMembers)) && (
+              <section className="ios-card flex items-start gap-2.5 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/[0.06] px-4 py-3 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/[0.08]">
+                <ApprovalClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFD60A]" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                    Руководитель ещё не вступил в компанию
+                  </div>
+                  <div className="text-[#475569] dark:text-[#CBD5E1]">
+                    В этой компании пока нет активного участника с ролью «Руководитель».
+                    Пригласите руководителя в разделе «Компания», чтобы он мог согласовать заявку.
+                  </div>
+                </div>
+              </section>
             )}
 
           {invoiceParseWarning && (

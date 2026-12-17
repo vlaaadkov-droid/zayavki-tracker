@@ -47,29 +47,54 @@ describe('canDisplayApprovalDecision', () => {
     ).toBe(false);
   });
 
-  it('скрывает ошибочного согласующего с ролью initiator или buyer (например @vladkov)', () => {
-    const req: Pick<ProcurementRequest, 'status'> = { status: 'in_delivery' };
-    const approval = makeApproval({
+  it('скрывает ошибочного согласующего с ролью initiator, buyer или admin (например @vladkov)', () => {
+    const reqApproved: Pick<ProcurementRequest, 'status'> = { status: 'in_delivery' };
+    const reqPending: Pick<ProcurementRequest, 'status'> = { status: 'waiting_approval' };
+    const approvalApproved = makeApproval({
       status: 'approved',
       approverId: 'user-vlad',
       approverLogin: '@vladkov',
     });
-    const members = [makeMember({ userId: 'user-vlad', loginId: 'vladkov', role: 'initiator' })];
+    const approvalPending = makeApproval({
+      status: 'pending',
+      approverId: 'user-vlad',
+      approverLogin: '@vladkov',
+      decisionComment: '',
+      decidedAt: null,
+    });
 
-    expect(canDisplayApprovalDecision(req, approval, members)).toBe(false);
+    const initiatorMembers = [
+      makeMember({ userId: 'user-vlad', loginId: 'vladkov', role: 'initiator' }),
+    ];
+    const adminMembers = [
+      makeMember({ userId: 'user-vlad', loginId: 'vladkov', role: 'admin' }),
+    ];
+
+    expect(canDisplayApprovalDecision(reqApproved, approvalApproved, initiatorMembers)).toBe(false);
+    expect(canDisplayApprovalDecision(reqApproved, approvalApproved, adminMembers)).toBe(false);
+    expect(canDisplayApprovalDecision(reqPending, approvalPending, adminMembers)).toBe(false);
   });
 
-  it('показывает решение, если заявка согласована и автор — руководитель (director)', () => {
-    const req: Pick<ProcurementRequest, 'status'> = { status: 'in_delivery' };
-    const approval = makeApproval({
+  it('показывает решение, если заявка согласована или ожидает руководителя (director)', () => {
+    const reqApproved: Pick<ProcurementRequest, 'status'> = { status: 'in_delivery' };
+    const reqPending: Pick<ProcurementRequest, 'status'> = { status: 'waiting_approval' };
+    const approvalApproved = makeApproval({
       status: 'approved',
       approverId: 'user-dir',
       approverLogin: 'director_main',
+    });
+    const approvalPending = makeApproval({
+      status: 'pending',
+      approverId: 'user-dir',
+      approverLogin: 'director_main',
+      decisionComment: '',
+      decidedAt: null,
     });
     const members = [
       makeMember({ userId: 'user-dir', loginId: 'director_main', role: 'director' }),
     ];
 
-    expect(canDisplayApprovalDecision(req, approval, members)).toBe(true);
+    expect(canDisplayApprovalDecision(reqApproved, approvalApproved, members)).toBe(true);
+    expect(canDisplayApprovalDecision(reqPending, approvalPending, members)).toBe(true);
   });
 });
