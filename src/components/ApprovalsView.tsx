@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -131,6 +131,19 @@ export function ApprovalsView({
     setSelectedApprovalId(null);
     setDecisionComment('');
   };
+
+  useEffect(() => {
+    if (!selectedItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmittingDecision) {
+        e.stopPropagation();
+        setSelectedApprovalId(null);
+        setDecisionComment('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [selectedItem, isSubmittingDecision]);
 
   const handleSubmitDecision = async (
     decision: 'approved' | 'changes_requested'

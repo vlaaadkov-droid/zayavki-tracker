@@ -1393,7 +1393,7 @@ export function RequestDetailDrawer({
                         'Текст письма о согласовании'
                       )
                     }
-                    className="ios-pill-btn inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FF9500]/40 bg-white px-3 text-xs font-semibold text-[#9A5200] transition hover:bg-amber-50 dark:border-[#FF9F0A]/40 dark:bg-white/[0.1] dark:text-[#FFD60A]"
+                    className="ios-pill-btn inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FF9500]/40 bg-white px-3 text-xs font-semibold text-[#9A5200] transition hover:bg-amber-50 dark:border-[#FF9F0A]/40 dark:bg-white/[0.1] dark:text-[#FFD60A] dark:hover:bg-white/[0.16]"
                   >
                     <Copy className="h-3 w-3" />
                     <span>Скопировать текст письма</span>
@@ -2056,7 +2056,7 @@ export function RequestDetailDrawer({
                               className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]'
                               }`}
                             >
                               {contact.firstName || contact.position || contactLogin} · @
@@ -2112,7 +2112,7 @@ export function RequestDetailDrawer({
                               className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                                 isSelected
                                   ? 'bg-[#0062CC] text-white dark:bg-[#0A84FF]'
-                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7]'
+                                  : 'bg-slate-900/[0.06] text-[#1C1C1E] hover:bg-slate-900/[0.1] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]'
                               }`}
                             >
                               {contact.firstName || contact.position || contactEmail} ·{' '}

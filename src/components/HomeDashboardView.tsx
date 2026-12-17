@@ -652,7 +652,7 @@ export function HomeDashboardView({
         className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-5 text-center transition ${
           isDraggingExcel
             ? 'border-[#0062CC] bg-[#0062CC]/10 dark:border-[#0A84FF] dark:bg-[#0A84FF]/15'
-            : 'border-slate-900/[0.16] bg-slate-900/[0.02] hover:border-[#0062CC]/45 hover:bg-slate-900/[0.04] dark:border-white/[0.14] dark:bg-white/[0.02] dark:hover:border-[#0A84FF]/50'
+            : 'border-slate-900/[0.16] bg-slate-900/[0.02] hover:border-[#0062CC]/45 hover:bg-slate-900/[0.04] dark:border-white/[0.14] dark:bg-white/[0.02] dark:hover:border-[#0A84FF]/50 dark:hover:bg-white/[0.06]'
         }`}
       >
         <Upload className="h-6 w-6 text-[#0062CC] dark:text-[#64D2FF]" />
@@ -1409,7 +1409,7 @@ export function HomeDashboardView({
               {renderSiteBudgetRingsCard()}
 
               {/* Доступ и приглашения + Команда */}
-              <div className="ios-card flex flex-col justify-between rounded-3xl p-4 sm:p-5 lg:col-span-6">
+              <div className="ios-card flex flex-col rounded-3xl p-4 sm:p-5 lg:col-span-6">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />

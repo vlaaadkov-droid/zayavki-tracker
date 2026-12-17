@@ -345,7 +345,7 @@ export function Header({
           type="button"
           onMouseEnter={() => setHoveredView('approvals')}
           onClick={() => onChangeView('approvals')}
-          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
+          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 xl:px-2.5 text-[12.5px] sm:text-[13px] transition-colors ${
             activeView === 'approvals'
               ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -368,7 +368,7 @@ export function Header({
           type="button"
           onMouseEnter={() => setHoveredView('budgets')}
           onClick={() => onChangeView('budgets')}
-          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 lg:px-3 text-[12.5px] sm:text-[13px] transition-colors ${
+          className={`ios-pill-btn relative z-10 shrink-0 md:flex-initial inline-flex h-8 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 xl:px-2.5 text-[12.5px] sm:text-[13px] transition-colors ${
             activeView === 'budgets'
               ? 'font-semibold text-[#0F172A] dark:text-[#F5F5F7]'
               : 'font-medium text-[#334155] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
@@ -426,7 +426,7 @@ export function Header({
     <header className="ios-glass safe-top safe-x sticky top-0 z-30 border-b border-[#2563EB]/[0.16] dark:border-white/[0.1]">
       <div className="w-full px-3 py-2.5 sm:px-6 lg:px-8 space-y-2 md:space-y-0">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => onChangeView('home')}
@@ -444,7 +444,7 @@ export function Header({
               </div>
             </button>
 
-            <div className="hidden md:block shrink-0">{viewSwitcher}</div>
+            <div className="hidden md:block min-w-0 shrink">{viewSwitcher}</div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -472,7 +472,7 @@ export function Header({
                 onClick={onOpenWelcome}
                 aria-label="Как пользоваться приложением"
                 title="Как пользоваться приложением"
-                className="hidden min-[420px]:inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
+                className="hidden sm:inline-flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#2563EB]/[0.20] bg-[#F7FAFF] text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 hover:border-[#0062CC]/45 hover:bg-white active:translate-y-px dark:border-white/[0.14] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.15]"
               >
                 <HelpCircle className="h-[18px] w-[18px]" />
               </button>
@@ -559,20 +559,24 @@ export function Header({
                 <button
                   type="button"
                   onClick={onTriggerExcelUpload}
-                  className="ios-pill-btn hidden sm:inline-flex h-9 md:h-10 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-4 text-xs md:text-[13.5px] font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  title="Загрузить заявку из Excel (.xlsx)"
+                  className="ios-pill-btn hidden sm:inline-flex h-9 md:h-10 items-center justify-center gap-1.5 rounded-full border border-slate-900/[0.18] bg-white px-3 2xl:px-4 text-xs md:text-[13.5px] font-medium text-[#0F172A] shadow-xs transition hover:bg-slate-50 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
                   <FileSpreadsheet className="h-4 w-4 text-[#475569] dark:text-[#CBD5E1]" />
-                  <span>Загрузить Excel</span>
+                  <span className="hidden sm:inline 2xl:hidden">Excel</span>
+                  <span className="hidden 2xl:inline">Загрузить Excel</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenQuickDraft}
                   aria-label="Создать новую заявку"
-                  className="ios-btn-blue inline-flex h-9 w-9 md:h-10 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] md:text-[13.5px] sm:w-auto sm:px-4"
+                  title="Создать новую заявку"
+                  className="ios-btn-blue inline-flex h-9 w-9 md:h-10 items-center justify-center gap-1.5 rounded-full p-0 text-[13px] md:text-[13.5px] sm:w-auto sm:px-3 2xl:px-4"
                 >
                   <Plus className="h-4 w-4 stroke-[2.5]" />
-                  <span className="hidden sm:inline">Новая заявка</span>
+                  <span className="hidden sm:inline 2xl:hidden">Заявка</span>
+                  <span className="hidden 2xl:inline">Новая заявка</span>
                 </button>
               </>
             )}
@@ -597,7 +601,8 @@ export function Header({
                     onClick={() => setIsProfileMenuOpen((v) => !v)}
                     aria-expanded={isProfileMenuOpen}
                     aria-label="Меню профиля"
-                    className="relative z-10 inline-flex h-9 md:h-10 items-center gap-2 rounded-full bg-[#F7FAFF] p-0.5 xl:pr-3 text-left transition hover:bg-white dark:bg-[#131C2E] dark:hover:bg-[#1C2840]"
+                    title={userFullName || userEmail || 'Профиль'}
+                    className="relative z-10 inline-flex h-9 md:h-10 items-center gap-2 rounded-full bg-[#F7FAFF] p-0.5 2xl:pr-3 text-left transition hover:bg-white dark:bg-[#131C2E] dark:hover:bg-[#1C2840]"
                   >
                     <span className="relative inline-flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A84FF] to-[#0058B8] text-xs font-bold text-white">
                       {sanitizeAvatarUrl(userAvatarUrl) ? (
@@ -610,12 +615,12 @@ export function Header({
                         <span>{getInitials(userFullName, userEmail)}</span>
                       )}
                     </span>
-                    <span className="hidden xl:block max-w-[140px] leading-tight">
+                    <span className="hidden 2xl:block max-w-[140px] leading-tight">
                       <span className="block truncate text-[12px] font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
                         {formatShortPersonName(userFullName, userEmail)}
                       </span>
                     </span>
-                    <ChevronDown className="hidden xl:block h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
+                    <ChevronDown className="hidden 2xl:block h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#CBD5E1]" />
                   </button>
                 </div>
 

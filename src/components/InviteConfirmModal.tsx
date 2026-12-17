@@ -37,6 +37,18 @@ export function InviteConfirmModal({
     setSubmitting(false);
   }, [modal?.code, defaultFullName, defaultPosition, modal]);
 
+  useEffect(() => {
+    if (!modal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        e.stopPropagation();
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [modal, submitting, onDismiss]);
+
   if (!modal) return null;
 
   const preview = modal.preview;

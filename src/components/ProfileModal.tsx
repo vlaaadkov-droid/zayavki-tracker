@@ -108,6 +108,18 @@ export function ProfileModal({
     emailSignature,
   ]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSaving) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, isSaving, onClose]);
+
   if (!isOpen) return null;
 
   const initials = getInitials(fullName || userFullName, userEmail);

@@ -1,4 +1,5 @@
 import { FileSpreadsheet, Layers, X } from 'lucide-react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { InspectedWorkbook } from '../services/excelParser';
 
@@ -13,6 +14,18 @@ export function SheetPickerModal({
   onSelectSheet,
   onClose,
 }: SheetPickerModalProps) {
+  useEffect(() => {
+    if (!inspected) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [inspected, onClose]);
+
   if (!inspected) return null;
 
   const modalNode = (

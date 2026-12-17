@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Mail, ShieldCheck, X } from 'lucide-react';
 import {
   getPublicAdminRoleLabel,
@@ -71,7 +72,7 @@ export function WelcomeModal({
   const showDirectorApprovalsCta =
     orgRole === 'director' && pendingApprovalsCount > 0 && Boolean(onOpenApprovals);
 
-  return (
+  const modalNode = (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
@@ -277,4 +278,6 @@ export function WelcomeModal({
       </section>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

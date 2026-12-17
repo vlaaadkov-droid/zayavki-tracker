@@ -569,6 +569,23 @@ export function EmailTemplatesModal({
     return opts;
   }, [currentUserId, orgMembers, orgSuppliers, primarySupplierId, toEmails]);
 
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (activeSuggestField !== null) {
+          e.stopPropagation();
+          setActiveSuggestField(null);
+          return;
+        }
+        e.stopPropagation();
+        handleCloseWithDraftSave();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [activeSuggestField, isOpen, request]);
+
   if (!isOpen || !request) return null;
 
   const isBankAccountNum = (val?: string) => Boolean(val && /^\d{16,24}$/.test(val.trim()));
@@ -1880,7 +1897,7 @@ export function EmailTemplatesModal({
                     className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
                       hasAliceReady
                         ? 'bg-[#34C759]/15 text-[#1B7A34] hover:bg-[#34C759]/25 dark:bg-[#30D158]/20 dark:text-[#30D158]'
-                        : 'border border-slate-900/[0.14] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                        : 'border border-slate-900/[0.14] bg-white text-[#475569] hover:bg-slate-50 dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#CBD5E1] dark:hover:bg-white/[0.14]'
                     }`}
                   >
                     <Sparkles className="h-3 w-3" />

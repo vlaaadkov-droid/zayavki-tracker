@@ -340,6 +340,18 @@ function readSettingsResumeState(): SettingsResumeState | null {
     }
   }, [isOpen, activeTab, guideMode, mailProviderInput]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && guideMode === null) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [guideMode, isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const savedAliceFallback = getAliceConfig();

@@ -147,7 +147,7 @@ export function FilterBar({
 
         <div className="flex flex-1 flex-col gap-2 sm:max-w-2xl sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#475569]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#475569] dark:text-[#94A3B8]" />
             <input
               type="search"
               value={searchQuery}
@@ -160,7 +160,7 @@ export function FilterBar({
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Очистить поиск"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#475569] hover:text-[#0F172A] dark:hover:text-[#F5F5F7]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

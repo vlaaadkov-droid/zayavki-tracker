@@ -67,6 +67,18 @@ export function ExcelImportConfirmModal({
     setIsSaving(false);
   }, [pendingImport]);
 
+  useEffect(() => {
+    if (!pendingImport) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSaving) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [pendingImport, isSaving, onClose]);
+
   if (!pendingImport) return null;
 
   const siteWorkshops =

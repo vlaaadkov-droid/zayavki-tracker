@@ -347,7 +347,7 @@ export function CatalogView({
         {/* Поиск + фильтр частоты + сортировка */}
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#475569]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#475569] dark:text-[#94A3B8]" />
             <input
               type="search"
               value={searchQuery}
@@ -359,7 +359,7 @@ export function CatalogView({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#475569] hover:text-[#0F172A]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -417,7 +417,7 @@ export function CatalogView({
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               selectedCategory === 'all'
                 ? 'ios-btn-blue border-transparent'
-                : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+                : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-[#F5F5F7]'
             }`}
           >
             Все категории ({items.length})
@@ -434,7 +434,7 @@ export function CatalogView({
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   selected
                     ? 'ios-btn-blue border-transparent'
-                    : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:text-[#F5F5F7]'
+                    : 'border-slate-300 bg-slate-100 text-[#334155] hover:bg-slate-200 hover:text-[#0F172A] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 {cat} ({count})

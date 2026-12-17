@@ -323,7 +323,8 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
     if (lightboxIndex === null) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        e.stopPropagation();
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setLightboxIndex(null);
       } else if (e.key === 'ArrowRight') {
         setLightboxIndex((prev) => {
@@ -337,9 +338,22 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
         });
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [lightboxIndex, steps.length]);
+
+  useEffect(() => {
+    if (!isOpen || lightboxIndex !== null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, lightboxIndex, onClose]);
 
   if (!isOpen) return null;
 
@@ -370,7 +384,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
+        className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[75] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
       >
         <div
           className={`ios-sheet ios-sheet-anim flex max-h-full sm:max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
@@ -620,7 +634,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightboxIndex(null);
           }}
-          className="ios-modal-top safe-bottom fixed inset-0 z-[80] flex flex-col items-center justify-between bg-black/85 p-3 sm:p-6 backdrop-blur-md"
+          className="ios-modal-top safe-bottom fixed inset-0 z-[85] flex flex-col items-center justify-between bg-black/85 p-3 sm:p-6 backdrop-blur-md"
         >
           <div className="flex w-full max-w-5xl items-center justify-between gap-3">
             <div className="min-w-0 text-white">
