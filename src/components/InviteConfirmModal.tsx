@@ -1,5 +1,6 @@
 import { Building2, CheckCircle2, Loader2, MapPin, Shield, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ORG_ROLE_META } from '../constants/organization';
 import type { InvitePreview } from '../types/procurement';
 import { formatDate } from '../utils/formatters';
@@ -43,9 +44,9 @@ export function InviteConfirmModal({
   const alreadyMember = Boolean(preview?.alreadyMember);
   const roleLabel = preview?.role ? ORG_ROLE_META[preview.role].label : 'Участник';
 
-  return (
+  const modalNode = (
     <div
-      className="ios-modal-top fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-4"
+      className="ios-modal-top fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Подтверждение вступления в компанию"
@@ -188,4 +189,6 @@ export function InviteConfirmModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

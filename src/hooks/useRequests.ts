@@ -31,7 +31,8 @@ import type {
   RequestUrgency,
 } from '../types/procurement';
 import { buildDemoRequests } from '../utils/demoData';
-import { computeItemsTotal, createUuid, formatCurrency } from '../utils/formatters';
+import { computeItemsTotal, createUuid, formatCurrency, roundMoney } from '../utils/formatters';
+import { applyInvoicePriceToItem } from '../utils/priceComparison';
 import { formatDeliveryEtaSummary } from '../utils/roleGuides';
 
 interface UseRequestsOptions {
@@ -244,10 +245,34 @@ export function useRequests({
     [onShowToast]
   );
 
+  const syncItemsToCatalog = useCallback(
+    async (items: RequestItem[], orderedAt?: string, rethrowOnError = false) => {
+      const validItems = items.filter((item) => item.name.trim().length > 0);
+      if (validItems.length === 0) return;
+      try {
+        await onUpsertCatalogFromItems(validItems, orderedAt);
+      } catch (err) {
+        if (rethrowOnError) throw err;
+        onShowToast(
+          err instanceof Error
+            ? `Каталог не обновлён: ${err.message}`
+            : 'Не удалось автоматически пополнить каталог',
+          'info'
+        );
+      }
+    },
+    [onShowToast, onUpsertCatalogFromItems]
+  );
+
   const handleSyncRequestInvoices = useCallback(
-    async (request: ProcurementRequest, nextInvoices: RequestInvoice[]) => {
+    async (
+      request: ProcurementRequest,
+      nextInvoices: RequestInvoice[],
+      silentErrorToast = false
+    ): Promise<ProcurementRequest> => {
       const rev = (metaRevisionRef.current.get(request.id) ?? 0) + 1;
       metaRevisionRef.current.set(request.id, rev);
+      const prevRequest = request;
 
       const draft = normalizeRequest({
         ...request,
@@ -260,11 +285,18 @@ export function useRequests({
         if (metaRevisionRef.current.get(request.id) === rev) {
           setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
         }
+        return saved;
       } catch (err) {
-        onShowToast(
-          err instanceof Error ? err.message : 'Ошибка сохранения счёта',
-          'error'
-        );
+        if (metaRevisionRef.current.get(request.id) === rev) {
+          setRequests((prev) => prev.map((r) => (r.id === request.id ? prevRequest : r)));
+        }
+        if (!silentErrorToast) {
+          onShowToast(
+            err instanceof Error ? err.message : 'Ошибка сохранения счёта',
+            'error'
+          );
+        }
+        throw err;
       }
     },
     [onShowToast]
@@ -284,6 +316,7 @@ export function useRequests({
           : undefined;
         const invoiceId = existingTarget?.id ?? targetInvoiceId ?? createUuid();
 
+        // 1. Сначала загружаем файл в Storage (при ошибке исключение прерывает цепочку)
         const storagePath = await saveInvoiceFile(
           request.id,
           file,
@@ -306,13 +339,46 @@ export function useRequests({
           ? existingInvoices.map((inv) => (inv.id === invoiceId ? nextInvoice : inv))
           : [...existingInvoices, nextInvoice];
 
-        await handleSyncRequestInvoices(request, nextInvoices);
+        // 2. Сохраняем метаданные счёта в БД (при ошибке откат + исключение, без уведомления).
+        // Если в заявке 1 позиция и сумма счёта распознана — автоматически проставляем цену по счёту.
+        if (
+          parsed.invoiceAmount !== undefined &&
+          parsed.invoiceAmount > 0 &&
+          request.items.length === 1 &&
+          request.items[0].quantity > 0
+        ) {
+          const unitInvoicePrice = roundMoney(parsed.invoiceAmount / request.items[0].quantity);
+          const nextItems = [applyInvoicePriceToItem(request.items[0], unitInvoicePrice)];
+          const draftWithItems = normalizeRequest({
+            ...request,
+            items: nextItems,
+            totalAmount: computeItemsTotal(nextItems),
+            invoices: nextInvoices,
+          });
+          const rev = (metaRevisionRef.current.get(request.id) ?? 0) + 1;
+          metaRevisionRef.current.set(request.id, rev);
+          setRequests((prev) => prev.map((r) => (r.id === request.id ? draftWithItems : r)));
+          try {
+            const saved = await storageService.update(draftWithItems);
+            if (metaRevisionRef.current.get(request.id) === rev) {
+              setRequests((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+            }
+          } catch (syncErr) {
+            if (metaRevisionRef.current.get(request.id) === rev) {
+              setRequests((prev) => prev.map((r) => (r.id === request.id ? request : r)));
+            }
+            throw syncErr;
+          }
+        } else {
+          await handleSyncRequestInvoices(request, nextInvoices, true);
+        }
         setSelectedId(request.id);
 
         if (request.status === 'waiting_invoice' || request.status === 'draft') {
           setInvoicePromptRequestId(request.id);
         }
 
+        // 3. Отправляем уведомление строго после успешного сохранения файла и записи в БД
         if (request.orgId && request.status !== 'draft') {
           const ownerId = request.ownerId ?? (await getCurrentUserId()) ?? '';
           const invParts: string[] = [];
@@ -376,7 +442,11 @@ export function useRequests({
         createdAt: new Date().toISOString(),
       };
       const nextInvoices = [...(request.invoices ?? []), nextInvoice];
-      await handleSyncRequestInvoices(request, nextInvoices);
+      try {
+        await handleSyncRequestInvoices(request, nextInvoices);
+      } catch {
+        // toast уже показан в handleSyncRequestInvoices
+      }
     },
     [handleSyncRequestInvoices]
   );
@@ -391,7 +461,11 @@ export function useRequests({
       const nextInvoices = current.map((inv) =>
         inv.id === invoiceId ? { ...inv, ...patch } : inv
       );
-      await handleSyncRequestInvoices(request, nextInvoices);
+      try {
+        await handleSyncRequestInvoices(request, nextInvoices);
+      } catch {
+        // toast уже показан в handleSyncRequestInvoices
+      }
     },
     [handleSyncRequestInvoices]
   );
@@ -409,7 +483,11 @@ export function useRequests({
         ).catch(() => {});
       }
       const nextInvoices = current.filter((inv) => inv.id !== invoiceId);
-      await handleSyncRequestInvoices(request, nextInvoices);
+      try {
+        await handleSyncRequestInvoices(request, nextInvoices);
+      } catch {
+        // toast уже показан в handleSyncRequestInvoices
+      }
       setInvoiceParseWarning(null);
       onShowToast('Счёт удалён из заявки', 'info');
     },
@@ -611,7 +689,7 @@ export function useRequests({
           }
         }
 
-        await onUpsertCatalogFromItems(parsed.items, finalCreated.createdAt);
+        await syncItemsToCatalog(parsed.items, finalCreated.createdAt);
         setRequests((prev) => [finalCreated, ...prev]);
         setSelectedId(finalCreated.id);
         setPendingExcelImport(null);
@@ -702,6 +780,7 @@ export function useRequests({
         });
         setRequests((prev) => [created, ...prev]);
         setSelectedId(created.id);
+        await syncItemsToCatalog(created.items, created.createdAt);
         onShowToast(`Создана заявка ${created.id}`);
       } catch (err) {
         onShowToast(err instanceof Error ? err.message : 'Ошибка создания заявки', 'error');
@@ -785,7 +864,7 @@ export function useRequests({
 
       if (saveToCatalog) {
         try {
-          await onUpsertCatalogFromItems([item]);
+          await syncItemsToCatalog([item], targetRequest.createdAt, true);
           onShowToast(
             exists
               ? 'Позиция обновлена и сохранена в каталог'
@@ -798,10 +877,11 @@ export function useRequests({
           );
         }
       } else {
+        await syncItemsToCatalog([item], targetRequest.createdAt);
         onShowToast(exists ? 'Позиция обновлена' : 'Позиция добавлена');
       }
     },
-    [handleUpdateRequest, onShowToast, onUpsertCatalogFromItems, selectedRequest]
+    [handleUpdateRequest, onShowToast, selectedRequest, syncItemsToCatalog]
   );
 
   const handleDeleteRequestItem = useCallback(

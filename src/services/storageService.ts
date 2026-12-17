@@ -156,6 +156,15 @@ function normalizeItem(raw: Partial<RequestItem>): RequestItem {
       : 0;
   const received = quantity > 0 ? receivedQuantity >= quantity : Boolean(raw.received);
 
+  const rawInvoicePrice =
+    raw.invoicePrice !== undefined &&
+    raw.invoicePrice !== null &&
+    Number.isFinite(Number(raw.invoicePrice))
+      ? roundMoney(Number(raw.invoicePrice))
+      : undefined;
+  const invoicePrice =
+    rawInvoicePrice !== undefined && rawInvoicePrice > 0 ? rawInvoicePrice : undefined;
+
   return {
     id: raw.id || createUuid(),
     section: raw.section ?? '',
@@ -169,6 +178,7 @@ function normalizeItem(raw: Partial<RequestItem>): RequestItem {
     article: raw.article !== undefined && raw.article !== null ? String(raw.article) : '',
     link: raw.link ?? '',
     price,
+    ...(invoicePrice !== undefined ? { invoicePrice } : {}),
     sum,
     priority: raw.priority || 'Обычный',
     received,
@@ -399,6 +409,7 @@ interface DbItemRow {
   article: string;
   link: string;
   price: number | string;
+  invoice_price?: number | string | null;
   sum: number | string;
   priority: string;
   received: boolean;
@@ -452,6 +463,10 @@ export function mapDbRequestRow(row: DbRequestRow): ProcurementRequest {
         article: item.article,
         link: item.link,
         price: Number(item.price),
+        invoicePrice:
+          item.invoice_price !== undefined && item.invoice_price !== null
+            ? Number(item.invoice_price)
+            : undefined,
         sum: Number(item.sum),
         priority: item.priority,
         received: item.received,
@@ -767,7 +782,7 @@ export class SupabaseAdapter implements StorageAdapter {
     const normalized = normalizeRequest(request);
     const targetOwnerId = normalized.ownerId || userId;
 
-    const { error: reqErr } = await this.client
+    const { data: updatedRow, error: reqErr } = await this.client
       .from('requests')
       .update({
         invoice_number: normalized.invoiceNumber || null,
@@ -775,9 +790,14 @@ export class SupabaseAdapter implements StorageAdapter {
         invoice_file_name: normalized.invoiceFileName || null,
       })
       .eq('id', normalized.id)
-      .eq('user_id', targetOwnerId);
+      .eq('user_id', targetOwnerId)
+      .select('id')
+      .maybeSingle();
 
     if (reqErr) throw new Error(`Supabase: ${reqErr.message}`);
+    if (!updatedRow) {
+      throw new Error('Не удалось обновить заявку в базе: недостаточно прав или заявка не найдена');
+    }
     await this.syncInvoicesRows(normalized.id, normalized.invoices ?? [], targetOwnerId);
     const serverTotals = await this.fetchServerTotals(normalized.id, targetOwnerId);
     return serverTotals ? { ...normalized, ...serverTotals } : normalized;
@@ -874,7 +894,7 @@ export class SupabaseAdapter implements StorageAdapter {
     }
 
     if (items.length > 0) {
-      const payload = items.map((item, index) => ({
+      const payloadWithInvoicePrice = items.map((item, index) => ({
         id: item.id,
         user_id: userId,
         request_id: requestId,
@@ -890,12 +910,32 @@ export class SupabaseAdapter implements StorageAdapter {
         article: item.article,
         link: item.link,
         price: item.price,
+        invoice_price: item.invoicePrice ?? null,
         sum: item.sum,
         priority: item.priority,
         received: item.received,
       }));
-      const { error: upsertErr } = await this.client.from('request_items').upsert(payload);
-      if (upsertErr) throw new Error(`Supabase: ${upsertErr.message}`);
+      const { error: upsertErr } = await this.client
+        .from('request_items')
+        .upsert(payloadWithInvoicePrice);
+      if (upsertErr) {
+        const msg = upsertErr.message.toLowerCase();
+        const missingInvoicePriceColumn =
+          upsertErr.code === '42703' ||
+          upsertErr.code === 'PGRST204' ||
+          msg.includes('invoice_price');
+        if (!missingInvoicePriceColumn) {
+          throw new Error(`Supabase: ${upsertErr.message}`);
+        }
+        // Мягкий фолбэк до применения migration_v15_item_invoice_price.sql
+        const fallbackPayload = payloadWithInvoicePrice.map(
+          ({ invoice_price: _ignored, ...rest }) => rest
+        );
+        const { error: fallbackErr } = await this.client
+          .from('request_items')
+          .upsert(fallbackPayload);
+        if (fallbackErr) throw new Error(`Supabase: ${fallbackErr.message}`);
+      }
     }
   }
 

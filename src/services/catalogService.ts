@@ -778,30 +778,87 @@ export class SupabaseCatalogAdapter implements CatalogAdapter {
   ): Promise<void> {
     if (items.length === 0) return;
 
+    // Дедуплицируем входящий батч по dedupeKey
+    const dedupedMap = new Map<string, CatalogItem>();
+    for (const item of items) {
+      dedupedMap.set(item.dedupeKey, item);
+    }
+    const uniqueItems = Array.from(dedupedMap.values());
+
     const existingById = new Map(existingItems.map((item) => [item.id, item]));
     const existingByDedupe = new Map(existingItems.map((item) => [item.dedupeKey, item]));
 
-    const toInsert: DbCatalogRow[] = [];
-    for (const item of items) {
+    const updateExistingRow = async (matchedId: string, item: CatalogItem) => {
+      const row = this.mapToDb({ ...item, id: matchedId, orgId }, userId, orgId);
+      const { id: _id, user_id: _uid, ...updateFields } = row;
+      let query = this.client
+        .from('catalog_items')
+        .update(updateFields)
+        .eq('id', matchedId);
+      query = orgId ? query.eq('org_id', orgId) : query.eq('user_id', userId).is('org_id', null);
+      const { error } = await query;
+      if (error) throw new Error(`Supabase catalog: ${error.message}`);
+    };
+
+    const toInsertItems: CatalogItem[] = [];
+    for (const item of uniqueItems) {
       const matched = existingById.get(item.id) ?? existingByDedupe.get(item.dedupeKey);
       if (matched) {
-        const row = this.mapToDb({ ...item, id: matched.id, orgId }, userId, orgId);
-        const { id: _id, user_id: _uid, ...updateFields } = row;
-        let query = this.client
-          .from('catalog_items')
-          .update(updateFields)
-          .eq('id', matched.id);
-        query = orgId ? query.eq('org_id', orgId) : query.eq('user_id', userId).is('org_id', null);
-        const { error } = await query;
-        if (error) throw new Error(`Supabase catalog: ${error.message}`);
+        await updateExistingRow(matched.id, item);
       } else {
-        toInsert.push(this.mapToDb({ ...item, orgId }, userId, orgId));
+        toInsertItems.push(item);
       }
     }
 
-    if (toInsert.length > 0) {
-      const { error } = await this.client.from('catalog_items').insert(toInsert);
-      if (error) throw new Error(`Supabase catalog: ${error.message}`);
+    if (toInsertItems.length > 0) {
+      const toInsertRows = toInsertItems.map((item) =>
+        this.mapToDb({ ...item, orgId }, userId, orgId)
+      );
+      const { error } = await this.client.from('catalog_items').insert(toInsertRows);
+      if (error) {
+        const isDuplicate =
+          error.code === '23505' ||
+          error.message.includes('23505') ||
+          error.message.toLowerCase().includes('duplicate key');
+        if (!isDuplicate) {
+          throw new Error(`Supabase catalog: ${error.message}`);
+        }
+
+        // При гонке или рассинхроне кэша дочитываем актуальные строки по dedupe_key и обновляем их
+        let lookup = this.client
+          .from('catalog_items')
+          .select('id, dedupe_key')
+          .in(
+            'dedupe_key',
+            toInsertItems.map((i) => i.dedupeKey)
+          );
+        lookup = orgId ? lookup.eq('org_id', orgId) : lookup.eq('user_id', userId).is('org_id', null);
+        const { data: conflictRows, error: lookupErr } = await lookup;
+        if (lookupErr) throw new Error(`Supabase catalog: ${lookupErr.message}`);
+
+        const conflictByDedupe = new Map(
+          ((conflictRows ?? []) as { id: string; dedupe_key: string }[]).map((r) => [
+            r.dedupe_key,
+            r.id,
+          ])
+        );
+
+        const remainingInsert: DbCatalogRow[] = [];
+        for (const item of toInsertItems) {
+          const existingId = conflictByDedupe.get(item.dedupeKey);
+          if (existingId) {
+            await updateExistingRow(existingId, item);
+          } else {
+            remainingInsert.push(this.mapToDb({ ...item, orgId }, userId, orgId));
+          }
+        }
+        if (remainingInsert.length > 0) {
+          const { error: retryErr } = await this.client
+            .from('catalog_items')
+            .insert(remainingInsert);
+          if (retryErr) throw new Error(`Supabase catalog: ${retryErr.message}`);
+        }
+      }
     }
   }
 

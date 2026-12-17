@@ -1,4 +1,5 @@
 import { FileSpreadsheet, Layers, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import type { InspectedWorkbook } from '../services/excelParser';
 
 interface SheetPickerModalProps {
@@ -14,8 +15,8 @@ export function SheetPickerModal({
 }: SheetPickerModalProps) {
   if (!inspected) return null;
 
-  return (
-    <div className="ios-modal-top fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
+  const modalNode = (
+    <div className="ios-modal-top fixed inset-0 z-[70] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md">
       <div className="ios-sheet flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
           <div className="flex items-center gap-2 min-w-0">
@@ -79,4 +80,6 @@ export function SheetPickerModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

@@ -71,6 +71,8 @@ import {
   formatDate,
 } from '../utils/formatters';
 import { getSlaInfo } from '../utils/sla';
+import { canDisplayApprovalDecision } from '../utils/approvalDisplay';
+import { getRequestPriceComparison } from '../utils/priceComparison';
 import { CustomSelect } from './CustomSelect';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
@@ -637,8 +639,17 @@ export function RequestDetailDrawer({
   const invoiceTotalAmount = invoiceSummary.invoiceAmount ?? 0;
   const paidInvoicesCount = invoices.filter((inv) => inv.paymentStatus === 'paid').length;
   const itemsTotal = computeItemsTotal(request.items);
+  const priceComparison = getRequestPriceComparison(request);
+  const effectiveInvoiceTotal =
+    invoiceTotalAmount > 0 ? invoiceTotalAmount : (priceComparison.invoiceTotal ?? 0);
   const invoiceDelta =
-    invoiceTotalAmount > 0 && itemsTotal > 0 ? invoiceTotalAmount - itemsTotal : null;
+    effectiveInvoiceTotal > 0 && itemsTotal > 0
+      ? effectiveInvoiceTotal - itemsTotal
+      : null;
+  const invoiceDeltaPercent =
+    invoiceDelta !== null && itemsTotal > 0
+      ? Math.round((invoiceDelta / itemsTotal) * 1000) / 10
+      : null;
 
   const receivedCount = request.items.filter((i) => i.received).length;
   const allReceived = request.items.length > 0 && receivedCount === request.items.length;
@@ -792,7 +803,7 @@ export function RequestDetailDrawer({
 
   const drawerNode = (
     <div
-      className="ios-backdrop-anim fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
+      className="ios-backdrop-anim fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md md:p-4 lg:p-6"
       onClick={handleCloseDrawer}
     >
       <aside
@@ -1430,8 +1441,8 @@ export function RequestDetailDrawer({
                     </button>
                   )}
                   <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold text-[#1C1C1E] tabular-nums dark:bg-white/[0.12] dark:text-[#F5F5F7]">
-                    {invoiceTotalAmount > 0
-                      ? `По счёту: ${formatCurrency(invoiceTotalAmount)}`
+                    {effectiveInvoiceTotal > 0
+                      ? `По счёту: ${formatCurrency(effectiveInvoiceTotal)}`
                       : `План: ${formatCurrency(itemsTotal)}`}
                   </span>
                 </div>
@@ -2170,10 +2181,11 @@ export function RequestDetailDrawer({
                 </>
               )}
             </section>
-          )}
+            )}
 
           {/* Текущий статус согласования в приложении */}
-          {latestApproval && (
+          {latestApproval &&
+            canDisplayApprovalDecision(request, latestApproval, orgMembers) && (
             <section
               className={`ios-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 ${
                 latestApproval.status === 'approved'
@@ -2224,7 +2236,7 @@ export function RequestDetailDrawer({
                 </button>
               )}
             </section>
-          )}
+            )}
 
           {invoiceParseWarning && (
             <div className="rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-4 py-2.5 text-xs text-[#B25000] dark:border-[#FF9F0A]/30 dark:bg-[#FF9F0A]/15 dark:text-[#FFB340]">
@@ -2533,27 +2545,30 @@ export function RequestDetailDrawer({
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-xs text-[#475569] dark:border-white/[0.08] dark:text-[#CBD5E1]">
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span>
-                  По позициям:{' '}
+                  Сумма по заявке:{' '}
                   <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                     {formatCurrency(itemsTotal)}
                   </strong>
                 </span>
                 <span>
-                  По счетам:{' '}
+                  Сумма по счёту:{' '}
                   <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    {formatCurrency(invoiceTotalAmount)}
+                    {effectiveInvoiceTotal > 0 ? formatCurrency(effectiveInvoiceTotal) : '—'}
                   </strong>
                 </span>
                 {invoiceDelta !== null && Math.abs(invoiceDelta) >= 1 && (
                   <span
-                    className={
+                    className={`rounded-full px-2 py-0.5 font-semibold ${
                       invoiceDelta > 0
-                        ? 'font-medium text-[#B25000] dark:text-[#FFB340]'
-                        : 'font-medium text-[#1B7A34] dark:text-[#30D158]'
-                    }
+                        ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                        : 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                    }`}
                   >
                     Разница: {invoiceDelta > 0 ? '+' : ''}
                     {formatCurrency(invoiceDelta)}
+                    {invoiceDeltaPercent !== null && invoiceDeltaPercent !== 0
+                      ? ` (${invoiceDeltaPercent > 0 ? '+' : ''}${invoiceDeltaPercent}%)`
+                      : ''}
                   </span>
                 )}
               </div>

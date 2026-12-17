@@ -2091,7 +2091,7 @@ export function App() {
         />
 
         {toast && (
-          <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 px-4">
+          <div className="fixed bottom-4 left-1/2 z-[90] -translate-x-1/2 px-4">
             <div
               className={`ios-card flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[13px] font-medium shadow-xl ${
                 toast.tone === 'error'

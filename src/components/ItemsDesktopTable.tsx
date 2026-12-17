@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { getItemPriceComparison } from '../utils/priceComparison';
 import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
@@ -97,7 +98,8 @@ export function ItemsDesktopTable({
             }
             const isHighPriority = /высок|срочн/i.test(item.priority);
             const recQty = getItemReceivedQuantity(item);
-            const isPartialRow = recQty > 0 && recQty < item.quantity;
+            const isPartialRow = !item.received && recQty > 0 && recQty < item.quantity;
+            const priceCmp = getItemPriceComparison(item);
 
             return (
               <Fragment key={item.id}>
@@ -199,10 +201,37 @@ export function ItemsDesktopTable({
                     )}
                   </td>
                   <td className="px-2.5 py-2.5 text-right align-top font-mono tabular-nums whitespace-nowrap text-[#475569] dark:text-[#CBD5E1]">
-                    {formatCurrency(item.price)}
+                    <div>{formatCurrency(item.price)}</div>
+                    {priceCmp.hasBothPrices && priceCmp.invoicePrice !== undefined && (
+                      <div className="mt-0.5 text-[11px] font-medium text-[#0062CC] dark:text-[#64D2FF]">
+                        Счёт: {formatCurrency(priceCmp.invoicePrice)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-2.5 py-2.5 text-right align-top font-mono font-semibold tabular-nums whitespace-nowrap text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    {formatCurrency(item.sum)}
+                    <div>{formatCurrency(priceCmp.effectiveSum)}</div>
+                    {priceCmp.hasBothPrices && priceCmp.diffAmount !== null && (
+                      <div className="mt-0.5 flex flex-col items-end gap-0.5 text-[11px] font-normal">
+                        <span className="text-[#475569] dark:text-[#CBD5E1]">
+                          Заявка: {formatCurrency(priceCmp.requestSum)}
+                        </span>
+                        <span
+                          className={`inline-block rounded-full px-1.5 py-0.5 font-semibold ${
+                            priceCmp.tone === 'more_expensive'
+                              ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                              : priceCmp.tone === 'cheaper'
+                                ? 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                                : 'bg-black/[0.05] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {priceCmp.diffAmount > 0 ? '+' : ''}
+                          {formatCurrency(priceCmp.diffAmount)}
+                          {priceCmp.diffPercent !== null && priceCmp.diffPercent !== 0
+                            ? ` (${priceCmp.diffPercent > 0 ? '+' : ''}${priceCmp.diffPercent}%)`
+                            : ''}
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td className="px-2.5 py-2.5 align-top whitespace-nowrap">
                     <span

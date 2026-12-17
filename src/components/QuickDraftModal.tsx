@@ -1,5 +1,6 @@
 import { Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { REQUEST_URGENCY_ORDER, URGENCY_META } from '../constants/organization';
 import { getStatusMeta, STATUS_ORDER } from '../constants/statuses';
 import { useWorkspacePrefs } from '../contexts/WorkspacePrefsContext';
@@ -182,12 +183,12 @@ export function QuickDraftModal({
     }
   };
 
-  return (
+  const modalNode = (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="ios-modal-top ios-backdrop-anim fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
+      className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[70] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <form
         onSubmit={handleSubmit}
@@ -476,4 +477,6 @@ export function QuickDraftModal({
       </form>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

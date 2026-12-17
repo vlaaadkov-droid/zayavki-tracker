@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CustomSelect } from './CustomSelect';
 import { SetupGuideModal, type SetupGuideMode } from './SetupGuideModal';
 import {
@@ -573,12 +574,12 @@ function readSettingsResumeState(): SettingsResumeState | null {
     );
   };
 
-  return (
+  const modalNode = (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
+      className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[70] flex items-end justify-center bg-black/45 sm:items-center sm:p-4 backdrop-blur-md"
     >
       <div className="ios-sheet ios-sheet-anim flex max-h-full sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.1] px-4 py-3.5 sm:px-5 dark:border-white/[0.09]">
@@ -2107,4 +2108,6 @@ function readSettingsResumeState(): SettingsResumeState | null {
       />
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

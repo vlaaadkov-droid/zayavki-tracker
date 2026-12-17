@@ -18,7 +18,12 @@ interface RequestsTableProps {
   hasActiveDirector?: boolean;
   onSelect: (id: string) => void;
   onAttachInvoice: (request: ProcurementRequest, file: File) => void;
-  onOpenInvoiceFile: (requestId: string, invoiceId?: string, storagePath?: string) => void;
+  onOpenInvoiceFile: (
+    requestId: string,
+    invoiceId?: string,
+    storagePath?: string,
+    ownerId?: string
+  ) => void;
   onQuickTakeInWork?: (request: ProcurementRequest) => void;
 }
 
@@ -248,7 +253,8 @@ export function RequestsTable({
                               onOpenInvoiceFile(
                                 request.id,
                                 firstPdfInvoice?.id,
-                                firstPdfInvoice?.storagePath
+                                firstPdfInvoice?.storagePath,
+                                request.ownerId
                               )
                             }
                             title={`Открыть PDF: ${request.invoiceFileName}`}

@@ -14,6 +14,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export type MailGuideProvider = 'yandex_mail' | 'mailru' | 'gmail' | 'rambler' | 'custom';
 export type SetupGuideMode = 'alice' | MailGuideProvider;
@@ -363,13 +364,13 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
 
   const activeLightboxStep = lightboxIndex !== null ? steps[lightboxIndex] : undefined;
 
-  return (
+  const modalNode = (
     <>
       <div
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
+        className="ios-modal-top ios-backdrop-anim fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4 backdrop-blur-md"
       >
         <div
           className={`ios-sheet ios-sheet-anim flex max-h-full sm:max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
@@ -619,7 +620,7 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightboxIndex(null);
           }}
-          className="ios-modal-top safe-bottom fixed inset-0 z-[70] flex flex-col items-center justify-between bg-black/85 p-3 sm:p-6 backdrop-blur-md"
+          className="ios-modal-top safe-bottom fixed inset-0 z-[80] flex flex-col items-center justify-between bg-black/85 p-3 sm:p-6 backdrop-blur-md"
         >
           <div className="flex w-full max-w-5xl items-center justify-between gap-3">
             <div className="min-w-0 text-white">
@@ -688,4 +689,6 @@ export function SetupGuideModal({ isOpen, mode, onClose }: SetupGuideModalProps)
       )}
     </>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

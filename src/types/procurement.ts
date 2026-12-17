@@ -38,6 +38,7 @@ export interface RequestItem {
   article: string;
   link: string;
   price: number;
+  invoicePrice?: number;
   sum: number;
   priority: string;
   received: boolean;

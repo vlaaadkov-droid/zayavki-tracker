@@ -25,6 +25,7 @@ import type {
 } from '../types/procurement';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
 import { formatApprovalOwnerLabel } from '../utils/loginId';
+import { getRequestPriceComparison } from '../utils/priceComparison';
 import { ItemsDesktopTable } from './ItemsDesktopTable';
 import { ItemsMobileList } from './ItemsMobileList';
 import { RequestCommentsSection } from './RequestCommentsSection';
@@ -355,7 +356,7 @@ export function ApprovalsView({
         (() => {
           const modalNode = (
             <div
-              className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-sm md:items-center md:p-6"
+              className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-sm md:items-center md:p-6"
               onClick={handleCloseModal}
             >
           <div
@@ -476,36 +477,63 @@ export function ApprovalsView({
                   )}
                 </div>
 
-                <div className="ios-card flex flex-col justify-between gap-2 rounded-2xl p-3.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                      План по заявке
-                    </span>
-                    <span className="text-sm font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-                      {formatCurrency(selectedItem.request?.totalAmount ?? 0)}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                      Сумма по счёту
-                    </span>
-                    <span className="text-sm font-bold text-[#0062CC] tabular-nums dark:text-[#64D2FF]">
-                      {selectedItem.request?.invoiceAmount !== undefined
-                        ? formatCurrency(selectedItem.request.invoiceAmount)
-                        : 'Не указана'}
-                    </span>
-                  </div>
-                  {selectedItem.request?.expectedDeliveryDate && (
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="text-[#475569] dark:text-[#CBD5E1]">
-                        Ожидаемая поставка
-                      </span>
-                      <span className="font-medium text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-                        {formatDate(selectedItem.request.expectedDeliveryDate)}
-                      </span>
+                {(() => {
+                  const cmp = selectedItem.request
+                    ? getRequestPriceComparison(selectedItem.request)
+                    : null;
+                  return (
+                    <div className="ios-card flex flex-col justify-between gap-2 rounded-2xl p-3.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          Сумма по заявке
+                        </span>
+                        <span className="text-sm font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                          {formatCurrency(cmp?.requestTotal ?? selectedItem.request?.totalAmount ?? 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          Сумма по счёту
+                        </span>
+                        <span className="text-sm font-bold text-[#0062CC] tabular-nums dark:text-[#64D2FF]">
+                          {cmp?.invoiceTotal !== undefined
+                            ? formatCurrency(cmp.invoiceTotal)
+                            : 'Не указана'}
+                        </span>
+                      </div>
+                      {cmp?.diffAmount !== null && cmp?.diffAmount !== undefined && (
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="text-[#475569] dark:text-[#CBD5E1]">Разница</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono font-semibold tabular-nums ${
+                              cmp.tone === 'more_expensive'
+                                ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                                : cmp.tone === 'cheaper'
+                                  ? 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                                  : 'bg-black/[0.05] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            {cmp.diffAmount > 0 ? '+' : ''}
+                            {formatCurrency(cmp.diffAmount)}
+                            {cmp.diffPercent !== null && cmp.diffPercent !== 0
+                              ? ` (${cmp.diffPercent > 0 ? '+' : ''}${cmp.diffPercent}%)`
+                              : ''}
+                          </span>
+                        </div>
+                      )}
+                      {selectedItem.request?.expectedDeliveryDate && (
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="text-[#475569] dark:text-[#CBD5E1]">
+                            Ожидаемая поставка
+                          </span>
+                          <span className="font-medium text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                            {formatDate(selectedItem.request.expectedDeliveryDate)}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
 
               {!selectedItem.request ? (

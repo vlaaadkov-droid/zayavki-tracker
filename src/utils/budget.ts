@@ -5,6 +5,7 @@ import type {
   ProcurementRequest,
   RequestStatus,
 } from '../types/procurement';
+import { getRequestPriceComparison } from './priceComparison';
 
 export type BudgetPeriodMonths = 1 | 2 | 3 | 6 | 12;
 
@@ -84,15 +85,8 @@ export function formatBudgetMonthLabel(periodMonth: string): string {
 }
 
 export function getRequestBudgetAmount(req: ProcurementRequest): number {
-  if (
-    typeof req.invoiceAmount === 'number' &&
-    Number.isFinite(req.invoiceAmount) &&
-    req.invoiceAmount > 0
-  ) {
-    return Number(req.invoiceAmount);
-  }
-  const total = Number(req.totalAmount);
-  return Number.isFinite(total) && total > 0 ? total : 0;
+  const comparison = getRequestPriceComparison(req);
+  return comparison.effectiveTotal;
 }
 
 export function resolveRequestBudgetMonth(req: ProcurementRequest): string {

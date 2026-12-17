@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { getItemReceivedQuantity } from '../services/storageService';
 import type { RequestItem } from '../types/procurement';
 import { formatCurrency } from '../utils/formatters';
+import { getItemPriceComparison } from '../utils/priceComparison';
 import { sanitizeExternalUrl } from '../utils/urlSecurity';
 import { ReceivedQuantityControl } from './ReceivedQuantityControl';
 
@@ -49,6 +50,7 @@ export function ItemsMobileList({
         const isExpanded = Boolean(expandedIds[item.id]);
         const recQty = getItemReceivedQuantity(item);
         const isPartial = recQty > 0 && recQty < item.quantity;
+        const priceCmp = getItemPriceComparison(item);
 
         return (
           <Fragment key={item.id}>
@@ -114,9 +116,23 @@ export function ItemsMobileList({
                         ? `${recQty} / ${item.quantity} ${item.unit}`
                         : `${item.quantity} ${item.unit}`}
                     </span>
-                    {readOnly && item.sum > 0 && (
+                    {readOnly && priceCmp.effectiveSum > 0 && (
                       <span className="font-mono text-xs font-medium text-[#0062CC] dark:text-[#64D2FF]">
-                        {formatCurrency(item.sum)}
+                        {formatCurrency(priceCmp.effectiveSum)}
+                      </span>
+                    )}
+                    {priceCmp.hasBothPrices && priceCmp.diffAmount !== null && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                          priceCmp.tone === 'more_expensive'
+                            ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                            : priceCmp.tone === 'cheaper'
+                              ? 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                              : 'bg-black/[0.05] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                        }`}
+                      >
+                        {priceCmp.diffAmount > 0 ? '+' : ''}
+                        {formatCurrency(priceCmp.diffAmount)}
                       </span>
                     )}
                     {item.article && (
@@ -210,17 +226,60 @@ export function ItemsMobileList({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Цена за ед.</dt>
+                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                        Цена за ед. (заявка)
+                      </dt>
                       <dd className="font-mono tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {formatCurrency(item.price)}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Сумма</dt>
-                      <dd className="font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
-                        {formatCurrency(item.sum)}
-                      </dd>
-                    </div>
+                    {priceCmp.invoicePrice !== undefined ? (
+                      <div>
+                        <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          Цена по счёту
+                        </dt>
+                        <dd className="font-mono font-semibold tabular-nums text-[#0062CC] dark:text-[#64D2FF]">
+                          {formatCurrency(priceCmp.invoicePrice)}
+                        </dd>
+                      </div>
+                    ) : (
+                      <div>
+                        <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Сумма</dt>
+                        <dd className="font-mono font-semibold tabular-nums text-[#1C1C1E] dark:text-[#F5F5F7]">
+                          {formatCurrency(item.sum)}
+                        </dd>
+                      </div>
+                    )}
+                    {priceCmp.hasBothPrices && priceCmp.diffAmount !== null && (
+                      <div className="col-span-2">
+                        <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                          Сравнение «Заявка vs Счёт»
+                        </dt>
+                        <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                          <span className="text-[#475569] dark:text-[#CBD5E1]">
+                            {formatCurrency(priceCmp.requestSum)} →{' '}
+                            <strong className="text-[#1C1C1E] dark:text-[#F5F5F7]">
+                              {formatCurrency(priceCmp.effectiveSum)}
+                            </strong>
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              priceCmp.tone === 'more_expensive'
+                                ? 'bg-[#FF3B30]/12 text-[#D70015] dark:bg-[#FF453A]/20 dark:text-[#FF6961]'
+                                : priceCmp.tone === 'cheaper'
+                                  ? 'bg-[#34C759]/12 text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+                                  : 'bg-black/[0.05] text-[#475569] dark:bg-white/[0.08] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            {priceCmp.diffAmount > 0 ? '+' : ''}
+                            {formatCurrency(priceCmp.diffAmount)}
+                            {priceCmp.diffPercent !== null && priceCmp.diffPercent !== 0
+                              ? ` (${priceCmp.diffPercent > 0 ? '+' : ''}${priceCmp.diffPercent}%)`
+                              : ''}
+                          </span>
+                        </dd>
+                      </div>
+                    )}
                     <div>
                       <dt className="text-xs text-[#475569] dark:text-[#CBD5E1]">Приоритет</dt>
                       <dd className="text-[#1C1C1E] dark:text-[#F5F5F7]">

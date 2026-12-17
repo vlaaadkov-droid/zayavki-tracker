@@ -1,5 +1,6 @@
 import { ChevronLeft, Loader2, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CATALOG_CATEGORIES } from '../services/catalogService';
 import type { CatalogItem } from '../types/procurement';
 import { CustomSelect } from './CustomSelect';
@@ -87,9 +88,9 @@ export function CatalogItemEditModal({
     }
   };
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-xs md:items-center md:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-xs md:items-center md:p-4"
       onClick={() => {
         if (!isSaving) onClose();
       }}
@@ -286,4 +287,6 @@ export function CatalogItemEditModal({
       </form>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
