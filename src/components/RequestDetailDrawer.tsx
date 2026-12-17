@@ -2199,25 +2199,6 @@ export function RequestDetailDrawer({
             </section>
             )}
 
-          {isOrgMode &&
-            request.status === 'waiting_approval' &&
-            !hasActiveDirector &&
-            (!latestApproval ||
-              !canDisplayApprovalDecision(request, latestApproval, orgMembers)) && (
-              <section className="ios-card flex items-start gap-2.5 rounded-2xl border border-[#FF9500]/30 bg-[#FF9500]/[0.06] px-4 py-3 text-xs dark:border-[#FF9F0A]/35 dark:bg-[#FF9F0A]/[0.08]">
-                <ApprovalClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#B25000] dark:text-[#FFD60A]" />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
-                    Руководитель ещё не вступил в компанию
-                  </div>
-                  <div className="text-[#475569] dark:text-[#CBD5E1]">
-                    В этой компании пока нет активного участника с ролью «Руководитель».
-                    Пригласите руководителя в разделе «Компания», чтобы он мог согласовать заявку.
-                  </div>
-                </div>
-              </section>
-            )}
-
           {/* Текущий статус согласования в приложении */}
           {latestApproval &&
             canDisplayApprovalDecision(request, latestApproval, orgMembers) && (
