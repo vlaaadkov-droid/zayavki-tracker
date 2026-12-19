@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet, ArrowRight } from 'lucide-react';
+import { AlertTriangle, WifiOff, RefreshCw, Database, Building2, Wallet, ArrowRight, X } from 'lucide-react';
+import { hardRefreshApp, subscribeAppUpdate } from './utils/appUpdate';
 import { AdminModePickerModal, type AdminSessionMode } from './components/AdminModePickerModal';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AuthScreen } from './components/AuthScreen';
@@ -176,7 +177,18 @@ export function App() {
   const [suppliers, setSuppliers] = useState<OrganizationSupplier[]>([]);
 
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [hasAppUpdate, setHasAppUpdate] = useState(false);
+  const [isUpdateBannerDismissed, setIsUpdateBannerDismissed] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return subscribeAppUpdate((available) => {
+      setHasAppUpdate(available);
+      if (available) {
+        setIsUpdateBannerDismissed(false);
+      }
+    });
+  }, []);
   const excelInputRef = useRef<HTMLInputElement>(null);
 
   const showToast = useCallback(
@@ -1210,6 +1222,8 @@ export function App() {
           onTriggerExcelUpload={() => excelInputRef.current?.click()}
           onOpenQuickDraft={() => setIsQuickDraftOpen(true)}
           onOpenWelcome={() => setIsWelcomeOpen(true)}
+          hasAppUpdate={hasAppUpdate}
+          onHardRefreshApp={() => void hardRefreshApp()}
         />
 
         <main className="safe-bottom-page mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
@@ -1975,6 +1989,8 @@ export function App() {
           onTogglePush={handleTogglePush}
           onSendTestPush={handleSendTestPush}
           onRefreshPushDiagnostics={refreshPushDiagnostics}
+          hasAppUpdate={hasAppUpdate}
+          onHardRefreshApp={() => void hardRefreshApp()}
         />
 
         <ProfileModal
@@ -2089,6 +2105,36 @@ export function App() {
           positionLabel={getPublicAdminRoleLabel(membership?.position)}
           onSelectMode={handleSelectAdminSessionMode}
         />
+
+        {hasAppUpdate && !isUpdateBannerDismissed && (
+          <div className="fixed right-4 bottom-4 left-4 z-[88] mx-auto max-w-md sm:left-auto sm:mx-0">
+            <div className="ios-card flex items-center justify-between gap-3 rounded-2xl border border-[#0062CC]/35 bg-white/95 px-4 py-3 shadow-2xl dark:border-[#0A84FF]/40 dark:bg-[#11192B]/95">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <RefreshCw className="h-4 w-4 shrink-0 text-[#0062CC] dark:text-[#64D2FF]" />
+                <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F7]">
+                  Доступна новая версия приложения
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void hardRefreshApp()}
+                  className="ios-btn-blue rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+                >
+                  Обновить сейчас
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsUpdateBannerDismissed(true)}
+                  aria-label="Скрыть уведомление об обновлении"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] dark:text-[#CBD5E1] dark:hover:bg-white/[0.12]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {toast && (
           <div className="fixed bottom-4 left-1/2 z-[90] -translate-x-1/2 px-4">

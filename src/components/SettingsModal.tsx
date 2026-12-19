@@ -19,6 +19,7 @@ import {
   Mail,
   Pencil,
   Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getAppBuildLabel } from '../utils/appUpdate';
 import { CustomSelect } from './CustomSelect';
 import { SetupGuideModal, type SetupGuideMode } from './SetupGuideModal';
 import {
@@ -152,6 +154,8 @@ interface SettingsModalProps {
   isRealAdmin?: boolean;
   adminSessionMode?: 'admin' | 'initiator' | null;
   onChangeAdminSessionMode?: (mode: 'admin' | 'initiator') => void;
+  hasAppUpdate?: boolean;
+  onHardRefreshApp?: () => void;
 }
 
 export function SettingsModal({
@@ -192,6 +196,8 @@ export function SettingsModal({
   isRealAdmin = false,
   adminSessionMode,
   onChangeAdminSessionMode,
+  hasAppUpdate = false,
+  onHardRefreshApp,
 }: SettingsModalProps) {
 interface SettingsResumeState {
   open?: boolean;
@@ -2104,6 +2110,36 @@ function readSettingsResumeState(): SettingsResumeState | null {
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Добавить 4 демо-заявки для проверки интерфейса</span>
                 </button>
+              )}
+
+              {onHardRefreshApp && (
+                <div className="ios-card space-y-2.5 rounded-2xl border border-[#0062CC]/20 p-4 dark:border-[#0A84FF]/25">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                        <RefreshCw className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
+                        <span>Обновление приложения и кэш</span>
+                        {hasAppUpdate && (
+                          <span className="rounded-full bg-[#34C759]/15 px-2 py-0.5 text-[11px] font-semibold text-[#1B7A34] dark:bg-[#30D158]/20 dark:text-[#30D158]">
+                            Есть обновление
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
+                        Текущая версия от <strong className="font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">{getAppBuildLabel()}</strong>.
+                        Если что-то отображается по-старому — сбросьте кэш в один клик. Вход в аккаунт и Push-уведомления сохранятся.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onHardRefreshApp}
+                      className="ios-btn-blue inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Сбросить кэш и обновить</span>
+                    </button>
+                  </div>
+                </div>
               )}
 
               <p className="text-center text-[13px] text-[#475569] dark:text-[#CBD5E1]">

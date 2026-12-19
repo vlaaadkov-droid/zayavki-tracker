@@ -84,5 +84,11 @@
     - В [NotificationsPopover.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/NotificationsPopover.tsx) исправлен перенос кнопок «Прочитать все» / «Очистить» в шапке колокольчика (`flex-wrap`, `whitespace-nowrap`).
     - В [invoiceParser.test.ts](file:///f:/VibeCOD/Заявки_Статус/src/__tests__/invoiceParser.test.ts) добавлен тест на повреждённый PDF.
 
+13. **Обновление приложения и сброс кэша в 1 клик:**
+    - В [vite.config.ts](file:///f:/VibeCOD/Заявки_Статус/vite.config.ts) добавлен `__APP_BUILD_TIME__`; объявлен в [vite-env.d.ts](file:///f:/VibeCOD/Заявки_Статус/src/vite-env.d.ts).
+    - Создан [appUpdate.ts](file:///f:/VibeCOD/Заявки_Статус/src/utils/appUpdate.ts) + подключён в [main.tsx](file:///f:/VibeCOD/Заявки_Статус/src/main.tsx) (`registerSW({ immediate: true, onNeedRefresh })`, автопроверка при возврате на вкладку и раз в 5 мин, `hardRefreshApp` с очисткой Cache Storage, `SKIP_WAITING` и `_refresh=...` без сброса `localStorage` и Push-подписки).
+    - В [App.tsx](file:///f:/VibeCOD/Заявки_Статус/src/App.tsx) добавлен баннер «Доступна новая версия приложения — Обновить сейчас»; в [Header.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/Header.tsx) (меню профиля) и [SettingsModal.tsx](file:///f:/VibeCOD/Заявки_Статус/src/components/SettingsModal.tsx) (вкладка «Резервная копия») добавлены постоянные кнопки обновления и дата сборки.
+    - Добавлен тест [appUpdate.test.ts](file:///f:/VibeCOD/Заявки_Статус/src/__tests__/appUpdate.test.ts).
+
 ## Следующий шаг
 - Закоммитить и запушить изменения в `main` (автодеплой GitHub Pages / Yandex S3).

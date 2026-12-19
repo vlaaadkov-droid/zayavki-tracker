@@ -12,6 +12,7 @@ import {
   Moon,
   Package,
   Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
@@ -19,6 +20,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatShortPersonName, getInitials } from '../utils/avatar';
+import { getAppBuildLabel } from '../utils/appUpdate';
 import { sanitizeAvatarUrl } from '../utils/urlSecurity';
 import { BrandLogoOrbit, BrandWordmark } from './BrandMark';
 import { NotificationsPopover } from './NotificationsPopover';
@@ -62,6 +64,8 @@ interface HeaderProps {
   onTriggerExcelUpload: () => void;
   onOpenQuickDraft: () => void;
   onOpenWelcome?: () => void;
+  hasAppUpdate?: boolean;
+  onHardRefreshApp?: () => void;
 }
 
 export function Header({
@@ -100,6 +104,8 @@ export function Header({
   onTriggerExcelUpload,
   onOpenQuickDraft,
   onOpenWelcome,
+  hasAppUpdate = false,
+  onHardRefreshApp,
 }: HeaderProps) {
   const showApprovalsTab =
     !organizationName ||
@@ -659,6 +665,25 @@ export function Header({
                         <Settings className="h-3.5 w-3.5 text-[#475569] dark:text-[#CBD5E1]" />
                         <span>Настройки</span>
                       </button>
+                      {onHardRefreshApp && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            onHardRefreshApp();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-[#F5F5F7] dark:hover:bg-white/[0.1]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5 text-[#0062CC] dark:text-[#64D2FF]" />
+                          <span className="flex-1">Обновить приложение</span>
+                          {hasAppUpdate && (
+                            <span
+                              title="Доступна новая версия"
+                              className="h-2 w-2 shrink-0 rounded-full bg-[#34C759] dark:bg-[#30D158]"
+                            />
+                          )}
+                        </button>
+                      )}
                       {onSignOut && (
                         <button
                           type="button"
@@ -672,6 +697,9 @@ export function Header({
                           <span>Выйти</span>
                         </button>
                       )}
+                    </div>
+                    <div className="mt-1 border-t border-slate-900/[0.08] px-3 py-1.5 text-[10.5px] text-[#64748B] dark:border-white/[0.08] dark:text-[#94A3B8]">
+                      Версия от {getAppBuildLabel()}
                     </div>
                   </div>
                 )}
