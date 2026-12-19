@@ -8,6 +8,7 @@ export interface ParsedInvoiceResult {
   invoiceNumber?: string;
   invoiceAmount?: number;
   hasTextLayer: boolean;
+  parseError?: string;
 }
 
 interface TextItemLike {
@@ -169,11 +170,32 @@ export function parseInvoiceText(text: string, fileName?: string): ParsedInvoice
   };
 }
 
+const PDF_PARSE_TIMEOUT_MS = 8_000;
+
 export async function parseInvoiceFile(file: File): Promise<ParsedInvoiceResult> {
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
-    const buffer = await file.arrayBuffer();
-    const text = await extractPdfText(buffer);
-    return parseInvoiceText(text, file.name);
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const buffer = await file.arrayBuffer();
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timerId = setTimeout(
+          () => reject(new Error('Превышено время распознавания PDF')),
+          PDF_PARSE_TIMEOUT_MS
+        );
+      });
+      const text = await Promise.race([extractPdfText(buffer), timeoutPromise]);
+      return parseInvoiceText(text, file.name);
+    } catch {
+      return {
+        invoiceNumber: extractInvoiceNumber('', file.name),
+        invoiceAmount: undefined,
+        hasTextLayer: false,
+        parseError:
+          'Авто-распознавание PDF недоступно в этом браузере — файл прикреплён, заполните номер и сумму вручную.',
+      };
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
   }
 
   return {

@@ -1833,14 +1833,35 @@ export function RequestDetailDrawer({
                             setIsApprovalFormOpen(true);
                             return;
                           }
+                          const hasAttachedInvoiceFile = invoices.some((inv) =>
+                            Boolean(inv.fileName || inv.storagePath)
+                          );
+                          const hasInvoiceRequisites = invoices.some(
+                            (inv) =>
+                              Boolean(inv.number.trim()) ||
+                              (inv.amount !== undefined && inv.amount > 0)
+                          );
+                          if (!hasAttachedInvoiceFile && !hasInvoiceRequisites) {
+                            onNotify?.(
+                              'Сначала прикрепите PDF-файл счёта или укажите номер и сумму счёта',
+                              'error'
+                            );
+                            return;
+                          }
+                          const approvalComment = hasAttachedInvoiceFile
+                            ? invoiceSummary.invoiceNumber
+                              ? `Счёт № ${invoiceSummary.invoiceNumber} прикреплён и готов к согласованию`
+                              : 'Счёт прикреплён и готов к согласованию'
+                            : invoiceSummary.invoiceNumber
+                              ? `Данные счёта № ${invoiceSummary.invoiceNumber} заполнены (без PDF-файла), заявка готова к согласованию`
+                              : 'Данные счёта заполнены (без PDF-файла), заявка готова к согласованию';
+
                           setIsQuickSendingApproval(true);
                           try {
                             await onSendForApproval(
                               request.id,
                               targetValue,
-                              invoiceSummary.invoiceNumber
-                                ? `Счёт № ${invoiceSummary.invoiceNumber} прикреплён и готов к согласованию`
-                                : 'Счёт прикреплён и готов к согласованию',
+                              approvalComment,
                               targetType,
                               request.ownerId ?? null
                             );

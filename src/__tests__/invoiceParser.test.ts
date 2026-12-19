@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractInvoiceAmount,
   extractInvoiceNumber,
+  parseInvoiceFile,
   parseInvoiceText,
 } from '../services/invoiceParser';
 
@@ -71,5 +72,17 @@ describe('invoiceParser', () => {
     expect(extractInvoiceNumber('', 'Заказ_клиента_УТ-1415.pdf')).toBe('УТ-1415');
     expect(extractInvoiceNumber('', 'Счет_на_оплату_СЧ-0092_от_01.12.2026.pdf')).toBe('СЧ-0092');
     expect(extractInvoiceNumber('Заказ клиента № УТ-1415 от 01 декабря 2026 г.')).toBe('УТ-1415');
+  });
+
+  it('не падает на повреждённом PDF, возвращает номер из имени файла и parseError', async () => {
+    const brokenPdf = new File(['not a valid pdf'], 'Счет_УТ-1582.pdf', {
+      type: 'application/pdf',
+    });
+    const parsed = await parseInvoiceFile(brokenPdf);
+
+    expect(parsed.hasTextLayer).toBe(false);
+    expect(parsed.invoiceNumber).toBe('УТ-1582');
+    expect(parsed.invoiceAmount).toBeUndefined();
+    expect(parsed.parseError).toBeTruthy();
   });
 });

@@ -307,8 +307,28 @@ export function useRequests({
       setIsParsingInvoice(true);
       setInvoiceParseWarning(null);
       try {
-        const { parseInvoiceFile } = await import('../services/invoiceParser');
-        const parsed = await parseInvoiceFile(file);
+        let parsed: {
+          invoiceNumber?: string;
+          invoiceAmount?: number;
+          hasTextLayer: boolean;
+          parseError?: string;
+        } = {
+          invoiceNumber: undefined,
+          invoiceAmount: undefined,
+          hasTextLayer: false,
+        };
+        try {
+          const { parseInvoiceFile } = await import('../services/invoiceParser');
+          parsed = await parseInvoiceFile(file);
+        } catch {
+          parsed = {
+            invoiceNumber: undefined,
+            invoiceAmount: undefined,
+            hasTextLayer: false,
+            parseError:
+              'Не удалось запустить авто-распознавание PDF — файл прикреплён, заполните номер и сумму вручную.',
+          };
+        }
 
         const existingInvoices = request.invoices ?? [];
         const existingTarget = targetInvoiceId
@@ -394,7 +414,12 @@ export function useRequests({
           }
         }
 
-        if (!parsed.hasTextLayer) {
+        if (parsed.parseError) {
+          setInvoiceParseWarning({
+            requestId: request.id,
+            text: parsed.parseError,
+          });
+        } else if (!parsed.hasTextLayer) {
           setInvoiceParseWarning({
             requestId: request.id,
             text: 'PDF похож на скан без текстового слоя — файл прикреплён, заполните номер и сумму вручную.',
@@ -420,10 +445,12 @@ export function useRequests({
           onShowToast('Файл счёта прикреплён — заполните номер и сумму', 'info');
         }
       } catch (err) {
-        onShowToast(
-          err instanceof Error ? err.message : 'Не удалось обработать файл счёта',
-          'error'
-        );
+        const msg = err instanceof Error ? err.message : 'Не удалось обработать файл счёта';
+        setInvoiceParseWarning({
+          requestId: request.id,
+          text: `Ошибка загрузки файла счёта: ${msg}`,
+        });
+        onShowToast(msg, 'error');
       } finally {
         setIsParsingInvoice(false);
       }

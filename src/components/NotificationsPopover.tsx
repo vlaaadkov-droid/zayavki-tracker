@@ -89,21 +89,21 @@ export function NotificationsPopover({
 
       {open && (
         <div className="ios-sheet ios-popover-anim fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top,0px))] z-50 flex max-h-[75dvh] flex-col overflow-hidden rounded-3xl !bg-white/95 dark:!bg-[#11192B]/95 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[360px]">
-          <div className="flex shrink-0 items-center justify-between border-b border-slate-900/[0.08] px-4 py-3 dark:border-white/[0.09]">
-            <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.08] px-4 py-3 dark:border-white/[0.09]">
+            <div className="flex shrink-0 items-center gap-2">
               <Bell className="h-4 w-4 text-[#0062CC] dark:text-[#64D2FF]" />
-              <span className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+              <span className="text-xs font-semibold whitespace-nowrap text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Уведомления
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               {tab === 'active' && unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={() => void onMarkAllRead()}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <CheckCheck className="h-3 w-3" />
+                  <CheckCheck className="h-3 w-3 shrink-0" />
                   <span>Прочитать все</span>
                 </button>
               )}
@@ -112,17 +112,17 @@ export function NotificationsPopover({
                   type="button"
                   onClick={() => void onArchiveAll()}
                   title="Перенести все текущие уведомления в архив"
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-900/[0.1] bg-slate-900/[0.04] px-2.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-slate-900/[0.08] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                 >
-                  <Trash2 className="h-3 w-3" />
-                  <span>Очистить список</span>
+                  <Trash2 className="h-3 w-3 shrink-0" />
+                  <span>Очистить</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Закрыть уведомления"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#475569] hover:bg-slate-900/[0.06] hover:text-[#1C1C1E] dark:text-[#CBD5E1] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
